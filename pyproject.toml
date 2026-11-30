@@ -1,0 +1,15 @@
+[project]
+name = "cubebot"
+version = "0.1.0"
+description = "Adaptive MTG cube draft bots"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["cubebot", "cubebot.data"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
