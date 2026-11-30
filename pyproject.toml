@@ -11,7 +11,7 @@ dev = ["pytest>=8"]
 model = ["torch>=2.4"]
 
 [tool.setuptools]
-packages = ["cubebot", "cubebot.data"]
+packages = ["cubebot", "cubebot.data", "cubebot.sim"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

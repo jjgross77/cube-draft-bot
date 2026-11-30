@@ -63,3 +63,29 @@ better, `2` B is better, `3` too close, `u` undo. Labels are kept in the browser
 Batches mix pairs with a clear win-rate gap (>= 15 points) and near-equal pairs
 (<= 3 points). From the second batch on, about 10% are repeats of earlier pairs
 (sides may be swapped) to measure consistency.
+
+## Draft simulator and viewer
+
+Watch 8 bots draft a cube: every pack, every pick with the bot's per-card scores,
+each seat's pool as it grows, and the final 40-card decks.
+
+```bash
+python -m cubebot sim-cube                       # data/derived/sim_cubes/{lsv,arena}.json
+python -m cubebot draft-viewer                   # opens http://127.0.0.1:8766, pick cube + bots, Start draft
+python -m cubebot simulate --cube lsv --bots cubecobra --seed 7   # or make a log from the command line
+```
+
+`sim-cube` needs `fetch-cubes` (LSVCube) and, for the Arena cube, the 17Lands draft
+file plus Cube Cobra's `carddict.json`. Logs are saved in `data/derived/drafts/`; the
+viewer (`viewer/index.html`) can also open a log file directly or by drag and drop.
+Viewer keys: `←`/`→` step, space play/pause, `1`-`8` or `↑`/`↓` pick a seat,
+`End` final decks, `i` images on/off.
+
+Bots (`cubebot/sim/bots.py`): `cubecobra` (Cube Cobra's draft model, needs torch and
+the model files), `heuristic` (card ELO plus colour commitment, no model), `random`.
+Line-ups join bots with `+` and cycle them over the 8 seats (`cubecobra+heuristic`).
+A new bot is a class with `name` and `pick(view) -> Pick`, registered in `BOTS`; the
+view carries the pack, pool, every earlier pack the seat saw, pack size and a seeded
+rng, and `Pick.info` can hold structured data (e.g. lane beliefs) that the viewer
+shows beside the pick. Decks come from `deckbuild.build_deck` (best colour pair by
+ELO, 23 spells + 17 lands) unless the bot defines `build_deck`.

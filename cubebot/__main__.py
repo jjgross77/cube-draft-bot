@@ -10,6 +10,9 @@
     python -m cubebot build-decks         # 17Lands decks with >= 6 games -> decks_17lands.jsonl
     python -m cubebot make-batch --n 60   # blind known-outcome deck pairs for labeling/
     python -m cubebot score-labels FILE   # labels exported by labeling/index.html vs truth
+    python -m cubebot sim-cube            # cube files for the draft simulator
+    python -m cubebot simulate --cube lsv # one 8-bot draft -> data/derived/drafts/*.json
+    python -m cubebot draft-viewer        # local draft viewer (watch bots draft)
 """
 
 from __future__ import annotations
@@ -252,6 +255,59 @@ def _write_report(name: str, report: dict) -> None:
     print(f"wrote {out}")
 
 
+# ---------------------------------------------------------------- draft simulator
+
+def cmd_sim_cube(args: argparse.Namespace) -> None:
+    from cubebot.sim import cube as simcube
+    from cubebot.sim.server import CUBES_DIR
+
+    built = 0
+    if args.cube in ("lsv", "all"):
+        path = config.RAW_DIR / "cubecobra" / f"{config.CUBE_COBRA_TARGETS['lsv']}.json"
+        if path.exists():
+            c = simcube.from_cubecobra_json(json.loads(path.read_text(encoding="utf-8")), "lsv")
+            c.save(CUBES_DIR / "lsv.json")
+            print(f"lsv: {len(c.cards)} cards -> {CUBES_DIR / 'lsv.json'}")
+            built += 1
+        else:
+            print(f"lsv: {path} missing; run `python -m cubebot fetch-cubes`")
+    if args.cube in ("arena", "all"):
+        draft_file, carddict = _raw_17l("draft"), config.CUBE_COBRA_EXPORT_DIR / "carddict.json"
+        if draft_file.exists() and carddict.exists():
+            c, missing = simcube.from_names(seventeenlands.card_names(draft_file),
+                                            cubecobra_export.load_json(carddict), "arena", "Arena Powered Cube")
+            c.save(CUBES_DIR / "arena.json")
+            print(f"arena: {len(c.cards)} cards ({len(missing)} without details) -> {CUBES_DIR / 'arena.json'}")
+            if missing:
+                print("  no carddict entry:", ", ".join(missing[:20]) + (" ..." if len(missing) > 20 else ""))
+            built += 1
+        else:
+            print("arena: needs the 17Lands draft file (`download`) and carddict.json (`fetch-cubecobra`)")
+    if not built:
+        raise SystemExit(1)
+
+
+def cmd_simulate(args: argparse.Namespace) -> None:
+    from cubebot.sim.cube import Cube
+    from cubebot.sim.engine import run_draft
+    from cubebot.sim.server import CUBES_DIR, lineup, save_log
+
+    cube = Cube.load(CUBES_DIR / f"{args.cube}.json")
+    log = run_draft(cube, lineup(args.bots), seed=args.seed, packs=args.packs, pack_size=args.pack_size)
+    path = save_log(log, Path(args.out_dir) if args.out_dir else config.DERIVED_DIR / "drafts")
+    print(f"{cube.name}: seed {log['seed']}, {len(log['picks'])} picks in {log['elapsed_s']}s -> {path}")
+    for d in log["decks"]:
+        print(f"  seat {d['seat'] + 1} ({log['seats'][d['seat']]['bot']}): {d['colors'] or 'C'}  "
+              f"{len(d['main'])} cards + {sum(d['basics'].values())} basics")
+    print("Open it with `python -m cubebot draft-viewer` (or load the file in viewer/index.html).")
+
+
+def cmd_draft_viewer(args: argparse.Namespace) -> None:
+    from cubebot.sim.server import serve
+
+    serve(port=args.port, open_browser=not args.no_open)
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="cubebot")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -266,6 +322,9 @@ def main(argv: list[str] | None = None) -> None:
         ("build-decks", cmd_build_decks),
         ("make-batch", cmd_make_batch),
         ("score-labels", cmd_score_labels),
+        ("sim-cube", cmd_sim_cube),
+        ("simulate", cmd_simulate),
+        ("draft-viewer", cmd_draft_viewer),
     ]:
         sp = sub.add_parser(name)
         sp.add_argument("--force", action="store_true", help="re-download even if cached")
@@ -284,6 +343,18 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("files", nargs="+", help="labels_*.json exported from the page")
         if name == "baseline":
             sp.add_argument("--holdout-pct", type=int, default=10, help="share of 17Lands drafts to score")
+        if name == "sim-cube":
+            sp.add_argument("--cube", choices=["lsv", "arena", "all"], default="all")
+        if name == "simulate":
+            sp.add_argument("--cube", default="lsv", help="key of a sim-cube file (lsv, arena)")
+            sp.add_argument("--bots", default="cubecobra", help="bot or bots joined by + (cycled over 8 seats)")
+            sp.add_argument("--seed", type=int, default=None)
+            sp.add_argument("--packs", type=int, default=3)
+            sp.add_argument("--pack-size", type=int, default=15)
+            sp.add_argument("--out-dir", default=None)
+        if name == "draft-viewer":
+            sp.add_argument("--port", type=int, default=8766)
+            sp.add_argument("--no-open", action="store_true", help="don't open a browser")
     args = p.parse_args(argv)
     args.fn(args)
 
