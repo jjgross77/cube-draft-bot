@@ -297,3 +297,26 @@ def download_files(prefix: str, dest: Path, *, strip: str, skip_folders: tuple[s
         for fut in as_completed([ex.submit(_fetch_to, k, p) for k, p, _ in jobs]):
             fut.result()
     return sum(s for *_, s in jobs)
+
+
+def cube_decks(deck_files: Iterable[Path], cube_id: str, export_oracles: list[str],
+               names: dict[str, str]) -> Iterator[dict]:
+    """Decks of one cube from export ``decks/{n}.json`` files, mainboard as card-name counts.
+
+    ``names`` maps oracle id -> card name. Basics in the export's separate
+    ``basics`` field are not part of the mainboard list and are dropped.
+    """
+    for path in deck_files:
+        for d in load_json(path):
+            if d.get("cube") != cube_id:
+                continue
+            main: dict[str, int] = {}
+            unknown = 0
+            for i in d.get("mainboard") or []:
+                if isinstance(i, int) and 0 <= i < len(export_oracles) and export_oracles[i] in names:
+                    n = names[export_oracles[i]]
+                    main[n] = main.get(n, 0) + 1
+                else:
+                    unknown += 1
+            yield {"key": d.get("id"), "draft_id": d.get("id"), "cube": cube_id, "owner": d.get("owner"),
+                   "date": d.get("date"), "maindeck": main, "unknown_cards": unknown}

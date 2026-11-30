@@ -10,6 +10,9 @@
     python -m cubebot build-decks         # 17Lands decks with >= 6 games -> decks_17lands.jsonl
     python -m cubebot make-batch --n 60   # blind known-outcome deck pairs for labeling/
     python -m cubebot score-labels FILE   # labels exported by labeling/index.html vs truth
+    python -m cubebot lsv-decks           # LSVCube built decks from the Cube Cobra export
+    python -m cubebot card-features       # Scryfall oracle data, tags, text embeddings
+    python -m cubebot lanes               # archetype lanes across both cubes + report
 """
 
 from __future__ import annotations
@@ -250,6 +253,66 @@ def cmd_score_labels(args: argparse.Namespace) -> None:
     print(json.dumps(res, indent=2))
 
 
+def cmd_lsv_decks(args: argparse.Namespace) -> None:
+    from cubebot import lanes
+    from cubebot.decks import write_jsonl
+
+    ce = cubecobra_export
+    exp = config.CUBE_COBRA_EXPORT_DIR
+    cd = ce.canonical_card_dict(ce.load_json(exp / "simpleCardDict.json"), ce.load_json(exp / "carddict.json"))
+    names = {o: v["name"] for o, v in cd.items()}
+    oracles = ce.index_to_oracle(exp / "indexToOracleMap.json")
+    all_decks = list(ce.cube_decks(sorted((exp / "decks").glob("*.json"), key=lambda p: int(p.stem)),
+                                   config.CUBE_COBRA_TARGET_IDS["lsv"], oracles, names))
+    built = [d for d in all_decks if lanes.is_built_deck(d["maindeck"])]
+    out = config.DERIVED_DIR / "decks_lsvcube.jsonl"
+    write_jsonl(built, out)
+    print(f"LSVCube: {len(all_decks)} export decks, {len(built)} look built (36-42 cards, 3+ basics) -> {out}")
+
+
+def cmd_card_features(args: argparse.Namespace) -> None:
+    import pandas as pd
+
+    from cubebot import cardfeatures as cf
+    from cubebot import lanes
+    from cubebot.decks import read_jsonl
+
+    runs = read_jsonl(config.DERIVED_DIR / "runs_17lands.jsonl")
+    lsv = read_jsonl(config.DERIVED_DIR / "decks_lsvcube.jsonl")
+    names = lanes.card_names(runs) | lanes.card_names(lsv)
+    names -= cf.BASICS
+    src = cf.download_oracle_cards(config.RAW_DIR / "scryfall", force=args.force)
+    oracle = cf.load_oracle(src, names)
+    missing = sorted(names - set(oracle))
+    print(f"{len(names)} cards in the two cubes' decks; {len(oracle)} found on Scryfall; missing: {missing[:20]}")
+    rows = [cf.basic_features(oracle[n]) | {"name": n} for n in sorted(oracle)]
+    if missing:  # fall back to Cube Cobra's card data for cards Scryfall lacks
+        carddict = cubecobra_export.load_json(config.CUBE_COBRA_EXPORT_DIR / "carddict.json")
+        by_name = {}
+        for c in carddict.values():
+            if not c.get("isExtra") and not c.get("hasFlavorName"):
+                by_name.setdefault(c.get("name"), c)
+        rows += [cf.features_from_carddict(n, by_name[n]) for n in missing if n in by_name]
+        print(f"filled {sum(n in by_name for n in missing)} missing cards from carddict.json")
+    tags = {} if args.no_tags else cf.fetch_tags(set(oracle))
+    for r in rows:
+        r["tags"] = sorted(set(tags.get(r["name"], [])))
+    emb = cf.embed_texts([r["text"] for r in rows])
+    df = pd.DataFrame(rows)
+    df["embedding"] = list(emb.astype("float32"))
+    out = config.DERIVED_DIR / "card_features.parquet"
+    df.to_parquet(out)
+    print(f"wrote {len(df)} cards x {emb.shape[1]}-d embeddings, {sum(bool(t) for t in df.tags)} with tags -> {out}")
+
+
+def cmd_lanes(args: argparse.Namespace) -> None:
+    from cubebot import lanes_run
+
+    lanes_run.run(config.DERIVED_DIR, _raw_17l("game"), config.ROOT / "labeling" / "lanes_report.html",
+                  k=args.k, n_functions=args.functions)
+    print(f"wrote {config.DERIVED_DIR / 'lanes.json'} and {config.ROOT / 'labeling' / 'lanes_report.html'}")
+
+
 def _iso(ms: int | None) -> str | None:
     import datetime
     return None if ms is None else datetime.datetime.fromtimestamp(ms / 1000, datetime.timezone.utc).isoformat()
@@ -277,6 +340,9 @@ def main(argv: list[str] | None = None) -> None:
         ("build-decks", cmd_build_decks),
         ("make-batch", cmd_make_batch),
         ("score-labels", cmd_score_labels),
+        ("lsv-decks", cmd_lsv_decks),
+        ("card-features", cmd_card_features),
+        ("lanes", cmd_lanes),
     ]:
         sp = sub.add_parser(name)
         sp.add_argument("--force", action="store_true", help="re-download even if cached")
@@ -295,6 +361,11 @@ def main(argv: list[str] | None = None) -> None:
                             help="final-record: 6-7 win vs 0-1 win finished runs (default); "
                                  "win-rate: the original 6+ game win-rate gap")
             sp.add_argument("--name", default=None, help="overwrite this batch (e.g. batch_001) instead of adding one")
+        if name == "lanes":
+            sp.add_argument("--k", type=int, default=15, help="number of lanes")
+            sp.add_argument("--functions", type=int, default=60, help="card-function clusters")
+        if name == "card-features":
+            sp.add_argument("--no-tags", action="store_true", help="skip Scryfall Tagger tag queries")
         if name == "score-labels":
             sp.add_argument("files", nargs="+", help="labels_*.json exported from the page")
         if name == "baseline":

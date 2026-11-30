@@ -68,3 +68,19 @@ batch on, about 10% are repeats of earlier pairs (sides may be swapped) to measu
 consistency. The original win-rate method (6+ game decks, >= 15 point gap) is still
 available with `make-batch --truth win-rate`. `--name batch_001` regenerates an
 existing batch in place.
+
+## Phase 3: archetype lanes
+
+```bash
+pip install -e '.[lanes]'
+python -m cubebot lsv-decks        # LSVCube built decks from the Cube Cobra export -> decks_lsvcube.jsonl
+python -m cubebot card-features    # Scryfall oracle data + Tagger tags + MiniLM text embeddings -> card_features.parquet
+python -m cubebot lanes            # lanes.json, lane_membership.npz, labeling/lanes_report.html
+```
+
+Lanes are fit on what cards do, not their colors or names. Each card's rules text
+is embedded with the card name and colored mana symbols removed, and the embeddings
+are clustered into 60 card functions. A deck is then a count of functions,
+Tagger tags, types and mana values over its nonland cards. NMF (k = 15) on those
+counts gives each deck a soft mix of lanes. The fit uses all 6,168 LSVCube decks
+and a sample of 8,000 17Lands runs, so neither cube dominates.
