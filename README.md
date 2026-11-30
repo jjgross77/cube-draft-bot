@@ -22,10 +22,8 @@ python -m cubebot overlap       # LSVCube's overlap with the Arena card pool
 pytest
 ```
 
-Before the first download, confirm the 17Lands expansion code for the Powered
-Cube on https://www.17lands.com/public_datasets. It is set in
-`cubebot/config.py` (`SEVENTEEN_LANDS_CUBE`) and has not been checked against
-the live page yet.
+The data is the 17Lands Powered Cube PremierDraft files from
+`data.17landscapes.com` (about 120 MB in total).
 
 Still to come in phase 1: the Cube Cobra public export and streaming
 preprocessor, and loading the CubeCobraML model to record baseline numbers
