@@ -11,11 +11,11 @@ DATA_DIR = Path(os.environ.get("CUBEBOT_DATA", ROOT / "data"))
 RAW_DIR = DATA_DIR / "raw"
 DERIVED_DIR = DATA_DIR / "derived"
 
-# 17Lands publishes gzipped CSVs under this prefix. The expansion code used for
-# the Arena Powered Cube is NOT verified yet: confirm it on
-# https://www.17lands.com/public_datasets before the first download and fix
-# SEVENTEEN_LANDS_CUBE below if it differs.
-SEVENTEEN_LANDS_BASE = "https://17lands-public.s3.amazonaws.com/analysis_data"
+# 17Lands publishes gzipped CSVs under this prefix (verified 2026-11-30 against
+# https://www.17lands.com/public_datasets; the old 17lands-public S3 bucket now
+# returns 403). The Arena Powered Cube is listed as expansion "Cube_-_Powered"
+# with PremierDraft and TradDraft event types.
+SEVENTEEN_LANDS_BASE = "https://data.17landscapes.com/analysis_data"
 
 
 @dataclass(frozen=True)
@@ -35,7 +35,8 @@ class SeventeenLandsDataset:
         return self.url(kind).rsplit("/", 1)[-1]
 
 
-SEVENTEEN_LANDS_CUBE = SeventeenLandsDataset(expansion="Cube", event_type="PremierDraft")
+SEVENTEEN_LANDS_CUBE = SeventeenLandsDataset(expansion="Cube_-_Powered", event_type="PremierDraft")
+SEVENTEEN_LANDS_CUBE_TRAD = SeventeenLandsDataset(expansion="Cube_-_Powered", event_type="TradDraft")
 
 # Target cubes for now (see project memory): LSV's cube and the Arena cube.
 CUBE_COBRA_TARGETS = {"lsv": "LSVCube"}

@@ -55,4 +55,13 @@ def test_cubecobra_shapes():
 
 
 def test_17lands_url():
-    assert SEVENTEEN_LANDS_CUBE.url("draft").endswith("draft_data/draft_data_public.Cube.PremierDraft.csv.gz")
+    assert SEVENTEEN_LANDS_CUBE.url("draft") == (
+        "https://data.17landscapes.com/analysis_data/draft_data/"
+        "draft_data_public.Cube_-_Powered.PremierDraft.csv.gz"
+    )
+
+
+def test_csv_field_limit_is_large():
+    # Import must not overflow on Windows (sys.maxsize > C long) and wide 17Lands
+    # rows still need a big field limit.
+    assert csv.field_size_limit() >= 2**31 - 1

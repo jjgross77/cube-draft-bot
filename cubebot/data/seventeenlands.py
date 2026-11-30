@@ -12,13 +12,13 @@ from __future__ import annotations
 import csv
 import gzip
 import io
-import sys
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator
 
-csv.field_size_limit(sys.maxsize)
+# sys.maxsize overflows a C long on Windows; 2**31-1 is the portable max.
+csv.field_size_limit(2**31 - 1)
 
 PACK_PREFIX = "pack_card_"
 POOL_PREFIX = "pool_"
