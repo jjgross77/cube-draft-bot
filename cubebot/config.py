@@ -44,6 +44,9 @@ CUBE_COBRA_TARGETS = {"lsv": "LSVCube"}
 CUBE_COBRA_TARGET_IDS = {"lsv": "a525ebe1-c9c0-471c-aca3-772f91bf4145"}
 CUBE_COBRA_EXPORT_DIR = RAW_DIR / "cubecobra_export"
 CUBE_COBRA_MODEL_DIR = RAW_DIR / "cubecobra_model"
+# Upload time of the public model files (2026-07-03T22:45Z); export picks after
+# this cannot be in its training data.
+CUBE_COBRA_MODEL_RELEASE_MS = 1783118700000
 CUBE_COBRA_SCAN_DIR = DERIVED_DIR / "cubecobra_scan"
 CUBE_COBRA_JSON_URL = "https://cubecobra.com/cube/api/cubeJSON/{cube_id}"
 

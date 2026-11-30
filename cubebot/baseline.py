@@ -36,6 +36,7 @@ class PickRecord:
     popularity: list[float]    # heuristic score per pack card
     pick_in_pack: int          # 1-based
     skill: str = "n/a"
+    date: int | None = None    # ms since epoch (Cube Cobra picks)
 
 
 @dataclass
@@ -177,6 +178,7 @@ def cubecobra_records(picks: Iterable[dict], export_oracles: Sequence[str], mode
             pool = [i for i in p.get("pool") or [] if i is not None and i >= 0]
             rec = _to_record(pool, p["pack"], p["picked"], pnum, "n/a", to_idx, elo, skips)
             if rec:
+                rec.date = p.get("date")
                 out.append(rec)
     # unknown cards were counted by export index; report them by name
     named: Counter = Counter()

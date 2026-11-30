@@ -143,3 +143,15 @@ def test_baseline_end_to_end(tiny_model, tmp_path):
     res = bl.evaluate(recs, tiny_model.score_packs([x.pool for x in recs], [x.pack for x in recs]))
     assert res["overall"]["top1"] == 0.5 and res["overall"]["contested_picks"] == 1
     assert res["overall"]["contested_top1"] == 0.0 and "by_skill_bucket" not in res
+
+
+def test_canonical_card_dict_skips_flavor_names():
+    simple = {"o1": {"name": "Balin's Tomb", "elo": 1700}, "o2": {"name": "Sol Ring"}}
+    carddict = {
+        "p1": {"oracle_id": "o1", "name": "Balin's Tomb", "hasFlavorName": True, "language": "en"},
+        "p2": {"oracle_id": "o1", "name": "Tomb Back", "isExtra": True, "language": "en"},
+        "p3": {"oracle_id": "o1", "name": "Ancient Tomb", "hasFlavorName": False, "language": "en"},
+    }
+    out = ce.canonical_card_dict(simple, carddict)
+    assert out == {"o1": {"name": "Ancient Tomb", "elo": 1700}, "o2": {"name": "Sol Ring"}}
+    assert ce.canonical_card_dict(simple, None) is simple

@@ -62,6 +62,26 @@ def has_full_pack(pick: dict) -> bool:
     return bool(pack) and pick.get("picked") in pack
 
 
+def canonical_card_dict(simple: dict[str, dict], carddict: dict[str, dict] | None) -> dict[str, dict]:
+    """simpleCardDict with real card names.
+
+    simpleCardDict sometimes names an oracle after a flavor-name printing
+    ("Balin's Tomb" for Ancient Tomb, "Yojimbo" for Solitude) or a back face
+    ("Reflection of Kiki-Jiki"). carddict.json (s3://cubecobra-public/cards/, one
+    entry per printing and face) flags these with ``hasFlavorName`` / ``isExtra``
+    (back faces); take the first English front-face, non-flavor name.
+    """
+    if not carddict:
+        return simple
+    names: dict[str, str] = {}
+    for c in carddict.values():
+        o = c.get("oracle_id")
+        if (o and o not in names and not c.get("hasFlavorName") and not c.get("isExtra")
+                and c.get("language", "en") == "en"):
+            names[o] = c.get("name")
+    return {o: {**v, "name": names.get(o) or v.get("name")} for o, v in simple.items()}
+
+
 def index_to_oracle(path: Path) -> list[str]:
     raw = load_json(path)
     return [raw[str(i)] for i in range(len(raw))]

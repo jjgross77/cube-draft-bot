@@ -63,6 +63,8 @@ def cmd_fetch_cubecobra(args: argparse.Namespace) -> None:
     n = ce.download_files(ce.EXPORT_PREFIX, config.CUBE_COBRA_EXPORT_DIR, strip=ce.EXPORT_PREFIX,
                           skip_folders=("picks", "cubeInstances"))
     print(f"export metadata + decks: fetched {n / 1e9:.2f} GB -> {config.CUBE_COBRA_EXPORT_DIR}")
+    n = ce.download_files("cards/carddict.json", config.CUBE_COBRA_EXPORT_DIR, strip="cards/")
+    print(f"card dict: fetched {n / 1e6:.0f} MB -> {config.CUBE_COBRA_EXPORT_DIR}")
     n = ce.download_files(ce.MODEL_PREFIX, config.CUBE_COBRA_MODEL_DIR, strip=ce.MODEL_PREFIX)
     print(f"draft model: fetched {n / 1e6:.0f} MB -> {config.CUBE_COBRA_MODEL_DIR}")
     if args.no_picks:
@@ -123,7 +125,11 @@ def cmd_baseline(args: argparse.Namespace) -> None:
     exp = config.CUBE_COBRA_EXPORT_DIR
     model = DraftModel(config.CUBE_COBRA_MODEL_DIR)
     print(f"Cube Cobra draft model: {model.vocab} cards, running on {model.device}")
-    card_dict = ce.load_json(exp / "simpleCardDict.json")
+    carddict = ce.load_json(exp / "carddict.json") if (exp / "carddict.json").exists() else None
+    if carddict is None:
+        print("warning: carddict.json missing; flavor-named cards will not match (run fetch-cubecobra)")
+    card_dict = ce.canonical_card_dict(ce.load_json(exp / "simpleCardDict.json"), carddict)
+    del carddict
     export_oracles = ce.index_to_oracle(exp / "indexToOracleMap.json")
     names = bl.name_index(card_dict, model.index_of)
     meta = {"model": str(config.CUBE_COBRA_MODEL_DIR), "model_vocab": model.vocab, "device": model.device}
@@ -132,6 +138,14 @@ def cmd_baseline(args: argparse.Namespace) -> None:
         t = time.time()
         scores = model.score_packs([r.pool for r in records], [r.pack for r in records])
         res = {**meta, **extra, "skipped": skips.as_dict(), **bl.evaluate(records, scores)}
+        if any(r.date for r in records):
+            # The model was trained on export picks from before its release, so only
+            # later picks are truly out of sample.
+            later = [(r, s) for r, s in zip(records, scores) if r.date and r.date > config.CUBE_COBRA_MODEL_RELEASE_MS]
+            res["after_model_release"] = {
+                "cutoff": _iso(config.CUBE_COBRA_MODEL_RELEASE_MS),
+                **bl.evaluate([r for r, _ in later], [s for _, s in later]),
+            }
         res["score_seconds"] = round(time.time() - t, 1)
         o = res["overall"]
         print(f"{tag}: {o['picks']} picks  top1={o.get('top1')} top3={o.get('top3')} "
