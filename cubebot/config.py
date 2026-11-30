@@ -40,6 +40,11 @@ SEVENTEEN_LANDS_CUBE_TRAD = SeventeenLandsDataset(expansion="Cube_-_Powered", ev
 
 # Target cubes for now (see project memory): LSV's cube and the Arena cube.
 CUBE_COBRA_TARGETS = {"lsv": "LSVCube"}
+# Cube Cobra ids (cubes.json "id" / pick "cube" field) for the same targets.
+CUBE_COBRA_TARGET_IDS = {"lsv": "a525ebe1-c9c0-471c-aca3-772f91bf4145"}
+CUBE_COBRA_EXPORT_DIR = RAW_DIR / "cubecobra_export"
+CUBE_COBRA_MODEL_DIR = RAW_DIR / "cubecobra_model"
+CUBE_COBRA_SCAN_DIR = DERIVED_DIR / "cubecobra_scan"
 CUBE_COBRA_JSON_URL = "https://cubecobra.com/cube/api/cubeJSON/{cube_id}"
 
 SCRYFALL_BULK_INDEX = "https://api.scryfall.com/bulk-data"

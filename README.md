@@ -25,6 +25,23 @@ pytest
 The data is the 17Lands Powered Cube PremierDraft files from
 `data.17landscapes.com` (about 120 MB in total).
 
-Still to come in phase 1: the Cube Cobra public export and streaming
-preprocessor, and loading the CubeCobraML model to record baseline numbers
-(including contested-pick accuracy) for both cubes.
+### Cube Cobra export and draft-model baseline
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cu126   # CUDA build
+python -m cubebot fetch-cubecobra   # metadata + decks (~4 GB) + model (~300 MB), then streams picks
+python -m cubebot count-cubecobra   # export totals + LSVCube drafts/picks -> counts_cubecobra.json
+python -m cubebot baseline          # model pick agreement -> baseline_*.json
+```
+
+The export lives in the public bucket `s3://cubecobra-public/export/` (refreshed
+roughly every three months; see `cubebot/data/cubecobra_export.py` for the
+layout). Its `picks/` folder is about 136 GB, so `fetch-cubecobra` never stores it:
+it streams each batch once, writes a per-batch summary to
+`data/derived/cubecobra_scan/pick_batches.jsonl`, and keeps only target-cube picks
+(`picks_lsv.jsonl`). The scan resumes where it stopped; `--limit N` scans N batches.
+
+The model is Cube Cobra's production draft bot, published as TF.js weights in
+`s3://cubecobra-public/model/`. `cubebot/cubecobra_model.py` loads it into PyTorch.
+The model has its own `indexToOracleMap.json`, which differs from the export's,
+so cards are always translated through oracle ids.

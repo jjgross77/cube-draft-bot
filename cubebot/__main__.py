@@ -4,16 +4,20 @@
     python -m cubebot count               # drafts, picks, games, skill buckets
     python -m cubebot fetch-cubes         # Cube Cobra target lists (LSVCube)
     python -m cubebot overlap             # LSVCube vs the Arena cube card pool
+    python -m cubebot fetch-cubecobra     # Cube Cobra export metadata + decks + model, stream picks
+    python -m cubebot count-cubecobra     # export totals + LSVCube draft/pick counts
+    python -m cubebot baseline            # Cube Cobra draft model pick agreement
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+from collections import Counter
 from pathlib import Path
 
 from cubebot import cards, config
-from cubebot.data import cubecobra, seventeenlands
+from cubebot.data import cubecobra, cubecobra_export, seventeenlands
 from cubebot.data.http import download
 
 
@@ -54,6 +58,118 @@ def cmd_overlap(args: argparse.Namespace) -> None:
     _write_report("overlap_vs_arena.json", report)
 
 
+def cmd_fetch_cubecobra(args: argparse.Namespace) -> None:
+    ce = cubecobra_export
+    n = ce.download_files(ce.EXPORT_PREFIX, config.CUBE_COBRA_EXPORT_DIR, strip=ce.EXPORT_PREFIX,
+                          skip_folders=("picks", "cubeInstances"))
+    print(f"export metadata + decks: fetched {n / 1e9:.2f} GB -> {config.CUBE_COBRA_EXPORT_DIR}")
+    n = ce.download_files(ce.MODEL_PREFIX, config.CUBE_COBRA_MODEL_DIR, strip=ce.MODEL_PREFIX)
+    print(f"draft model: fetched {n / 1e6:.0f} MB -> {config.CUBE_COBRA_MODEL_DIR}")
+    if args.no_picks:
+        return
+    ce.scan_batches(config.CUBE_COBRA_SCAN_DIR, config.CUBE_COBRA_TARGET_IDS,
+                    workers=args.workers, limit=args.limit)
+
+
+def cmd_count_cubecobra(args: argparse.Namespace) -> None:
+    ce = cubecobra_export
+    scan = config.CUBE_COBRA_SCAN_DIR
+    tot = ce.aggregate(ce.iter_jsonl(scan / "pick_batches.jsonl"))
+    exp = config.CUBE_COBRA_EXPORT_DIR
+    cube_names = {}
+    if (exp / "cubes.json").exists():
+        cube_names = {c["id"]: c.get("name") for c in ce.load_json(exp / "cubes.json")}
+    n_batches = len(list((exp / "decks").glob("*.json"))) if (exp / "decks").exists() else None
+    decks_by_cube = Counter()
+    n_decks = 0
+    for d in ce.iter_picks(sorted((exp / "decks").glob("*.json"))) if n_batches else ():
+        n_decks += 1
+        decks_by_cube[d.get("cube")] += 1
+    report = {
+        "picks": {
+            "batches_scanned": tot.batches,
+            "batches_in_export": n_batches,
+            "picks": tot.picks,
+            "full_pack_picks": tot.full_pack_picks,
+            "drafts": tot.drafts,
+            "cubes_with_picks": len(tot.picks_by_cube),
+            "first_pick_date": _iso(tot.min_date),
+            "last_pick_date": _iso(tot.max_date),
+            "top_cubes_by_picks": [
+                {"id": k, "name": cube_names.get(k), "picks": v, "drafts": tot.drafts_by_cube[k]}
+                for k, v in tot.picks_by_cube.most_common(20)
+            ],
+        },
+        "decks": {"decks": n_decks, "cubes_with_decks": len(decks_by_cube)},
+        "cubes": {"cubes": len(cube_names)},
+    }
+    for key, cid in config.CUBE_COBRA_TARGET_IDS.items():
+        path = scan / f"picks_{key}.jsonl"
+        stats = ce.target_pick_stats(ce.iter_jsonl(path)) if path.exists() else {}
+        report[key] = {"cube_id": cid, "decks": decks_by_cube.get(cid, 0),
+                       "scan_totals": {"picks": tot.picks_by_cube.get(cid, 0),
+                                       "drafts": tot.drafts_by_cube.get(cid, 0)},
+                       **stats}
+    _write_report("counts_cubecobra.json", report)
+
+
+def cmd_baseline(args: argparse.Namespace) -> None:
+    import time
+
+    from cubebot import baseline as bl
+    from cubebot.cubecobra_model import DraftModel
+
+    ce = cubecobra_export
+    exp = config.CUBE_COBRA_EXPORT_DIR
+    model = DraftModel(config.CUBE_COBRA_MODEL_DIR)
+    print(f"Cube Cobra draft model: {model.vocab} cards, running on {model.device}")
+    card_dict = ce.load_json(exp / "simpleCardDict.json")
+    export_oracles = ce.index_to_oracle(exp / "indexToOracleMap.json")
+    names = bl.name_index(card_dict, model.index_of)
+    meta = {"model": str(config.CUBE_COBRA_MODEL_DIR), "model_vocab": model.vocab, "device": model.device}
+
+    def run(tag: str, records, skips, extra: dict) -> None:
+        t = time.time()
+        scores = model.score_packs([r.pool for r in records], [r.pack for r in records])
+        res = {**meta, **extra, "skipped": skips.as_dict(), **bl.evaluate(records, scores)}
+        res["score_seconds"] = round(time.time() - t, 1)
+        o = res["overall"]
+        print(f"{tag}: {o['picks']} picks  top1={o.get('top1')} top3={o.get('top3')} "
+              f"popularity_top1={o.get('popularity_top1')} contested_top1={o.get('contested_top1')}")
+        _write_report(f"baseline_{tag}.json", res)
+
+    # (a) 17Lands Arena Powered Cube, held-out drafts
+    arena = [n for n in seventeenlands.card_names(_raw_17l("draft")) if n not in seventeenlands.BASIC_LANDS]
+    unknown = sorted(n for n in arena if cards.normalize(n) not in names)
+    recs, skips, extra = bl.seventeenlands_records(_raw_17l("draft"), names, holdout_pct=args.holdout_pct)
+    run("17lands", recs, skips, {
+        "dataset": config.SEVENTEEN_LANDS_CUBE.filename("draft"),
+        "holdout": f"{args.holdout_pct}% of drafts by crc32(draft_id)",
+        "popularity": "17Lands pick rate (taken/offered) on the other drafts",
+        "arena_cards": len(arena), "arena_cards_unknown_to_model": len(unknown),
+        "arena_unknown_names": unknown, **extra,
+    })
+
+    # (b) LSVCube picks from the export scan
+    lsv = config.CUBE_COBRA_SCAN_DIR / "picks_lsv.jsonl"
+    if lsv.exists():
+        recs, skips, extra = bl.cubecobra_records(ce.iter_jsonl(lsv), export_oracles, model.index_of, card_dict)
+        run("lsvcube", recs, skips, {"dataset": str(lsv), "popularity": "Cube Cobra ELO", **extra})
+    else:
+        print(f"no LSVCube picks yet ({lsv} missing): run fetch-cubecobra first")
+
+    # (c) reference: one general Cube Cobra batch, to compare with the README numbers
+    sample = exp / "picks" / "0.json"
+    if sample.exists():
+        recs, skips, extra = bl.cubecobra_records(ce.load_json(sample), export_oracles, model.index_of, card_dict)
+        run("cubecobra_batch0", recs, skips, {"dataset": str(sample), "popularity": "Cube Cobra ELO", **extra})
+
+
+def _iso(ms: int | None) -> str | None:
+    import datetime
+    return None if ms is None else datetime.datetime.fromtimestamp(ms / 1000, datetime.timezone.utc).isoformat()
+
+
 def _write_report(name: str, report: dict) -> None:
     out = config.DERIVED_DIR / name
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -70,10 +186,19 @@ def main(argv: list[str] | None = None) -> None:
         ("count", cmd_count),
         ("fetch-cubes", cmd_fetch_cubes),
         ("overlap", cmd_overlap),
+        ("fetch-cubecobra", cmd_fetch_cubecobra),
+        ("count-cubecobra", cmd_count_cubecobra),
+        ("baseline", cmd_baseline),
     ]:
         sp = sub.add_parser(name)
         sp.add_argument("--force", action="store_true", help="re-download even if cached")
         sp.set_defaults(fn=fn)
+        if name == "fetch-cubecobra":
+            sp.add_argument("--workers", type=int, default=8, help="parallel batch downloads")
+            sp.add_argument("--limit", type=int, default=None, help="scan at most N new pick batches")
+            sp.add_argument("--no-picks", action="store_true", help="skip the picks scan")
+        if name == "baseline":
+            sp.add_argument("--holdout-pct", type=int, default=10, help="share of 17Lands drafts to score")
     args = p.parse_args(argv)
     args.fn(args)
 
