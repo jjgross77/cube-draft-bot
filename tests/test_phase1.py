@@ -1,0 +1,58 @@
+import csv
+import gzip
+import json
+
+from cubebot import cards
+from cubebot.config import SEVENTEEN_LANDS_CUBE
+from cubebot.data import cubecobra, seventeenlands
+
+
+def _write_gz_csv(path, header, rows):
+    with gzip.open(path, "wt", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(header)
+        w.writerows(rows)
+
+
+def test_count_drafts(tmp_path):
+    p = tmp_path / "draft.csv.gz"
+    header = ["draft_id", "draft_time", "user_game_win_rate_bucket", "pick",
+              "pack_card_Black Lotus", "pack_card_Sol Ring", "pool_Black Lotus", "pool_Sol Ring"]
+    _write_gz_csv(p, header, [
+        ["d1", "2026-01-02", "0.6", "Black Lotus", 1, 1, 0, 0],
+        ["d1", "2026-01-02", "0.6", "Sol Ring", 0, 1, 1, 0],
+        ["d2", "2026-01-01", "0.5", "Sol Ring", 1, 1, 0, 0],
+    ])
+    c = seventeenlands.count_drafts(p).as_dict()
+    assert c["picks"] == 3 and c["drafts"] == 2 and c["distinct_cards"] == 2
+    assert c["drafts_by_skill_bucket"] == {"0.5": 1, "0.6": 1}
+    assert c["first_draft_time"] == "2026-01-01"
+    assert seventeenlands.card_names(p) == ["Black Lotus", "Sol Ring"]
+
+
+def test_count_games(tmp_path):
+    p = tmp_path / "game.csv.gz"
+    _write_gz_csv(p, ["draft_id", "build_index", "won", "user_game_win_rate_bucket"], [
+        ["d1", "0", "True", "0.6"], ["d1", "0", "False", "0.6"], ["d2", "0", "True", "0.5"],
+    ])
+    c = seventeenlands.count_games(p).as_dict()
+    assert c["games"] == 3 and c["distinct_decks"] == 2 and c["win_rate"] == 0.6667
+
+
+def test_normalize_and_overlap():
+    assert cards.normalize("Fable of the Mirror-Breaker // Reflection of Kiki-Jiki") == "fable of the mirror-breaker"
+    assert cards.normalize("Jötun Grunt") == "jotun grunt"
+    r = cards.overlap(["Black Lotus", "Delver of Secrets // Insectile Aberration", "Mana Drain"],
+                      ["Black Lotus", "Delver of Secrets"])
+    assert r["shared"] == 2 and r["only_a"] == ["Mana Drain"]
+
+
+def test_cubecobra_shapes():
+    new = {"cards": {"mainboard": [{"details": {"name": "Sol Ring"}}, {"name": "Mox Pearl"}]}}
+    old = {"cards": [{"details": {"name": "Sol Ring"}}]}
+    assert cubecobra.card_names(new) == ["Sol Ring", "Mox Pearl"]
+    assert cubecobra.card_names(old) == ["Sol Ring"]
+
+
+def test_17lands_url():
+    assert SEVENTEEN_LANDS_CUBE.url("draft").endswith("draft_data/draft_data_public.Cube.PremierDraft.csv.gz")
