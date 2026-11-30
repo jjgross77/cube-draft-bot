@@ -3,10 +3,12 @@ name = "cubebot"
 version = "0.1.0"
 description = "Adaptive MTG cube draft bots"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["numpy>=1.26"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+# CUDA build: pip install torch --index-url https://download.pytorch.org/whl/cu126
+model = ["torch>=2.4"]
 
 [tool.setuptools]
 packages = ["cubebot", "cubebot.data"]
