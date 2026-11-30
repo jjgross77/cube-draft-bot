@@ -45,3 +45,21 @@ The model is Cube Cobra's production draft bot, published as TF.js weights in
 `s3://cubecobra-public/model/`. `cubebot/cubecobra_model.py` loads it into PyTorch.
 The model has its own `indexToOracleMap.json`, which differs from the export's,
 so cards are always translated through oracle ids.
+
+## Phase 2: labeling tool
+
+```bash
+python -m cubebot build-decks          # 17Lands decks with >= 6 games -> data/derived/decks_17lands.jsonl
+python -m cubebot make-batch --n 60    # labeling/batches/batch_NNN.json (+ .truth.json, never shown)
+python -m cubebot score-labels labels_batch_001_*.json   # accuracy on clear pairs, consistency on repeats
+```
+
+To label, open `labeling/index.html` in a browser and use **Open batch…** to pick
+a batch file. You can also serve the folder (`python -m http.server -d labeling 8765`)
+and open `http://localhost:8765/?batch=batches/batch_001.json`. Keys: `1` A is
+better, `2` B is better, `3` too close, `u` undo. Labels are kept in the browser
+(localStorage) until you export them with **Export labels**.
+
+Batches mix pairs with a clear win-rate gap (>= 15 points) and near-equal pairs
+(<= 3 points). From the second batch on, about 10% are repeats of earlier pairs
+(sides may be swapped) to measure consistency.
