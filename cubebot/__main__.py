@@ -7,6 +7,9 @@
     python -m cubebot fetch-cubecobra     # Cube Cobra export metadata + decks + model, stream picks
     python -m cubebot count-cubecobra     # export totals + LSVCube draft/pick counts
     python -m cubebot baseline            # Cube Cobra draft model pick agreement
+    python -m cubebot build-decks         # 17Lands decks with >= 6 games -> decks_17lands.jsonl
+    python -m cubebot make-batch --n 60   # blind known-outcome deck pairs for labeling/
+    python -m cubebot score-labels FILE   # labels exported by labeling/index.html vs truth
 """
 
 from __future__ import annotations
@@ -179,6 +182,63 @@ def cmd_baseline(args: argparse.Namespace) -> None:
         run("cubecobra_batch0", recs, skips, {"dataset": str(sample), "popularity": "Cube Cobra ELO", **extra})
 
 
+def _card_info() -> dict:
+    from cubebot import labeling
+
+    cache = config.DERIVED_DIR / "card_info.json"
+    if cache.exists():
+        return json.loads(cache.read_text(encoding="utf-8"))
+    src = config.CUBE_COBRA_EXPORT_DIR / "carddict.json"
+    if not src.exists():
+        print("warning: no carddict.json (run fetch-cubecobra); decks will be sorted by name only")
+        return {}
+    info = labeling.card_info_from_carddict(cubecobra_export.load_json(src))
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps(info), encoding="utf-8")
+    return info
+
+
+def cmd_build_decks(args: argparse.Namespace) -> None:
+    from cubebot import decks
+
+    kept, summary = decks.build_decks(_raw_17l("game"), min_games=args.min_games)
+    out = config.DERIVED_DIR / "decks_17lands.jsonl"
+    decks.write_jsonl(kept, out)
+    print(f"wrote {len(kept)} decks -> {out}")
+    _write_report("decks_17lands_summary.json", summary)
+
+
+def cmd_make_batch(args: argparse.Namespace) -> None:
+    from cubebot import decks, labeling
+
+    batch_dir = config.ROOT / "labeling" / "batches"
+    batch_dir.mkdir(parents=True, exist_ok=True)
+    name = labeling.next_batch_name(batch_dir)
+    deck_list = decks.read_jsonl(config.DERIVED_DIR / "decks_17lands.jsonl")
+    batch, truth = labeling.make_batch(deck_list, _card_info(), name, args.n,
+                                       prior=labeling.load_prior(batch_dir), seed=args.seed if args.seed is not None else int(name.split("_")[1]))
+    (batch_dir / f"{name}.json").write_text(json.dumps(batch, separators=(",", ":")), encoding="utf-8")
+    (batch_dir / f"{name}.truth.json").write_text(json.dumps(truth, indent=1), encoding="utf-8")
+    kinds = Counter(t["kind"] for t in truth["items"].values())
+    print(f"wrote {batch_dir / name}.json ({batch['n']} items: {dict(kinds)}) and {name}.truth.json")
+
+
+def cmd_score_labels(args: argparse.Namespace) -> None:
+    from cubebot import labeling
+
+    batch_dir = config.ROOT / "labeling" / "batches"
+    labels, truth = [], {}
+    for path in args.files:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        labels += data["labels"]
+        for b in {data["batch"]} | {lab["id"].rsplit("-", 1)[0] for lab in data["labels"]}:
+            t = batch_dir / f"{b}.truth.json"
+            if t.exists():
+                truth.update(json.loads(t.read_text(encoding="utf-8"))["items"])
+    res = labeling.score_labels(labels, truth)
+    print(json.dumps(res, indent=2))
+
+
 def _iso(ms: int | None) -> str | None:
     import datetime
     return None if ms is None else datetime.datetime.fromtimestamp(ms / 1000, datetime.timezone.utc).isoformat()
@@ -203,6 +263,9 @@ def main(argv: list[str] | None = None) -> None:
         ("fetch-cubecobra", cmd_fetch_cubecobra),
         ("count-cubecobra", cmd_count_cubecobra),
         ("baseline", cmd_baseline),
+        ("build-decks", cmd_build_decks),
+        ("make-batch", cmd_make_batch),
+        ("score-labels", cmd_score_labels),
     ]:
         sp = sub.add_parser(name)
         sp.add_argument("--force", action="store_true", help="re-download even if cached")
@@ -211,6 +274,14 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("--workers", type=int, default=8, help="parallel batch downloads")
             sp.add_argument("--limit", type=int, default=None, help="scan at most N new pick batches")
             sp.add_argument("--no-picks", action="store_true", help="skip the picks scan")
+        if name == "build-decks":
+            sp.add_argument("--min-games", type=int, default=6)
+        if name == "make-batch":
+            sp.add_argument("--kind", choices=["known-outcome"], default="known-outcome")
+            sp.add_argument("--n", type=int, default=60)
+            sp.add_argument("--seed", type=int, default=None, help="default: batch number")
+        if name == "score-labels":
+            sp.add_argument("files", nargs="+", help="labels_*.json exported from the page")
         if name == "baseline":
             sp.add_argument("--holdout-pct", type=int, default=10, help="share of 17Lands drafts to score")
     args = p.parse_args(argv)

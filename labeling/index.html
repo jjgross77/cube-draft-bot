@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Deck Duel</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #fff; --ink: #1d1d1f; --muted: #6b6b70; --line: #e2e0db;
+    --accent: #2f5fd0; --a: #2f5fd0; --b: #c2410c; --close: #6b6b70;
+    --W: #f3edd5; --U: #d6e6f5; --B: #d9d5d2; --R: #f5d6cf; --G: #d5ead6; --M: #efe0b3; --C: #e6e6e6; --L: #e9e2d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151517; --panel: #1f1f22; --ink: #ececef; --muted: #9a9aa2; --line: #33333a;
+      --W: #4a4535; --U: #2b3d52; --B: #3a3634; --R: #533029; --G: #2c4630; --M: #4d4428; --C: #3a3a3d; --L: #463f33; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line);
+    padding: 10px 16px calc(10px) 16px; padding-top: calc(10px + env(safe-area-inset-top, 0px));
+    display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+  .grow { flex: 1; }
+  .muted { color: var(--muted); }
+  button, .filebtn { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+    border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+  button:hover, .filebtn:hover { border-color: var(--muted); }
+  button:disabled { opacity: .45; cursor: default; }
+  .filebtn input { display: none; }
+  main { padding: 12px 16px 140px; max-width: 1500px; margin: 0 auto; }
+  .decks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 800px) { .decks { grid-template-columns: 1fr; } main { padding-bottom: 230px; } }
+  .deck { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+  .deck h2 { margin: 0 0 6px; font-size: 15px; display: flex; gap: 8px; align-items: baseline; }
+  .tag { font-weight: 700; color: #fff; border-radius: 6px; padding: 1px 8px; }
+  .tagA { background: var(--a); } .tagB { background: var(--b); }
+  .summary { color: var(--muted); font-size: 12.5px; margin-bottom: 8px; }
+  .curve { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; overflow-x: auto; }
+  .col h3 { margin: 0 0 4px; font-size: 11.5px; color: var(--muted); font-weight: 600; text-align: center; }
+  .card { display: block; width: 100%; border: 0; padding: 0; margin: 0 0 3px; background: none; cursor: zoom-in;
+    border-radius: 6px; text-align: left; }
+  .card .chip { display: block; border-radius: 6px; padding: 3px 5px; font-size: 11.5px; line-height: 1.25;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+  .card img { display: block; width: 100%; border-radius: 5px; aspect-ratio: 146/204; object-fit: cover; background: var(--line); }
+  .imgs .card .chip { display: none; }
+  /* Stack images in a column like a physical pile: only the title bar shows, the last card is full. */
+  .imgs .col .card:not(:last-child), .imgs .landrow .card { aspect-ratio: 146/34; overflow: hidden; margin-bottom: 2px; }
+  .imgs .col .card:not(:last-child):hover, .imgs .landrow .card:hover { outline: 2px solid var(--accent); }
+  .noimgs .card img { display: none; }
+  .c-White .chip { background: var(--W); } .c-Blue .chip { background: var(--U); } .c-Black .chip { background: var(--B); }
+  .c-Red .chip { background: var(--R); } .c-Green .chip { background: var(--G); } .c-Multicolored .chip { background: var(--M); }
+  .c-Colorless .chip { background: var(--C); } .c-Lands .chip { background: var(--L); }
+  .lands { margin-top: 8px; }
+  .lands h3 { margin: 0 0 4px; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+  .landrow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .basics { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  footer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line);
+    padding: 10px 16px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 5; }
+  .actions { max-width: 1500px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .choice { font-weight: 650; padding: 10px 16px; }
+  .choiceA { border-color: var(--a); color: var(--a); } .choiceB { border-color: var(--b); color: var(--b); }
+  .choice kbd { font: 11px ui-monospace, monospace; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 6px; opacity: .7; }
+  #reason { flex: 1 1 220px; min-width: 0; font: inherit; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); }
+  .empty { max-width: 560px; margin: 60px auto; text-align: center; }
+  .empty p { color: var(--muted); }
+  #zoom { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; z-index: 20; }
+  #zoom img { max-width: min(92vw, 488px); max-height: 88vh; border-radius: 18px; }
+  .done { text-align: center; padding: 40px 0; }
+  .prev { font-size: 12.5px; }
+  .warn { color: #b45309; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Deck Duel</h1>
+  <span id="batchName" class="muted"></span>
+  <span id="progress" class="muted"></span>
+  <span class="grow"></span>
+  <label class="filebtn">Open batch…<input type="file" id="file" accept=".json,application/json"></label>
+  <button id="toggleImgs" title="Switch between card images and a compact text list">Text list</button>
+  <button id="export" disabled>Export labels</button>
+</header>
+<main id="main">
+  <div class="empty" id="empty">
+    <h2>Pick a batch to start</h2>
+    <p>Open a <code>batch_NNN.json</code> file from <code>labeling/batches/</code>, or serve this folder and open
+      <code>index.html?batch=batches/batch_001.json</code>.</p>
+  </div>
+</main>
+<footer id="footer" hidden>
+  <div class="actions">
+    <button class="choice choiceA" data-choice="A">A is better<kbd>1</kbd></button>
+    <button class="choice choiceB" data-choice="B">B is better<kbd>2</kbd></button>
+    <button class="choice" data-choice="close">Too close to call<kbd>3</kbd></button>
+    <input id="reason" placeholder="Optional one-line reason" maxlength="200">
+    <button id="undo" disabled>Undo <span class="muted">(u)</span></button>
+    <span id="prev" class="prev muted"></span>
+  </div>
+</footer>
+<div id="zoom" hidden><img alt=""></div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const STORE = "deckduel:";
+  let batch = null;          // {batch, items:[{id,a,b}]}
+  let labels = [];           // [{id, choice, reason, timestamp, ms}]
+  let shownAt = 0;
+  let showImgs = true;
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(STORE + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(STORE + k, JSON.stringify(v)); } catch {} },
+  };
+
+  showImgs = store.get("imgs", true);
+
+  function imgUrl(name, version) {
+    const front = name.split(" // ")[0];
+    return "https://api.scryfall.com/cards/named?exact=" + encodeURIComponent(front) + "&format=image&version=" + version;
+  }
+
+  function loadBatch(data, source) {
+    if (!data || !Array.isArray(data.items) || !data.batch) { alert("That file is not a batch."); return; }
+    batch = data;
+    labels = store.get("labels:" + batch.batch, []);
+    $("#batchName").textContent = batch.batch + (source ? " · " + source : "");
+    $("#empty")?.remove();
+    $("#footer").hidden = false;
+    render();
+  }
+
+  function current() {
+    const done = new Set(labels.map((l) => l.id));
+    return batch.items.find((it) => !done.has(it.id)) || null;
+  }
+
+  function render() {
+    const main = $("#main");
+    const n = batch.items.length, k = new Set(labels.map((l) => l.id)).size;
+    $("#progress").textContent = k + " / " + n + " labeled";
+    $("#export").disabled = labels.length === 0;
+    $("#undo").disabled = labels.length === 0;
+    $("#toggleImgs").textContent = showImgs ? "Text list" : "Card images";
+    const last = labels[labels.length - 1];
+    $("#prev").textContent = last ? "Last: " + last.id.split("-").pop() + " → " + ({A: "A", B: "B", close: "too close"}[last.choice]) : "";
+    const it = current();
+    document.querySelectorAll(".choice").forEach((b) => (b.disabled = !it));
+    if (!it) {
+      main.innerHTML = '<div class="done"><h2>Batch done</h2><p class="muted">Export your labels and send the file over.</p></div>';
+      return;
+    }
+    main.innerHTML = "";
+    const wrap = document.createElement("div");
+    wrap.className = "decks " + (showImgs ? "imgs" : "noimgs");
+    wrap.append(deckEl("A", it.a), deckEl("B", it.b));
+    main.append(wrap);
+    $("#reason").value = "";
+    shownAt = performance.now();
+    window.scrollTo(0, 0);
+  }
+
+  function deckEl(side, deck) {
+    const el = document.createElement("section");
+    el.className = "deck";
+    const spells = deck.cards.filter((c) => c.type !== "Land");
+    const lands = deck.cards.filter((c) => c.type === "Land");
+    const creatures = spells.filter((c) => c.type === "Creature").reduce((s, c) => s + c.count, 0);
+    const nSpells = spells.reduce((s, c) => s + c.count, 0);
+    const nBasics = Object.values(deck.basics || {}).reduce((s, v) => s + v, 0);
+    const nLands = lands.reduce((s, c) => s + c.count, 0) + nBasics;
+    const colors = {};
+    spells.forEach((c) => (colors[c.color] = (colors[c.color] || 0) + c.count));
+    const colorTxt = Object.entries(colors).sort((a, b) => b[1] - a[1]).map(([c, v]) => v + " " + c).join(", ");
+    el.innerHTML = '<h2><span class="tag tag' + side + '">' + side + '</span><span>' + deck.n_cards + ' cards</span></h2>' +
+      '<div class="summary">' + nSpells + " spells (" + creatures + " creatures) · " + nLands + " lands · " + esc(colorTxt) + "</div>";
+    const curve = document.createElement("div");
+    curve.className = "curve";
+    const cols = [0, 1, 2, 3, 4, 5, 6];
+    cols.forEach((cmc) => {
+      const col = document.createElement("div");
+      col.className = "col";
+      const cs = spells.filter((c) => (cmc === 6 ? c.cmc >= 6 : Math.floor(c.cmc) === cmc));
+      const count = cs.reduce((s, c) => s + c.count, 0);
+      col.innerHTML = "<h3>" + (cmc === 6 ? "6+" : cmc) + (count ? " · " + count : "") + "</h3>";
+      cs.forEach((c) => col.append(cardEl(c)));
+      curve.append(col);
+    });
+    el.append(curve);
+    const lw = document.createElement("div");
+    lw.className = "lands";
+    lw.innerHTML = "<h3>Lands · " + nLands + "</h3>";
+    const row = document.createElement("div");
+    row.className = "landrow";
+    lands.forEach((c) => row.append(cardEl(c)));
+    lw.append(row);
+    if (nBasics) {
+      const b = document.createElement("div");
+      b.className = "basics";
+      b.textContent = "Basics: " + Object.entries(deck.basics).map(([n, v]) => v + " " + n).join(", ");
+      lw.append(b);
+    }
+    el.append(lw);
+    return el;
+  }
+
+  function cardEl(c) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "card c-" + c.color;
+    b.title = c.name + (c.count > 1 ? " ×" + c.count : "");
+    const label = (c.count > 1 ? c.count + "× " : "") + c.name;
+    b.innerHTML = '<span class="chip">' + esc(label) + "</span>";
+    if (showImgs) {
+      const img = document.createElement("img");
+      img.loading = "lazy";
+      img.alt = label;
+      img.src = imgUrl(c.name, "small");
+      img.onerror = () => { img.remove(); b.querySelector(".chip").style.display = "block"; };
+      b.prepend(img);
+    }
+    b.addEventListener("click", () => zoom(c.name));
+    return b;
+  }
+
+  function zoom(name) {
+    const z = $("#zoom");
+    z.querySelector("img").src = imgUrl(name, "normal");
+    z.querySelector("img").alt = name;
+    z.hidden = false;
+  }
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, (ch) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch])); }
+
+  function choose(choice) {
+    const it = current();
+    if (!it) return;
+    labels.push({ id: it.id, choice, reason: $("#reason").value.trim(),
+      timestamp: new Date().toISOString(), ms: Math.round(performance.now() - shownAt) });
+    store.set("labels:" + batch.batch, labels);
+    render();
+  }
+
+  function undo() {
+    if (!labels.length) return;
+    const l = labels.pop();
+    store.set("labels:" + batch.batch, labels);
+    render();
+    $("#reason").value = l.reason || "";
+  }
+
+  function exportLabels() {
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..+/, "");
+    const payload = { batch: batch.batch, exported: new Date().toISOString(), n_items: batch.items.length, labels };
+    const blob = new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "labels_" + batch.batch + "_" + stamp + ".json";
+    document.body.append(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  document.querySelectorAll(".choice").forEach((b) => b.addEventListener("click", () => choose(b.dataset.choice)));
+  $("#undo").addEventListener("click", undo);
+  $("#export").addEventListener("click", exportLabels);
+  $("#toggleImgs").addEventListener("click", () => { showImgs = !showImgs; store.set("imgs", showImgs); if (batch) render(); });
+  $("#zoom").addEventListener("click", () => ($("#zoom").hidden = true));
+  $("#file").addEventListener("change", (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    f.text().then((t) => loadBatch(JSON.parse(t), f.name)).catch((err) => alert("Could not read that file: " + err));
+    e.target.value = "";
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!$("#zoom").hidden && e.key === "Escape") { $("#zoom").hidden = true; return; }
+    if (!batch) return;
+    if (e.target === $("#reason")) {
+      if (e.key === "Escape") e.target.blur();
+      return;
+    }
+    if (e.key === "1") choose("A");
+    else if (e.key === "2") choose("B");
+    else if (e.key === "3") choose("close");
+    else if (e.key === "u" || (e.key === "z" && (e.ctrlKey || e.metaKey))) undo();
+  });
+
+  const param = new URLSearchParams(location.search).get("batch");
+  if (param) {
+    fetch(param).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((d) => loadBatch(d, param))
+      .catch((err) => { const e = $("#empty"); if (e) e.insertAdjacentHTML("beforeend",
+        '<p class="warn">Could not load ' + esc(param) + " (" + esc(err.message) + "). If you opened this file directly, use “Open batch…” instead.</p>"); });
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+import csv
+import gzip
+import json
+import random
+
+import pytest
+
+from cubebot import decks, labeling
+
+HEADER = ["draft_id", "build_index", "match_number", "game_number", "main_colors", "splash_colors",
+          "won", "user_game_win_rate_bucket", "deck_Sol Ring", "deck_Island", "deck_Delver of Secrets",
+          "sideboard_Sol Ring"]
+
+
+def _game_file(path, rows):
+    with gzip.open(path, "wt", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(HEADER)
+        w.writerows(rows)
+
+
+def test_build_decks(tmp_path):
+    p = tmp_path / "game.csv.gz"
+    rows = []
+    # d1 build 0: 6 games, 4 wins (Bo1: one game per match)
+    for m, won in enumerate([True, True, False, True, False, True], 1):
+        rows.append(["d1", "0", m, 1, "U", "", str(won), "0.6000000000000001", 1, 16, 1, 0])
+    # d1 build 1 (rebuild): 2 games -> dropped by min_games
+    rows += [["d1", "1", 7, 1, "UR", "", "False", "0.6", 1, 15, 0, 1]] * 2
+    # d2: Bo3-style match 1 won 2-1, match 2 lost 0-2, then 1 more game -> 6 games
+    for m, g, won in [(1, 1, True), (1, 2, False), (1, 3, True), (2, 1, False), (2, 2, False), (3, 1, True)]:
+        rows.append(["d2", "0", m, g, "WU", "R", str(won), "", 0, 17, 1, 0])
+    _game_file(p, rows)
+
+    kept, summary = decks.build_decks(p, min_games=6)
+    by = {d["key"]: d for d in kept}
+    assert set(by) == {"d1:0", "d2:0"}
+    d1 = by["d1:0"]
+    assert d1["maindeck"] == {"Sol Ring": 1, "Island": 16, "Delver of Secrets": 1}
+    assert (d1["games"], d1["wins"], d1["losses"], d1["win_rate"]) == (6, 4, 2, 0.6667)
+    assert (d1["match_wins"], d1["match_losses"], d1["skill"], d1["n_cards"]) == (4, 2, "0.60", 18)
+    d2 = by["d2:0"]
+    assert (d2["match_wins"], d2["match_losses"], d2["skill"], d2["splash_colors"]) == (2, 1, "unknown", "R")
+    assert summary["decks_total"] == 3 and summary["decks_kept"] == 2
+
+    out = tmp_path / "decks.jsonl"
+    decks.write_jsonl(kept, out)
+    assert decks.read_jsonl(out) == kept
+
+
+INFO = {
+    "Sol Ring": {"type": "Artifact", "cmc": 1, "color": "Colorless"},
+    "Delver of Secrets": {"type": "Creature — Human Wizard", "cmc": 1, "color": "Blue"},
+    "Counterspell": {"type": "Instant", "cmc": 2, "color": "Blue"},
+    "Volcanic Island": {"type": "Land — Island Mountain", "cmc": 0, "color": "Lands"},
+}
+
+
+def test_decklist_sorting():
+    dl = labeling.decklist({"Sol Ring": 1, "Island": 8, "Counterspell": 1, "Delver of Secrets": 1,
+                            "Volcanic Island": 1, "Mystery Card": 1}, INFO)
+    assert [c["name"] for c in dl["cards"]] == ["Delver of Secrets", "Counterspell", "Sol Ring",
+                                               "Volcanic Island", "Mystery Card"]
+    assert dl["basics"] == {"Island": 8} and dl["n_cards"] == 13
+
+
+def _fake_decks(n=400, seed=1):
+    rng = random.Random(seed)
+    colors = ["WR", "UB", "WU", "UR", "BG"]
+    out = []
+    for i in range(n):
+        games = rng.randint(6, 9)
+        wins = rng.randint(3, games)
+        out.append({"key": f"d{i}:0", "draft_id": f"d{i}", "build_index": "0",
+                    "main_colors": colors[i % len(colors)], "splash_colors": "", "skill": "0.55",
+                    "games": games, "wins": wins, "losses": games - wins,
+                    "win_rate": round(wins / games, 4), "match_wins": wins, "match_losses": games - wins,
+                    "maindeck": {"Sol Ring": 1, "Island": 16, "Counterspell": 1}})
+    return out
+
+
+def test_make_batch_no_truth_leakage():
+    ds = _fake_decks()
+    batch, truth = labeling.make_batch(ds, INFO, "batch_001", 40, seed=3)
+    assert batch["n"] == 40 and len(truth["items"]) == 40
+    text = json.dumps(batch)
+    for secret in ("win_rate", "wins", "games", "draft_id", "skill", "better", "clear", "near", "repeat", "d1:"):
+        assert secret not in text
+    assert set(batch["items"][0]) == {"id", "a", "b"}
+    kinds = [t["kind"] for t in truth["items"].values()]
+    assert kinds.count("near") == 10 and kinds.count("clear") == 30
+    keys = []
+    for t in truth["items"].values():
+        gap = abs(t["a"]["win_rate"] - t["b"]["win_rate"])
+        if t["kind"] == "clear":
+            assert gap >= labeling.CLEAR_GAP - 1e-9
+            assert t["better"] == ("A" if t["a"]["win_rate"] > t["b"]["win_rate"] else "B")
+        else:
+            assert gap <= labeling.NEAR_GAP + 1e-9 and t["better"] is None
+        assert t["a"]["draft_id"] != t["b"]["draft_id"]
+        keys += [t["a"]["key"], t["b"]["key"]]
+    assert len(keys) == len(set(keys))  # no deck reused within a batch
+
+
+def test_make_batch_repeats_and_scoring():
+    ds = _fake_decks()
+    b1, t1 = labeling.make_batch(ds, INFO, "batch_001", 30, seed=1)
+    b2, t2 = labeling.make_batch(ds, INFO, "batch_002", 30, prior=[(b1, t1)], seed=2)
+    reps = {i: t for i, t in t2["items"].items() if t["kind"] == "repeat"}
+    assert len(reps) == 3
+    shown = {it["id"]: it for it in b2["items"]}
+    orig_items = {it["id"]: it for it in b1["items"]}
+    for i, t in reps.items():
+        o = orig_items[t["repeat_of"]]
+        if t["swapped"]:
+            assert shown[i]["a"] == o["b"] and shown[i]["b"] == o["a"]
+        else:
+            assert shown[i]["a"] == o["a"]
+
+    # A perfect labeler on clear pairs, "close" on near pairs, consistent on repeats.
+    truth = {**t1["items"], **t2["items"]}
+
+    def perfect(i, t):
+        return t["better"] or "close"
+
+    labels = [{"id": i, "choice": perfect(i, t), "reason": "", "timestamp": f"2026-01-01T00:00:{n:02d}", "ms": 4000}
+              for n, (i, t) in enumerate(truth.items())]
+    res = labeling.score_labels(labels, truth)
+    assert res["clear"]["accuracy_when_called"] == 1.0 and res["clear"]["too_close"] == 0
+    assert res["near"]["too_close"] == res["near"]["items"]
+    assert res["repeats"]["with_original_label"] == 3 and res["repeats"]["consistency"] == 1.0
+    assert res["median_seconds_per_item"] == 4.0
+
+
+def test_score_labels_fixture():
+    truth = {
+        "b-1": {"kind": "clear", "better": "A", "a": {"win_rate": 0.8}, "b": {"win_rate": 0.5}},
+        "b-2": {"kind": "clear", "better": "B", "a": {"win_rate": 0.5}, "b": {"win_rate": 0.7}},
+        "b-3": {"kind": "clear", "better": "A", "a": {"win_rate": 0.9}, "b": {"win_rate": 0.6}},
+        "b-4": {"kind": "near", "better": None, "a": {"win_rate": 0.6}, "b": {"win_rate": 0.62}},
+        "b-5": {"kind": "repeat", "repeat_of": "b-1", "swapped": True, "original_kind": "clear",
+                "better": "B", "a": {"win_rate": 0.5}, "b": {"win_rate": 0.8}},
+    }
+    labels = [
+        {"id": "b-1", "choice": "B", "timestamp": "t1"},      # changed below (undo + relabel)
+        {"id": "b-1", "choice": "A", "timestamp": "t2"},
+        {"id": "b-2", "choice": "A", "timestamp": "t3"},      # wrong
+        {"id": "b-3", "choice": "close", "timestamp": "t4"},
+        {"id": "b-4", "choice": "B", "timestamp": "t5"},      # picked the higher win rate
+        {"id": "b-5", "choice": "A", "timestamp": "t6"},      # swapped repeat: A now = original B -> inconsistent
+        {"id": "zzz", "choice": "A", "timestamp": "t7"},
+    ]
+    res = labeling.score_labels(labels, truth)
+    assert res["labeled"] == 6 and res["unknown_ids"] == ["zzz"]
+    assert res["clear"] == {"items": 3, "called": 2, "too_close": 1, "correct": 1,
+                            "accuracy_when_called": 0.5, "accuracy_counting_close_as_wrong": 0.3333}
+    assert res["near"] == {"items": 1, "too_close": 0, "picked_higher_win_rate": 1}
+    assert res["repeats"] == {"with_original_label": 1, "consistent": 0, "consistency": 0.0}
+    assert res["repeats_of_clear"]["correct"] == 0
+
+
+def test_next_batch_name(tmp_path):
+    assert labeling.next_batch_name(tmp_path) == "batch_001"
+    (tmp_path / "batch_001.json").write_text("{}")
+    (tmp_path / "batch_001.truth.json").write_text("{}")
+    assert labeling.next_batch_name(tmp_path) == "batch_002"
+
+
+@pytest.mark.parametrize("line,expected", [("Creature — Elf", "Creature"), ("Artifact Creature — Golem", "Creature"),
+                                           ("Legendary Planeswalker — Jace", "Planeswalker"), ("Kindred Instant", "Instant")])
+def test_main_type(line, expected):
+    assert labeling.main_type(line) == expected
