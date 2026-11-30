@@ -29,8 +29,12 @@ class Deck:
 
 
 def _quality(pool: list[Card]) -> list[float]:
+    """ELO when known. Unknown cards count as an average card (1200) when the pool has
+    ELOs; with no ELOs at all, earlier picks count as better."""
     n = len(pool)
-    return [c.elo if c.elo is not None else 1200.0 + 4.0 * (n - i) for i, c in enumerate(pool)]
+    if any(c.elo is not None for c in pool):
+        return [c.elo if c.elo is not None else 1200.0 for c in pool]
+    return [1200.0 + 4.0 * (n - i) for i in range(n)]
 
 
 def build_deck(pool: list[Card]) -> Deck:
@@ -52,13 +56,31 @@ def build_deck(pool: list[Card]) -> Deck:
                 best = (score, combo, on)
     _, combo, main_spells = best
     cols = set(combo)
-    if len(main_spells) < SPELLS:  # fill with the best off-colour cards
-        rest = sorted((i for i in spells if i not in main_spells), key=lambda i: -q[i])
-        main_spells += rest[:SPELLS - len(main_spells)]
+    extra_lands = 0
+    short = SPELLS - len(main_spells)
+    if short > 0:  # splash one colour for at most 3 cards, then run an 18th land
+        best_splash: list[int] = []
+        for c in COLORS:
+            if c in cols:
+                continue
+            cand = sorted((i for i in spells if i not in main_spells and fits(i, cols | {c})),
+                          key=lambda i: -q[i])[:min(3, short)]
+            if sum(q[i] for i in cand) > sum(q[i] for i in best_splash):
+                best_splash = cand
+        main_spells += best_splash
+        short = SPELLS - len(main_spells)
+        if short > 0:
+            extra_lands = 1
+            short -= 1
+        if short > 0:  # still short: best remaining cards that add no new colour, then anything
+            used = {c for i in main_spells for c in pool[i].colors}
+            rest = sorted((i for i in spells if i not in main_spells),
+                          key=lambda i: (not set(pool[i].colors) <= used, -q[i]))
+            main_spells += rest[:short]
     deck_colors = {c for i in main_spells for c in pool[i].colors}
     main_lands = [i for i in lands if set(pool[i].produces) & deck_colors and len(set(pool[i].produces) & deck_colors) >= min(2, len(deck_colors))]
     main_lands = sorted(main_lands, key=lambda i: -q[i])[:7]
-    n_basics = LANDS - len(main_lands)
+    n_basics = LANDS + extra_lands - len(main_lands)
     pips = {c: 0.0 for c in COLORS}
     for i in main_spells:
         for c in pool[i].colors:

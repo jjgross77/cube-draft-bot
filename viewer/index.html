@@ -339,7 +339,7 @@ function renderPick() {
         el("span", {}, s >= 0 && s <= 1 ? (s * 100).toFixed(s < 0.1 ? 1 : 0) + "%" : s.toFixed(2))));
   }));
   const info = p.info && Object.keys(p.info).length ? el("div", { class: "info" }, Object.entries(p.info).map(([k, v]) =>
-    el("span", {}, el("b", {}, k.replace(/_/g, " ") + ": "), typeof v === "object" && v
+    el("span", {}, el("b", {}, k.replace(/_/g, " ") + ": "), Array.isArray(v) ? v.join(", ") : typeof v === "object" && v
       ? Object.entries(v).sort((a, b) => b[1] - a[1]).map(([a, b]) => `${a} ${typeof b === "number" ? +b.toFixed(2) : b}`).join(", ")
       : String(v)))) : null;
 

@@ -146,9 +146,10 @@ class CubeCobraBot:
             full[i] = p
         best = max(known, key=lambda i: full[i])
         note = f"model {full[best]:.0%} on this pick"
-        if len(known) < len(view.pack):
-            note += f" ({len(view.pack) - len(known)} pack card(s) unknown to the model)"
-        return Pick(best, _scores(view.pack, full), note=note)
+        unknown = [view.pack[i].name for i in range(len(view.pack)) if idx[i] is None]
+        if unknown:
+            note += f"; unknown to the model, never picked: {', '.join(unknown)}"
+        return Pick(best, _scores(view.pack, full), note=note, info={"unknown_to_model": unknown} if unknown else {})
 
 
 # ---------------------------------------------------------------- registry

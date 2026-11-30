@@ -106,7 +106,7 @@ def test_cube_cobra_bot_uses_model_and_falls_back():
     pack = [Card("A"), Card("B"), Card("X"), Card("C")]
     view = bots.PickView(0, 8, 1, 1, 3, 15, "left", pack, [], [], Cube("t", "t", []), random.Random(0))
     p = bot.pick(view)
-    assert p.index == 1 and p.scores["X"] == 0.0 and "unknown" in p.note
+    assert p.index == 1 and p.scores["X"] == 0.0 and "X" in p.note and p.info == {"unknown_to_model": ["X"]}
     assert abs(sum(p.scores.values()) - 1) < 1e-3
     view.pack = [Card("Y"), Card("Z", colors=["U"], elo=1500)]
     assert bot.pick(view).index == 1  # heuristic fallback
@@ -139,3 +139,14 @@ def test_cube_loaders():
                 "b": {"name": "Yojimbo", "oracle_id": "s", "hasFlavorName": True, "colors": ["W"]}}
     cube, missing = from_names(["Solitude", "Mystery Card"], carddict, "arena", "Arena")
     assert cube.cards[0].oracle_id == "s" and missing == ["Mystery Card"]
+
+
+def test_deckbuild_short_pool_splashes_instead_of_going_wide():
+    pool = [Card(f"u{i}", "Creature", 2, ["U"], elo=1300) for i in range(11)] + \
+           [Card(f"b{i}", "Instant", 1, ["B"], elo=1250) for i in range(8)] + \
+           [Card(f"r{i}", "Sorcery", 3, ["R"], elo=1280) for i in range(4)] + \
+           [Card(f"g{i}", "Sorcery", 3, ["G"], elo=1270) for i in range(4)] + \
+           [Card(f"w{i}", "Sorcery", 3, ["W"], elo=1260) for i in range(4)]
+    d = deckbuild.build_deck(pool)
+    assert len(d.colors) <= 3
+    assert len(d.main) + sum(d.basics.values()) == 40
