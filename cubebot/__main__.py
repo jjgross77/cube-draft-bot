@@ -207,8 +207,13 @@ def cmd_build_decks(args: argparse.Namespace) -> None:
     kept, summary = decks.build_decks(_raw_17l("game"), min_games=args.min_games)
     out = config.DERIVED_DIR / "decks_17lands.jsonl"
     decks.write_jsonl(kept, out)
-    print(f"wrote {len(kept)} decks -> {out}")
+    print(f"wrote {len(kept)} decks with {args.min_games}+ games -> {out}")
     _write_report("decks_17lands_summary.json", summary)
+    runs, rsummary = decks.build_runs(_raw_17l("game"))
+    out = config.DERIVED_DIR / "runs_17lands.jsonl"
+    decks.write_jsonl(runs, out)
+    print(f"wrote {len(runs)} finished single-build runs -> {out}")
+    _write_report("runs_17lands_summary.json", rsummary)
 
 
 def cmd_make_batch(args: argparse.Namespace) -> None:
@@ -216,14 +221,20 @@ def cmd_make_batch(args: argparse.Namespace) -> None:
 
     batch_dir = config.ROOT / "labeling" / "batches"
     batch_dir.mkdir(parents=True, exist_ok=True)
-    name = labeling.next_batch_name(batch_dir)
-    deck_list = decks.read_jsonl(config.DERIVED_DIR / "decks_17lands.jsonl")
-    batch, truth = labeling.make_batch(deck_list, _card_info(), name, args.n,
-                                       prior=labeling.load_prior(batch_dir), seed=args.seed if args.seed is not None else int(name.split("_")[1]))
+    name = args.name or labeling.next_batch_name(batch_dir)
+    src = "runs_17lands.jsonl" if args.truth == "final-record" else "decks_17lands.jsonl"
+    deck_list = decks.read_jsonl(config.DERIVED_DIR / src)
+    if args.name:  # regenerating a batch: never use it (or later batches) as its own prior
+        prior = [(b, t) for b, t in labeling.load_prior(batch_dir) if b["batch"] < args.name]
+    else:
+        prior = labeling.load_prior(batch_dir)
+    batch, truth = labeling.make_batch(deck_list, _card_info(), name, args.n, truth=args.truth,
+                                       prior=prior, seed=args.seed if args.seed is not None else int(name.split("_")[1]))
     (batch_dir / f"{name}.json").write_text(json.dumps(batch, separators=(",", ":")), encoding="utf-8")
     (batch_dir / f"{name}.truth.json").write_text(json.dumps(truth, indent=1), encoding="utf-8")
     kinds = Counter(t["kind"] for t in truth["items"].values())
-    print(f"wrote {batch_dir / name}.json ({batch['n']} items: {dict(kinds)}) and {name}.truth.json")
+    print(f"wrote {batch_dir / name}.json ({batch['n']} items: {dict(kinds)}, truth={args.truth}) "
+          f"and {name}.truth.json")
 
 
 def cmd_score_labels(args: argparse.Namespace) -> None:
@@ -339,6 +350,10 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("--kind", choices=["known-outcome"], default="known-outcome")
             sp.add_argument("--n", type=int, default=60)
             sp.add_argument("--seed", type=int, default=None, help="default: batch number")
+            sp.add_argument("--truth", choices=["final-record", "win-rate"], default="final-record",
+                            help="final-record: 6-7 win vs 0-1 win finished runs (default); "
+                                 "win-rate: the original 6+ game win-rate gap")
+            sp.add_argument("--name", default=None, help="overwrite this batch (e.g. batch_001) instead of adding one")
         if name == "score-labels":
             sp.add_argument("files", nargs="+", help="labels_*.json exported from the page")
         if name == "baseline":

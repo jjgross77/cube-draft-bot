@@ -4,9 +4,16 @@ A batch file (``labeling/batches/batch_NNN.json``) is what the labeling page
 loads. It holds only what a labeler may see: two decklists per item. The
 outcomes live in a separate ``batch_NNN.truth.json`` that the page never reads.
 
+Truth methods:
+- ``final-record`` (default): each finished Premier Draft run's final record
+  (ends at 7 wins or 3 losses). ``clear`` pairs a 6-7 win run with a 0-1 win
+  run; ``near`` pairs two runs with the identical final record.
+- ``win-rate`` (original): decks with 6+ games; ``clear`` = win-rate gap >=
+  ``CLEAR_GAP``, ``near`` = gap <= ``NEAR_GAP``.
+
 Item kinds:
-- ``clear``:  win-rate gap >= ``CLEAR_GAP``; the better deck is the truth.
-- ``near``:   win-rate gap <= ``NEAR_GAP``; "too close to call" is a fine answer.
+- ``clear``:  the better deck is the truth.
+- ``near``:   "too close to call" is a fine answer.
 - ``repeat``: an item from an earlier batch shown again (sides maybe swapped),
   to measure the labeler's consistency.
 """
@@ -20,8 +27,10 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Iterable
 
-CLEAR_GAP = 0.15
+CLEAR_GAP = 0.15      # win-rate truth
 NEAR_GAP = 0.03
+HIGH_WINS = 6         # final-record truth: 6-7 win runs ...
+LOW_WINS = 1          # ... vs 0-1 win runs that ended at 3 losses
 COLOR_ORDER = ["White", "Blue", "Black", "Red", "Green", "Multicolored", "Colorless", "Lands"]
 TYPE_ORDER = ["Creature", "Planeswalker", "Instant", "Sorcery", "Artifact", "Enchantment", "Battle", "Land"]
 BASICS = {"Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes"}
@@ -76,24 +85,16 @@ def _color_rank(c: str) -> int:
 
 def _truth_side(d: dict) -> dict:
     keys = ("key", "draft_id", "build_index", "main_colors", "splash_colors", "skill",
-            "games", "wins", "losses", "win_rate", "match_wins", "match_losses")
-    return {k: d[k] for k in keys}
+            "games", "wins", "losses", "win_rate", "match_wins", "match_losses",
+            "run_wins", "run_losses", "final_record")
+    return {k: d[k] for k in keys if k in d}
 
 
 def _pair(a: dict, b: dict, rng: random.Random) -> tuple[dict, dict]:
     return (a, b) if rng.random() < 0.5 else (b, a)
 
 
-def sample_pairs(decks: list[dict], n_clear: int, n_near: int, rng: random.Random,
-                 min_games: int = 6, min_group_share: float = 0.01) -> list[tuple[str, dict, dict]]:
-    """Pick (kind, deck_a, deck_b) pairs.
-
-    Deck A is drawn round-robin over main-color groups so pairs spread across
-    archetypes; deck B is a random partner (any colors) from a different draft
-    that meets the gap rule. No deck appears twice in a batch. Decks with no
-    recorded main colors are skipped.
-    """
-    pool = [d for d in decks if d["games"] >= min_games and d["main_colors"]]
+def _color_groups(pool: list[dict], rng: random.Random, min_group_share: float) -> tuple[list[str], dict]:
     by_color: dict[str, list[dict]] = defaultdict(list)
     for d in pool:
         by_color[d["main_colors"]].append(d)
@@ -103,58 +104,119 @@ def sample_pairs(decks: list[dict], n_clear: int, n_near: int, rng: random.Rando
     for g in groups:
         rng.shuffle(by_color[g])
     rng.shuffle(groups)
+    return groups, by_color
+
+
+def _draw(wanted: list, pool: list[dict], rng: random.Random, a_ok, partners,
+          min_group_share: float) -> list[tuple[str, dict, dict]]:
+    """Generic pair drawer.
+
+    ``wanted`` is a list of (kind, target) slots. Deck A comes round-robin over
+    color groups and must satisfy ``a_ok(slot, a)``; deck B is drawn from
+    ``partners(slot, a)``. Decks never repeat within a batch, and the two decks
+    of a pair always come from different drafts.
+    """
+    groups, by_color = _color_groups(pool, rng, min_group_share)
     used: set[str] = set()
     out: list[tuple[str, dict, dict]] = []
-
-    def partner(a: dict, kind: str) -> dict | None:
-        for _ in range(400):
-            b = rng.choice(pool)
-            if b["key"] in used or b["draft_id"] == a["draft_id"]:
-                continue
-            gap = abs(a["win_rate"] - b["win_rate"])
-            if (kind == "clear" and gap >= CLEAR_GAP - 1e-9) or (kind == "near" and gap <= NEAR_GAP + 1e-9):
-                return b
-        return None
-
-    wanted = ["clear"] * n_clear + ["near"] * n_near
+    wanted = list(wanted)
     rng.shuffle(wanted)
-    gi = 0
-    attempts = 0
-    while wanted and attempts < 50 * (n_clear + n_near + 1):
+    gi = attempts = 0
+    while wanted and groups and attempts < 200 * (len(wanted) + 1):
         attempts += 1
         g = groups[gi % len(groups)]
         gi += 1
-        cands = [d for d in by_color[g] if d["key"] not in used]
+        slot = wanted[-1]
+        a = next((d for d in by_color[g] if d["key"] not in used and a_ok(slot, d)), None)
+        if a is None:
+            continue
+        used.add(a["key"])  # don't retry this deck as A either way
+        cands = [b for b in partners(slot, a) if b["key"] not in used and b["draft_id"] != a["draft_id"]]
         if not cands:
             continue
-        a = cands[0]
-        kind = wanted[-1]
-        b = partner(a, kind)
-        used.add(a["key"])  # don't retry this deck as A either way
-        if b is None:
-            continue
+        b = rng.choice(cands)
         used.add(b["key"])
         wanted.pop()
-        out.append((kind, *_pair(a, b, rng)))
+        out.append((slot[0], *_pair(a, b, rng)))
     return out
+
+
+def sample_pairs(decks: list[dict], n_clear: int, n_near: int, rng: random.Random,
+                 min_games: int = 6, min_group_share: float = 0.01) -> list[tuple[str, dict, dict]]:
+    """Win-rate truth (the original method): clear = gap >= CLEAR_GAP, near = gap <= NEAR_GAP.
+
+    Pool: decks with >= ``min_games`` games and recorded main colors.
+    """
+    pool = [d for d in decks if d["games"] >= min_games and d["main_colors"]]
+
+    def partners(slot, a):
+        if slot[0] == "clear":
+            return [b for b in pool if abs(a["win_rate"] - b["win_rate"]) >= CLEAR_GAP - 1e-9]
+        return [b for b in pool if abs(a["win_rate"] - b["win_rate"]) <= NEAR_GAP + 1e-9]
+
+    wanted = [("clear", None)] * n_clear + [("near", None)] * n_near
+    return _draw(wanted, pool, rng, lambda slot, a: True, partners, min_group_share)
+
+
+def sample_pairs_final(runs: list[dict], n_clear: int, n_near: int, rng: random.Random,
+                       min_group_share: float = 0.01) -> list[tuple[str, dict, dict]]:
+    """Final-record truth: clear = a 6-7 win run vs a 0-1 win (x-3) run;
+    near = two runs with the identical final record, cycling through records.
+
+    Pool: finished runs (``decks.build_runs``) with recorded main colors.
+    """
+    pool = [r for r in runs if r["main_colors"]]
+    high = [r for r in pool if r["run_wins"] >= HIGH_WINS]
+    low = [r for r in pool if r["run_wins"] <= LOW_WINS and r["run_losses"] >= 3]
+    by_rec: dict[str, list[dict]] = defaultdict(list)
+    for r in pool:
+        by_rec[r["final_record"]].append(r)
+    records = sorted((rec for rec, rs in by_rec.items() if len(rs) >= 2),
+                     key=lambda r: tuple(int(x) for x in r.split("-")))
+
+    def a_ok(slot, a):
+        if slot[0] == "clear":
+            return a["run_wins"] >= HIGH_WINS or (a["run_wins"] <= LOW_WINS and a["run_losses"] >= 3)
+        return a["final_record"] == slot[1]
+
+    def partners(slot, a):
+        if slot[0] == "clear":
+            return low if a["run_wins"] >= HIGH_WINS else high
+        return by_rec[slot[1]]
+
+    wanted = [("clear", None)] * n_clear + [("near", records[i % len(records)]) for i in range(n_near)]
+    return _draw(wanted, pool, rng, a_ok, partners, min_group_share)
 
 
 def make_batch(decks: list[dict], info: dict[str, dict], batch_name: str, n: int, *,
                prior: Iterable[tuple[dict, dict]] = (), repeat_share: float = 0.10,
-               near_share: float = 0.25, seed: int = 0) -> tuple[dict, dict]:
-    """Return (batch, truth). ``prior`` is (batch, truth) pairs from earlier batches."""
+               near_share: float = 0.25, seed: int = 0, truth: str = "final-record") -> tuple[dict, dict]:
+    """Return (batch, truth).
+
+    ``truth="final-record"``: ``decks`` are finished runs from ``decks.build_runs``.
+    ``truth="win-rate"``: ``decks`` are 6+ game decks from ``decks.build_decks``.
+    ``prior`` is (batch, truth) pairs from earlier batches, for repeats.
+    """
     rng = random.Random(seed)
-    prior_items = [(item, truth["items"][item["id"]]) for batch, truth in prior for item in batch["items"]
-                   if truth["items"].get(item["id"], {}).get("kind") != "repeat"]
+    prior_items = [(item, t["items"][item["id"]]) for batch, t in prior for item in batch["items"]
+                   if t["items"].get(item["id"], {}).get("kind") != "repeat"]
     n_rep = min(len(prior_items), round(n * repeat_share)) if prior_items else 0
     n_near = round((n - n_rep) * near_share)
     n_clear = n - n_rep - n_near
-    items, truth = [], {}
-    for kind, a, b in sample_pairs(decks, n_clear, n_near, rng):
-        wr_gap = a["win_rate"] - b["win_rate"]
-        better = None if kind == "near" else ("A" if wr_gap > 0 else "B")
+    if truth == "final-record":
+        pairs = sample_pairs_final(decks, n_clear, n_near, rng)
+        score = lambda d: d["run_wins"]  # noqa: E731
+    elif truth == "win-rate":
+        pairs = sample_pairs(decks, n_clear, n_near, rng)
+        score = lambda d: d["win_rate"]  # noqa: E731
+    else:
+        raise ValueError(f"unknown truth method: {truth}")
+    items = []
+    for kind, a, b in pairs:
+        diff = score(a) - score(b)
+        better = None if kind == "near" else ("A" if diff > 0 else "B")
         items.append(({"a": decklist(a["maindeck"], info), "b": decklist(b["maindeck"], info)},
-                      {"kind": kind, "better": better, "gap": round(abs(wr_gap), 4),
+                      {"kind": kind, "better": better, "truth": truth, "gap": round(abs(diff), 4),
                        "a": _truth_side(a), "b": _truth_side(b)}))
     for item, t in rng.sample(prior_items, n_rep):
         swap = rng.random() < 0.5
@@ -165,7 +227,7 @@ def make_batch(decks: list[dict], info: dict[str, dict], batch_name: str, n: int
                               "a": t["b"] if swap else t["a"], "b": t["a"] if swap else t["b"]}))
     rng.shuffle(items)
     batch = {"batch": batch_name, "kind": "known-outcome", "n": len(items), "items": []}
-    tr = {"batch": batch_name, "items": {}}
+    tr = {"batch": batch_name, "truth": truth, "items": {}}
     for i, (shown, t) in enumerate(items, 1):
         iid = f"{batch_name}-{i:03d}"
         batch["items"].append({"id": iid, **shown})

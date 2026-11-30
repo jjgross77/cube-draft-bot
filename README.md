@@ -89,3 +89,12 @@ view carries the pack, pool, every earlier pack the seat saw, pack size and a se
 rng, and `Pick.info` can hold structured data (e.g. lane beliefs) that the viewer
 shows beside the pick. Decks come from `deckbuild.build_deck` (best colour pair by
 ELO, 23 spells + 17 lands) unless the bot defines `build_deck`.
+
+Truth comes from each finished Premier Draft run's final record (a run ends at 7
+wins or 3 losses; `build-decks` writes these to `data/derived/runs_17lands.jsonl`).
+About 75% of each batch are clear pairs, a 6-7 win run against a 0-1 win run. The
+other 25% are near pairs, two runs with the identical final record. From the second
+batch on, about 10% are repeats of earlier pairs (sides may be swapped) to measure
+consistency. The original win-rate method (6+ game decks, >= 15 point gap) is still
+available with `make-batch --truth win-rate`. `--name batch_001` regenerates an
+existing batch in place.

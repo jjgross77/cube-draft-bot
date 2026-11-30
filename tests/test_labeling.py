@@ -81,7 +81,7 @@ def _fake_decks(n=400, seed=1):
 
 def test_make_batch_no_truth_leakage():
     ds = _fake_decks()
-    batch, truth = labeling.make_batch(ds, INFO, "batch_001", 40, seed=3)
+    batch, truth = labeling.make_batch(ds, INFO, "batch_001", 40, seed=3, truth="win-rate")
     assert batch["n"] == 40 and len(truth["items"]) == 40
     text = json.dumps(batch)
     for secret in ("win_rate", "wins", "games", "draft_id", "skill", "better", "clear", "near", "repeat", "d1:"):
@@ -104,8 +104,8 @@ def test_make_batch_no_truth_leakage():
 
 def test_make_batch_repeats_and_scoring():
     ds = _fake_decks()
-    b1, t1 = labeling.make_batch(ds, INFO, "batch_001", 30, seed=1)
-    b2, t2 = labeling.make_batch(ds, INFO, "batch_002", 30, prior=[(b1, t1)], seed=2)
+    b1, t1 = labeling.make_batch(ds, INFO, "batch_001", 30, seed=1, truth="win-rate")
+    b2, t2 = labeling.make_batch(ds, INFO, "batch_002", 30, prior=[(b1, t1)], seed=2, truth="win-rate")
     reps = {i: t for i, t in t2["items"].items() if t["kind"] == "repeat"}
     assert len(reps) == 3
     shown = {it["id"]: it for it in b2["items"]}
@@ -170,3 +170,65 @@ def test_next_batch_name(tmp_path):
                                            ("Legendary Planeswalker — Jace", "Planeswalker"), ("Kindred Instant", "Instant")])
 def test_main_type(line, expected):
     assert labeling.main_type(line) == expected
+
+
+def test_build_runs(tmp_path):
+    p = tmp_path / "game.csv.gz"
+    rows = []
+
+    def run(draft, results, build="0", colors="WR"):
+        for m, won in enumerate(results, 1):
+            rows.append([draft, build, m, 1, colors, "", str(won), "0.55", 1, 16, 0, 0])
+
+    T, F = True, False
+    run("seven", [T, T, F, T, T, T, T, T])          # 7-1
+    run("trophyless", [F, T, F, F])                 # 1-3
+    run("unfinished", [T, T, F])                    # 2-1: dropped
+    run("weird", [T, F, F, F, F])                   # 1-4: impossible, dropped
+    run("rebuilt", [T, F, F])                       # 1-2 on build 0 ...
+    run("rebuilt", [F], build="1")                  # ... + 0-1 on build 1 = 1-3 over two builds: dropped
+    _game_file(p, rows)
+    runs, summary = decks.build_runs(p)
+    by = {r["draft_id"]: r for r in runs}
+    assert set(by) == {"seven", "trophyless"}
+    assert (by["seven"]["run_wins"], by["seven"]["run_losses"], by["seven"]["final_record"]) == (7, 1, "7-1")
+    assert by["trophyless"]["final_record"] == "1-3"
+    assert summary["runs_total"] == 5 and summary["runs_finished"] == 3 and summary["runs_unfinished"] == 1
+    assert summary["finished_with_rebuilds_dropped"] == 1
+    assert summary["runs_impossible_record_dropped"] == {"1-4": 1}
+    assert summary["finished_by_final_record"] == {"1-3": 2, "7-1": 1}
+
+
+def _fake_runs(n=600, seed=2):
+    rng = random.Random(seed)
+    colors = ["WR", "UB", "WU", "UR", "BG"]
+    recs = [(0, 3), (1, 3), (2, 3), (3, 3), (4, 3), (5, 3), (6, 3), (7, 0), (7, 1), (7, 2)]
+    out = []
+    for i in range(n):
+        w, l = rng.choice(recs)
+        out.append({"key": f"r{i}:0", "draft_id": f"r{i}", "build_index": "0",
+                    "main_colors": colors[i % len(colors)], "splash_colors": "", "skill": "0.55",
+                    "games": w + l, "wins": w, "losses": l, "win_rate": round(w / (w + l), 4),
+                    "match_wins": w, "match_losses": l, "run_wins": w, "run_losses": l,
+                    "final_record": f"{w}-{l}", "maindeck": {"Sol Ring": 1, "Island": 16}})
+    return out
+
+
+def test_make_batch_final_record():
+    batch, truth = labeling.make_batch(_fake_runs(), INFO, "batch_001", 60, seed=5)
+    assert truth["truth"] == "final-record" and batch["n"] == 60
+    text = json.dumps(batch)
+    for secret in ("run_wins", "final_record", "win_rate", "draft_id", "better", "clear", "near", "r1:"):
+        assert secret not in text
+    items = truth["items"].values()
+    clear = [t for t in items if t["kind"] == "clear"]
+    near = [t for t in items if t["kind"] == "near"]
+    assert len(clear) == 45 and len(near) == 15
+    for t in clear:
+        hi, lo = sorted((t["a"], t["b"]), key=lambda s: -s["run_wins"])
+        assert hi["run_wins"] >= 6 and lo["run_wins"] <= 1 and lo["run_losses"] == 3
+        assert t["better"] == ("A" if t["a"] is hi else "B")
+    assert all(t["a"]["final_record"] == t["b"]["final_record"] and t["better"] is None for t in near)
+    assert len({t["a"]["final_record"] for t in near}) >= 8  # a mix of records
+    keys = [s["key"] for t in items for s in (t["a"], t["b"])]
+    assert len(keys) == len(set(keys))
