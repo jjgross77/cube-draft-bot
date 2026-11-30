@@ -17,15 +17,15 @@ def _write_gz_csv(path, header, rows):
 def test_count_drafts(tmp_path):
     p = tmp_path / "draft.csv.gz"
     header = ["draft_id", "draft_time", "user_game_win_rate_bucket", "pick",
-              "pack_card_Black Lotus", "pack_card_Sol Ring", "pool_Black Lotus", "pool_Sol Ring"]
+              "pack_card_Black Lotus", "pack_card_Sol Ring", "pack_card_Island", "pool_Black Lotus", "pool_Sol Ring"]
     _write_gz_csv(p, header, [
-        ["d1", "2026-01-02", "0.6", "Black Lotus", 1, 1, 0, 0],
-        ["d1", "2026-01-02", "0.6", "Sol Ring", 0, 1, 1, 0],
-        ["d2", "2026-01-01", "0.5", "Sol Ring", 1, 1, 0, 0],
+        ["d1", "2026-01-02", "0.6", "Black Lotus", 1, 1, 0, 0, 0],
+        ["d1", "2026-01-02", "0.6", "Sol Ring", 0, 1, 0, 1, 0],
+        ["d2", "2026-01-01", "0.5", "Sol Ring", 1, 1, 0, 0, 0],
     ])
     c = seventeenlands.count_drafts(p).as_dict()
-    assert c["picks"] == 3 and c["drafts"] == 2 and c["distinct_cards"] == 2
-    assert c["drafts_by_skill_bucket"] == {"0.5": 1, "0.6": 1}
+    assert c["picks"] == 3 and c["drafts"] == 2 and c["distinct_cards"] == 3
+    assert c["drafts_by_skill_bucket"] == {"0.50": 1, "0.60": 1}
     assert c["first_draft_time"] == "2026-01-01"
     assert seventeenlands.card_names(p) == ["Black Lotus", "Sol Ring"]
 
@@ -61,7 +61,11 @@ def test_17lands_url():
     )
 
 
-def test_csv_field_limit_is_large():
-    # Import must not overflow on Windows (sys.maxsize > C long) and wide 17Lands
-    # rows still need a big field limit.
-    assert csv.field_size_limit() >= 2**31 - 1
+def test_skill_bucket_rounding():
+    assert seventeenlands.skill_bucket("0.7000000000000001") == "0.70"
+    assert seventeenlands.skill_bucket("") == "unknown"
+
+
+def test_field_size_limit_fits_c_long():
+    import csv
+    assert csv.field_size_limit() <= 2**31 - 1

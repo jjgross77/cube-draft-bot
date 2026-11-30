@@ -12,18 +12,30 @@ from __future__ import annotations
 import csv
 import gzip
 import io
+import sys
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator
 
-# sys.maxsize overflows a C long on Windows; 2**31-1 is the portable max.
-csv.field_size_limit(2**31 - 1)
+# sys.maxsize overflows a C long on Windows.
+csv.field_size_limit(min(sys.maxsize, 2**31 - 1))
 
 PACK_PREFIX = "pack_card_"
 POOL_PREFIX = "pool_"
 DECK_PREFIX = "deck_"
 SKILL_COLUMN = "user_game_win_rate_bucket"
+BASIC_LANDS = frozenset({"Plains", "Island", "Swamp", "Mountain", "Forest"})
+
+
+def skill_bucket(raw: str | None) -> str:
+    """17Lands stores buckets as raw floats ("0.7000000000000001"); round them."""
+    if not raw:
+        return "unknown"
+    try:
+        return f"{float(raw):.2f}"
+    except ValueError:
+        return "unknown"
 
 
 def open_text(path: Path) -> io.TextIOBase:
@@ -77,7 +89,7 @@ def count_drafts(path: Path) -> DraftCounts:
         did = row.get("draft_id", "")
         if did not in seen:
             seen.add(did)
-            out.skill_buckets[row.get(SKILL_COLUMN) or "unknown"] += 1
+            out.skill_buckets[skill_bucket(row.get(SKILL_COLUMN))] += 1
         t = row.get("draft_time")
         if t:
             if out.first_seen is None or t < out.first_seen:
@@ -110,12 +122,12 @@ def count_games(path: Path) -> GameCounts:
     for row in iter_rows(path):
         out.games += 1
         out.wins += row.get("won", "").strip().lower() in ("true", "1")
-        out.skill_buckets[row.get(SKILL_COLUMN) or "unknown"] += 1
+        out.skill_buckets[skill_bucket(row.get(SKILL_COLUMN))] += 1
         decks.add((row.get("draft_id", ""), row.get("build_index", "")))
     out.decks = len(decks)
     return out
 
 
 def card_names(path: Path) -> list[str]:
-    """All card names that appear as pack columns in a draft file."""
-    return card_columns(read_header(path), PACK_PREFIX)
+    """Card names that appear as pack columns in a draft file, minus basic lands."""
+    return [c for c in card_columns(read_header(path), PACK_PREFIX) if c not in BASIC_LANDS]
