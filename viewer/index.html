@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draft Viewer</title>
+<style>
+  :root {
+    --bg: #f4f3ef; --panel: #fff; --panel2: #faf9f6; --ink: #1d1d1f; --muted: #6b6b70; --line: #e2e0db;
+    --accent: #2f5fd0; --pick: #e0a100; --bar: #2f5fd0;
+    --W: #f3edd5; --U: #d3e4f5; --B: #d9d5d2; --R: #f5d3cb; --G: #d2e9d3; --M: #efe0b3; --C: #e4e4e6; --L: #e9e2d6;
+    --pW: #e9dfb3; --pU: #3d7fc4; --pB: #4a4340; --pR: #d2553b; --pG: #3c9a52;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #131316; --panel: #1d1d21; --panel2: #18181b; --ink: #ececef; --muted: #9a9aa2;
+      --line: #33333a; --accent: #7aa2ff; --bar: #7aa2ff;
+      --W: #4a4535; --U: #2b3d52; --B: #3a3634; --R: #533029; --G: #2c4630; --M: #4d4428; --C: #36363a; --L: #463f33; }
+  }
+  :root[data-theme="dark"] { --bg: #131316; --panel: #1d1d21; --panel2: #18181b; --ink: #ececef; --muted: #9a9aa2;
+      --line: #33333a; --accent: #7aa2ff; --bar: #7aa2ff;
+      --W: #4a4535; --U: #2b3d52; --B: #3a3634; --R: #533029; --G: #2c4630; --M: #4d4428; --C: #36363a; --L: #463f33; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 10; background: var(--panel); border-bottom: 1px solid var(--line);
+    padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  h1 { font-size: 16px; margin: 0; font-weight: 650; }
+  h2 { font-size: 15px; margin: 0 0 8px; font-weight: 650; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .muted { color: var(--muted); } .small { font-size: 12px; }
+  .grow { flex: 1; }
+  button, select, input[type=number], .filebtn { font: inherit; border: 1px solid var(--line); background: var(--panel);
+    color: var(--ink); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  input[type=number] { width: 90px; cursor: text; }
+  button:hover, .filebtn:hover { border-color: var(--muted); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .filebtn input { display: none; }
+  .controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  #scrub { width: min(360px, 60vw); }
+  #where { font-weight: 650; min-width: 120px; }
+  main { padding: 12px 16px 60px; max-width: 1600px; margin: 0 auto; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+  .layout { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 12px; align-items: start; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .layout > .stack:first-child { order: 2; } header { position: static; } }
+  .stack { display: grid; gap: 12px; min-width: 0; }
+
+  /* table of seats */
+  .seats { display: grid; gap: 6px; }
+  .seat { display: grid; grid-template-columns: 22px 1fr auto; gap: 2px 8px; align-items: center; text-align: left;
+    padding: 6px 8px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel2); width: 100%; }
+  .seat.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .seat .num { font-weight: 700; color: var(--muted); grid-row: span 2; }
+  .seat .bot { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seat .last { grid-column: 2 / 4; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pips { display: inline-flex; gap: 2px; align-items: center; }
+  .pip { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0,0,0,.25); }
+  .pip.W { background: var(--pW); } .pip.U { background: var(--pU); } .pip.B { background: var(--pB); }
+  .pip.R { background: var(--pR); } .pip.G { background: var(--pG); }
+  .pipbar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; grid-column: 2 / 4; background: var(--line); }
+  .pipbar span.W { background: var(--pW); } .pipbar span.U { background: var(--pU); } .pipbar span.B { background: var(--pB); }
+  .pipbar span.R { background: var(--pR); } .pipbar span.G { background: var(--pG); }
+  .dir { font-size: 12px; color: var(--muted); margin: 6px 2px 0; }
+
+  /* cards */
+  .card { position: relative; border-radius: 7px; overflow: hidden; background: var(--C); cursor: zoom-in; }
+  .card img { display: block; width: 100%; aspect-ratio: 488/680; object-fit: cover; }
+  .card .txt { display: none; padding: 4px 6px; font-size: 12px; line-height: 1.25; }
+  .card .txt b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .txt i { font-style: normal; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .noimg .card img, .card.broken img { display: none; }
+  .noimg .card .txt, .card.broken .txt { display: block; }
+  .card.cW { background: var(--W); } .card.cU { background: var(--U); } .card.cB { background: var(--B); }
+  .card.cR { background: var(--R); } .card.cG { background: var(--G); } .card.cM { background: var(--M); }
+  .card.cL { background: var(--L); }
+
+  .pack { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+  .noimg .pack { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .slot { min-width: 0; }
+  .slot.picked .card { outline: 3px solid var(--pick); outline-offset: 1px; }
+  .slot .badge { position: absolute; top: 6px; right: 6px; background: var(--pick); color: #000; font-weight: 700; font-size: 11px;
+    padding: 1px 6px; border-radius: 5px; z-index: 2; }
+  .score { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-top: 3px; color: var(--muted); }
+  .score .track { flex: 1; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .score .fill { height: 100%; background: var(--bar); }
+  .slot.picked .score .fill { background: var(--pick); }
+  .note { margin: 0 0 10px; color: var(--muted); }
+  .info { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin: -4px 0 10px; }
+  .info b { color: var(--ink); font-weight: 600; }
+
+  /* pool / deck as curve columns */
+  .curve { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .curve .col h3 { margin: 0 0 4px; font-size: 11.5px; color: var(--muted); font-weight: 600; text-align: center; }
+  .curve .col .card { margin-bottom: 0; }
+  .curve .col .card:not(:last-child) { aspect-ratio: 488/90; }
+  .curve .col .card:not(:last-child) img { aspect-ratio: auto; height: auto; }
+  .noimg .curve .col .card:not(:last-child) { aspect-ratio: auto; }
+  .noimg .curve .col .card { margin-bottom: 2px; }
+  .noimg .curve .card .txt i { display: none; }
+  .curve .col .card:hover { outline: 2px solid var(--accent); z-index: 3; }
+  .basics { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .side { margin-top: 8px; }
+  .side summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+  .side .curve { margin-top: 6px; opacity: .85; }
+
+  .decks { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 12px; }
+  @media (max-width: 640px) { .decks { grid-template-columns: 1fr; } .curve { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+  .log { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 12px; font-size: 12.5px; }
+  .log button { border: 0; background: none; padding: 2px 4px; text-align: left; border-radius: 5px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+  .log button:hover { background: var(--panel2); }
+  .log button.cur { background: var(--accent); color: #fff; }
+  .log button .k { color: var(--muted); display: inline-block; width: 46px; }
+  .log button.cur .k { color: #fff; }
+
+  #zoom { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: flex; align-items: center; justify-content: center; z-index: 50; cursor: zoom-out; }
+  #zoom img { max-width: min(92vw, 488px); max-height: 88vh; border-radius: 18px; }
+  #zoom .zt { background: var(--panel); padding: 16px 20px; border-radius: 12px; max-width: 360px; }
+  .empty { max-width: 640px; margin: 40px auto; }
+  .empty code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; }
+  form.new { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  .err { color: #c0392b; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Draft Viewer</h1>
+  <span id="meta" class="muted small"></span>
+  <span class="grow"></span>
+  <div class="controls" id="playback" hidden>
+    <button id="first" title="First pick (Home)">⏮</button>
+    <button id="prev" title="Previous pick (←)">◀</button>
+    <button id="play" title="Play / pause (space)">▶ Play</button>
+    <button id="next" title="Next pick (→)">▶</button>
+    <button id="last" title="Final decks (End)">⏭</button>
+    <input id="scrub" type="range" min="1" value="1">
+    <span id="where"></span>
+    <select id="speed" title="Playback speed">
+      <option value="2000">slow</option><option value="900" selected>normal</option><option value="300">fast</option>
+    </select>
+  </div>
+  <div class="controls">
+    <button id="imgs" title="Card images on/off (i)">Images</button>
+    <label class="filebtn" title="Open a draft log JSON">Open log…<input id="file" type="file" accept=".json,application/json"></label>
+    <button id="newbtn" hidden>New draft</button>
+  </div>
+</header>
+<main id="app">
+  <div class="empty panel" id="empty">
+    <h2>Watch a bot draft</h2>
+    <p>Open a draft log made by <code>python -m cubebot simulate</code>, or drop one on this page.
+    Run <code>python -m cubebot draft-viewer</code> to start drafts from here.</p>
+    <form class="new" id="newform" hidden>
+      <label>Cube <select id="f-cube"></select></label>
+      <label>Bots <select id="f-bots"></select></label>
+      <label>Seed <input id="f-seed" type="number" placeholder="random"></label>
+      <button type="submit" class="on">Start draft</button>
+      <span id="f-status" class="muted"></span>
+    </form>
+  </div>
+</main>
+<div id="zoom" hidden></div>
+
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("dv." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("dv." + k, JSON.stringify(v)); } catch {} },
+};
+const COLORS = ["W", "U", "B", "R", "G"];
+const COLOR_NAMES = { W: "White", U: "Blue", B: "Black", R: "Red", G: "Green" };
+
+let L = null;          // draft log
+let rounds = [];       // rounds[t][seat] = pick record (t 0-based)
+let T = 0;             // number of pick rounds
+let t = 1;             // 1..T = pick round shown, T+1 = final decks
+let seat = 0;
+let timer = null;
+let showImgs = store.get("imgs", true);
+
+function cardInfo(name) { return (L && L.cards[name]) || {}; }
+function colorClass(name) {
+  const c = cardInfo(name);
+  if ((c.type || "").includes("Land")) return "cL";
+  const cols = c.colors || [];
+  return cols.length > 1 ? "cM" : cols.length === 1 ? "c" + cols[0] : "";
+}
+function imgUrl(name, version = "normal") {
+  const c = cardInfo(name);
+  if (c.image && version === "normal") return c.image;
+  const front = name.split(" // ")[0];
+  return "https://api.scryfall.com/cards/named?exact=" + encodeURIComponent(front) + "&format=image&version=" + version;
+}
+function cardEl(name) {
+  const c = cardInfo(name);
+  const d = el("div", { class: "card " + colorClass(name), title: name, onclick: () => zoom(name) });
+  if (showImgs) {
+    const img = el("img", { loading: "lazy", alt: name, src: imgUrl(name) });
+    img.addEventListener("error", () => d.classList.add("broken"));
+    d.append(img);
+  }
+  const cost = c.colors && c.colors.length ? c.colors.join("") : "";
+  d.append(el("div", { class: "txt" }, el("b", {}, name),
+    el("i", {}, [(c.type || "").split(" — ")[0], (c.type || "").includes("Land") ? "" : (c.cmc ?? "") + (cost ? " " + cost : "")].filter(Boolean).join(" · "))));
+  return d;
+}
+function zoom(name) {
+  const z = $("#zoom"); z.replaceChildren();
+  const c = cardInfo(name);
+  if (showImgs) z.append(el("img", { src: imgUrl(name, "large"), alt: name }));
+  else z.append(el("div", { class: "zt" }, el("h2", {}, name), el("div", {}, c.type || ""),
+    el("div", { class: "muted" }, "Mana value " + (c.cmc ?? "?") + (c.elo ? " · ELO " + Math.round(c.elo) : ""))));
+  z.hidden = false;
+}
+$("#zoom").addEventListener("click", () => ($("#zoom").hidden = true));
+
+// ------------------------------------------------------------ loading
+function load(log) {
+  if (!log || !Array.isArray(log.picks) || !log.cards) throw new Error("not a draft log");
+  L = log;
+  const n = log.seats.length;
+  rounds = [];
+  for (const p of log.picks) {
+    const r = (p.pack - 1) * log.pack_size + (p.pick - 1);
+    (rounds[r] = rounds[r] || new Array(n))[p.seat] = p;
+  }
+  T = rounds.length;
+  t = 1; seat = Math.min(seat, n - 1);
+  $("#scrub").max = T + 1;
+  $("#empty").hidden = true;
+  $("#playback").hidden = false;
+  const bots = {};
+  for (const s of log.seats) bots[s.bot] = (bots[s.bot] || 0) + 1;
+  $("#meta").textContent = `${log.cube.name} · seed ${log.seed} · ` +
+    Object.entries(bots).map(([b, k]) => (k > 1 ? k + "× " : "") + b).join(", ");
+  document.title = "Draft Viewer · " + log.cube.name;
+  render();
+}
+async function loadUrl(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(r.status + " " + r.statusText);
+  load(await r.json());
+}
+$("#file").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { load(JSON.parse(await f.text())); } catch (err) { alertBox("Couldn't read that file: " + err.message); }
+});
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", async e => {
+  e.preventDefault();
+  const f = e.dataTransfer.files[0]; if (!f) return;
+  try { load(JSON.parse(await f.text())); } catch (err) { alertBox("Couldn't read that file: " + err.message); }
+});
+function alertBox(msg) { $("#f-status").textContent = msg; $("#f-status").className = "err"; $("#empty").hidden = false; }
+
+// ------------------------------------------------------------ state helpers
+function poolAt(s, upto) {  // cards seat s holds after `upto` pick rounds
+  const out = [];
+  for (let r = 0; r < Math.min(upto, T); r++) out.push(rounds[r][s].picked);
+  return out;
+}
+function colorWeights(names) {
+  const w = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  for (const n of names) {
+    const c = cardInfo(n);
+    if ((c.type || "").includes("Land")) continue;
+    const cols = c.colors || [];
+    for (const k of cols) w[k] += 1 / cols.length;
+  }
+  return w;
+}
+function pipbar(w) {
+  const tot = COLORS.reduce((a, c) => a + w[c], 0);
+  const bar = el("div", { class: "pipbar" });
+  if (tot) for (const c of COLORS) if (w[c]) bar.append(el("span", { class: c, style: `width:${100 * w[c] / tot}%` }));
+  return bar;
+}
+function pips(colors) { return el("span", { class: "pips" }, [...(colors || "")].map(c => el("span", { class: "pip " + c, title: COLOR_NAMES[c] }))); }
+function label(r) { const p = rounds[r][0]; return `P${p.pack}p${p.pick}`; }
+
+// ------------------------------------------------------------ render
+function render() {
+  if (!L) return;
+  document.body.classList.toggle("noimg", !showImgs);
+  $("#imgs").classList.toggle("on", showImgs);
+  $("#scrub").value = t;
+  const final = t > T;
+  $("#where").textContent = final ? "Final decks" : label(t - 1) + " · " + (rounds[t - 1][0].pack % 2 ? "pass left ←" : "pass right →");
+  $("#prev").disabled = $("#first").disabled = t <= 1;
+  $("#next").disabled = $("#last").disabled = final;
+  const app = $("#app");
+  [...app.children].forEach(c => { if (c.id !== "empty") c.remove(); });
+  app.append(final ? renderDecks() : renderPick());
+}
+
+function renderSeats(upto, current) {
+  const box = el("div", { class: "seats" });
+  L.seats.forEach((s, i) => {
+    const pool = poolAt(i, upto);
+    const last = current ? current[i].picked : null;
+    const deck = !current && L.decks ? L.decks[i] : null;
+    box.append(el("button", { class: "seat" + (i === seat ? " sel" : ""), onclick: () => { seat = i; if (t > T) scrollToDeck(i); else render(); } },
+      el("span", { class: "num" }, i + 1),
+      el("span", { class: "bot" }, s.name || s.bot),
+      el("span", { class: "muted small" }, deck ? pips(deck.colors) : pool.length + (pool.length === 1 ? " card" : " cards")),
+      pipbar(colorWeights(pool)),
+      el("span", { class: "last" }, last ? "took " + last : deck ? deck.main.length + Object.values(deck.basics || {}).reduce((a, b) => a + b, 0) + "-card deck" : "")));
+  });
+  const dir = current ? (current[0].pack % 2 ? "Packs pass left (seat 1 → 2 → … → 8 → 1)" : "Packs pass right (seat 1 → 8 → … → 2 → 1)") : "";
+  return el("div", { class: "panel" }, el("h2", {}, "Table"), box, dir && el("div", { class: "dir" }, dir));
+}
+
+function renderPick() {
+  const cur = rounds[t - 1];
+  const p = cur[seat];
+  const scores = p.scores || {};
+  const max = Math.max(1e-9, ...Object.values(scores));
+  const order = p.cards.map((name, i) => ({ name, i, s: scores[name] }));
+  if (p.scores) order.sort((a, b) => (b.s ?? -1) - (a.s ?? -1));
+  let pickedShown = false;
+  const pack = el("div", { class: "pack" }, order.map(({ name, s }) => {
+    const isPick = name === p.picked && !pickedShown;
+    if (isPick) pickedShown = true;
+    const c = cardEl(name);
+    if (isPick) c.append(el("span", { class: "badge" }, "PICK"));
+    return el("div", { class: "slot" + (isPick ? " picked" : "") }, c,
+      s === undefined ? null : el("div", { class: "score" },
+        el("div", { class: "track" }, el("div", { class: "fill", style: `width:${100 * s / max}%` })),
+        el("span", {}, s >= 0 && s <= 1 ? (s * 100).toFixed(s < 0.1 ? 1 : 0) + "%" : s.toFixed(2))));
+  }));
+  const info = p.info && Object.keys(p.info).length ? el("div", { class: "info" }, Object.entries(p.info).map(([k, v]) =>
+    el("span", {}, el("b", {}, k.replace(/_/g, " ") + ": "), Array.isArray(v) ? v.join(", ") : typeof v === "object" && v
+      ? Object.entries(v).sort((a, b) => b[1] - a[1]).map(([a, b]) => `${a} ${typeof b === "number" ? +b.toFixed(2) : b}`).join(", ")
+      : String(v)))) : null;
+
+  const pool = poolAt(seat, t);
+  const left = el("div", { class: "stack" }, renderSeats(t, cur));
+  const right = el("div", { class: "stack" },
+    el("div", { class: "panel" },
+      el("h2", {}, `Seat ${seat + 1} · ${L.seats[seat].bot}`, el("span", { class: "muted small" },
+        `${label(t - 1)} · ${p.cards.length} card${p.cards.length === 1 ? "" : "s"} in pack · took `, el("b", {}, p.picked))),
+      p.note ? el("p", { class: "note" }, p.note) : null, info, pack),
+    el("div", { class: "panel" }, el("h2", {}, "Pool", el("span", { class: "muted small" }, pool.length + " cards, newest pick included")),
+      curve(pool, p.picked)),
+    el("div", { class: "panel" }, el("h2", {}, "Pick history", el("span", { class: "muted small" }, "click to jump")), renderLog()));
+  return el("div", { class: "layout" }, left, right);
+}
+
+function renderLog() {
+  const box = el("div", { class: "log" });
+  for (let r = 0; r < T; r++) {
+    const p = rounds[r][seat];
+    box.append(el("button", { class: r === t - 1 ? "cur" : "", onclick: () => go(r + 1), title: p.picked },
+      el("span", { class: "k" }, `P${p.pack}p${p.pick}`), r < t ? p.picked : "·"));
+  }
+  return box;
+}
+
+function curve(names, highlight) {
+  const cols = [[], [], [], [], [], [], []]; // 0-1, 2, 3, 4, 5, 6+, lands
+  for (const n of names) {
+    const c = cardInfo(n);
+    if ((c.type || "").includes("Land")) { cols[6].push(n); continue; }
+    const v = Math.floor(c.cmc || 0);
+    cols[v <= 1 ? 0 : Math.min(v - 1, 5)].push(n);
+  }
+  const rank = n => { const k = colorClass(n); return ["cW", "cU", "cB", "cR", "cG", "cM", "", "cL"].indexOf(k); };
+  const heads = ["0–1", "2", "3", "4", "5", "6+", "Lands"];
+  const g = el("div", { class: "curve" });
+  cols.forEach((list, i) => {
+    list.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+    g.append(el("div", { class: "col" }, el("h3", {}, `${heads[i]} (${list.length})`), list.map(n => {
+      const c = cardEl(n);
+      if (n === highlight) c.style.outline = "2px solid var(--pick)";
+      return c;
+    })));
+  });
+  return g;
+}
+
+function renderDecks() {
+  const left = el("div", { class: "stack" }, renderSeats(T, null));
+  const grid = el("div", { class: "decks" });
+  (L.decks || []).forEach(d => {
+    const basics = Object.entries(d.basics || {}).map(([b, n]) => `${n} ${b}`).join(", ");
+    const total = d.main.length + Object.values(d.basics || {}).reduce((a, b) => a + b, 0);
+    grid.append(el("div", { class: "panel", id: "deck-" + d.seat },
+      el("h2", {}, `Seat ${d.seat + 1} · ${L.seats[d.seat].bot}`, pips(d.colors),
+        el("span", { class: "muted small" }, `${total} cards`)),
+      d.note ? el("p", { class: "note" }, d.note) : null,
+      curve(d.main),
+      basics ? el("div", { class: "basics" }, "Basics: " + basics) : null,
+      d.side && d.side.length ? el("details", { class: "side" }, el("summary", {}, `Sideboard (${d.side.length})`), curve(d.side)) : null));
+  });
+  return el("div", { class: "layout" }, left, el("div", { class: "stack" }, grid));
+}
+function scrollToDeck(i) { render(); const e = document.getElementById("deck-" + i); if (e) e.scrollIntoView({ behavior: "smooth", block: "start" }); }
+
+// ------------------------------------------------------------ playback
+function go(n) { t = Math.max(1, Math.min(T + 1, n)); if (t > T) stop(); render(); }
+function stop() { clearInterval(timer); timer = null; $("#play").textContent = "▶ Play"; }
+function play() {
+  if (timer) return stop();
+  if (t > T) t = 1;
+  $("#play").textContent = "⏸ Pause";
+  timer = setInterval(() => go(t + 1), +$("#speed").value);
+}
+$("#first").onclick = () => go(1);
+$("#prev").onclick = () => go(t - 1);
+$("#next").onclick = () => go(t + 1);
+$("#last").onclick = () => go(T + 1);
+$("#play").onclick = play;
+$("#speed").onchange = () => { if (timer) { stop(); play(); } };
+$("#scrub").oninput = e => go(+e.target.value);
+$("#imgs").onclick = () => { showImgs = !showImgs; store.set("imgs", showImgs); render(); };
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input, select")) return;
+  if (e.key === "Escape") $("#zoom").hidden = true;
+  if (!L) return;
+  if (e.key === "ArrowRight") go(t + 1);
+  else if (e.key === "ArrowLeft") go(t - 1);
+  else if (e.key === "Home") go(1);
+  else if (e.key === "End") go(T + 1);
+  else if (e.key === " ") { e.preventDefault(); play(); }
+  else if (e.key === "i") $("#imgs").click();
+  else if (/^[1-8]$/.test(e.key) && +e.key <= L.seats.length) { seat = +e.key - 1; render(); }
+  else if (e.key === "ArrowDown") { seat = (seat + 1) % L.seats.length; render(); }
+  else if (e.key === "ArrowUp") { seat = (seat + L.seats.length - 1) % L.seats.length; render(); }
+});
+
+// ------------------------------------------------------------ server mode (python -m cubebot draft-viewer)
+async function initServer() {
+  let info;
+  try { const r = await fetch("api/info"); if (!r.ok) return; info = await r.json(); } catch { return; }
+  const cubeSel = $("#f-cube"), botSel = $("#f-bots");
+  for (const c of info.cubes) cubeSel.append(el("option", { value: c.key }, c.name));
+  for (const b of info.lineups) botSel.append(el("option", { value: b }, b));
+  if (!info.cubes.length) { $("#f-status").textContent = "No cubes built yet: run python -m cubebot sim-cube"; }
+  $("#newform").hidden = false;
+  $("#newbtn").hidden = false;
+  $("#newbtn").onclick = () => { stop(); $("#empty").hidden = false; [...$("#app").children].forEach(c => { if (c.id !== "empty") c.remove(); }); };
+  $("#newform").onsubmit = async e => {
+    e.preventDefault();
+    const st = $("#f-status"); st.className = "muted"; st.textContent = "Drafting…";
+    const q = new URLSearchParams({ cube: cubeSel.value, bots: botSel.value });
+    if ($("#f-seed").value) q.set("seed", $("#f-seed").value);
+    try {
+      const r = await fetch("api/draft?" + q);
+      const body = await r.json();
+      if (!r.ok) throw new Error(body.error || r.statusText);
+      st.textContent = "";
+      history.replaceState(null, "", "?log=" + encodeURIComponent(body.saved_as || ""));
+      load(body.log);
+    } catch (err) { st.className = "err"; st.textContent = err.message; }
+  };
+}
+
+(async () => {
+  render();
+  const q = new URLSearchParams(location.search);
+  await initServer();
+  if (q.get("log")) { try { await loadUrl(q.get("log")); } catch (err) { alertBox("Couldn't load " + q.get("log") + ": " + err.message); } }
+})();
+</script>
+</body>
+</html>
