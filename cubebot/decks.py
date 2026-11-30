@@ -91,6 +91,55 @@ def build_decks(path: Path, min_games: int = 6) -> tuple[list[dict], dict]:
     return kept, summarize(kept, all_games, min_games)
 
 
+RUN_MAX_WINS = 7
+RUN_MAX_LOSSES = 3
+
+
+def build_runs(path: Path) -> tuple[list[dict], dict]:
+    """One record per finished Premier Draft run, with its final record.
+
+    A run (one draft_id) ends at 7 wins or 3 losses; runs that never got there
+    in the data are unfinished and dropped, and so are the few with impossible
+    records (7-3, x-4, 8-x). A run's games can be split across
+    rebuilds (build_index); we keep only runs played with a single build so
+    the final record belongs to one decklist. Each record is that deck's
+    record plus ``run_wins`` / ``run_losses`` / ``final_record`` ("7-1").
+    """
+    by_draft: dict[str, list[Deck]] = {}
+    for d in iter_decks(path):
+        by_draft.setdefault(d.draft_id, []).append(d)
+    runs, finished, multi_build, anomalous = [], Counter(), 0, Counter()
+    for draft_id, ds in by_draft.items():
+        wins = sum(d.wins for d in ds)
+        losses = sum(d.games - d.wins for d in ds)
+        if wins < RUN_MAX_WINS and losses < RUN_MAX_LOSSES:
+            continue  # unfinished
+        rec = f"{wins}-{losses}"
+        if not ((wins == RUN_MAX_WINS and losses < RUN_MAX_LOSSES)
+                or (losses == RUN_MAX_LOSSES and wins < RUN_MAX_WINS)):
+            anomalous[rec] += 1  # e.g. 7-3, 2-4, 8-2: duplicated or mislabeled games
+            continue
+        finished[rec] += 1
+        if len(ds) > 1:
+            multi_build += 1
+            continue
+        runs.append({**ds[0].record(), "run_wins": wins, "run_losses": losses, "final_record": rec})
+    kept = Counter(r["final_record"] for r in runs)
+    order = sorted(set(finished), key=lambda r: tuple(int(x) for x in r.split("-")))
+    summary = {
+        "runs_total": len(by_draft),
+        "runs_finished": sum(finished.values()),
+        "runs_unfinished": len(by_draft) - sum(finished.values()) - sum(anomalous.values()),
+        "runs_impossible_record_dropped": dict(sorted(anomalous.items())),
+        "finished_with_rebuilds_dropped": multi_build,
+        "runs_kept": len(runs),
+        "finished_by_final_record": {r: finished[r] for r in order},
+        "kept_by_final_record": {r: kept[r] for r in order if kept[r]},
+        "main_colors_top": dict(Counter(r["main_colors"] or "?" for r in runs).most_common(15)),
+    }
+    return runs, summary
+
+
 def summarize(decks: list[dict], games_hist: Counter, min_games: int) -> dict:
     wr_hist = Counter(min(int(d["win_rate"] * 10), 9) for d in decks)
     colors = Counter(d["main_colors"] or "?" for d in decks)

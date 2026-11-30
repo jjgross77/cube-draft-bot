@@ -60,6 +60,11 @@ and open `http://localhost:8765/?batch=batches/batch_001.json`. Keys: `1` A is
 better, `2` B is better, `3` too close, `u` undo. Labels are kept in the browser
 (localStorage) until you export them with **Export labels**.
 
-Batches mix pairs with a clear win-rate gap (>= 15 points) and near-equal pairs
-(<= 3 points). From the second batch on, about 10% are repeats of earlier pairs
-(sides may be swapped) to measure consistency.
+Truth comes from each finished Premier Draft run's final record (a run ends at 7
+wins or 3 losses; `build-decks` writes these to `data/derived/runs_17lands.jsonl`).
+About 75% of each batch are clear pairs, a 6-7 win run against a 0-1 win run. The
+other 25% are near pairs, two runs with the identical final record. From the second
+batch on, about 10% are repeats of earlier pairs (sides may be swapped) to measure
+consistency. The original win-rate method (6+ game decks, >= 15 point gap) is still
+available with `make-batch --truth win-rate`. `--name batch_001` regenerates an
+existing batch in place.
