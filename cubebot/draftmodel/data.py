@@ -46,13 +46,23 @@ class Vocab:
     """Card name <-> id. Names are matched through ``cards.normalize``; id 0 = padding."""
 
     def __init__(self, names: Iterable[str]):
-        self.names = ["<pad>"] + sorted(set(names))
+        # one entry per canonical card: an Arena-only rename and its paper card share the
+        # paper card's entry (cards.normalize maps aliases by oracle id)
+        groups: dict[str, list[str]] = {}
+        for n in sorted(set(names)):
+            groups.setdefault(cardnames.normalize(n), []).append(n)
+        rep = {k: next((n for n in g if cardnames._fold(n) == k), g[0]) for k, g in groups.items()}
+        self.names = ["<pad>"] + sorted(rep.values())
         self.id_of = {n: i for i, n in enumerate(self.names)}
         self.norm = {cardnames.normalize(n): i for i, n in enumerate(self.names) if i}
+        for k, g in groups.items():
+            for n in g:
+                self.id_of.setdefault(n, self.norm[k])
 
     def get(self, name: str) -> int | None:
-        i = self.id_of.get(name)
-        return i if i is not None else self.norm.get(cardnames.normalize(name))
+        # canonical key first, so an Arena-only rename and its paper card share one id
+        i = self.norm.get(cardnames.normalize(name))
+        return i if i is not None else self.id_of.get(name)
 
     def add(self, name: str) -> int:
         i = self.get(name)
