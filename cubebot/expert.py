@@ -99,8 +99,10 @@ def fetch(user: str, start: str = "2019-01-01", end: str = "2026-12-31", name: s
 
         if e.get("has_picks"):
             rec["draft"] = get_or_note("draft", f"/data/draft?draft_id={e['id']}")
-        rec["decks"] = [d for i in range(e.get("deck_count") or 0)
-                        if (d := get_or_note(f"deck{i}", f"/api/deck/draft/?draft_id={e['id']}&deck_index={i}")) is not None]
+        # (no walrus here: `d := ...` inside a comprehension rebinds the enclosing `d`, the output dir)
+        decks = (get_or_note(f"deck{i}", f"/api/deck/draft/?draft_id={e['id']}&deck_index={i}")
+                 for i in range(e.get("deck_count") or 0))
+        rec["decks"] = [dk for dk in decks if dk is not None]
         rec["details"] = get_or_note("details", f"/data/event_details?draft_id={e['id']}")
         tmp = p.with_suffix(".tmp")
         tmp.write_text(json.dumps(rec), encoding="utf-8")
