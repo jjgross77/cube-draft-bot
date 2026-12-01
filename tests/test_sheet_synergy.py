@@ -1,5 +1,7 @@
 import numpy as np
-import torch
+import pytest
+
+torch = pytest.importorskip("torch")
 
 from cubebot.cubesheet import Archetype, CubeSheet
 from cubebot.draftmodel.model import DraftNet
