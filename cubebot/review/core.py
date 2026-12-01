@@ -216,7 +216,7 @@ class Reviewer:
             "cheap": sum(1 for x in cmcs if x <= 2),
             "colors": mana.colors, "splash_colors": mana.splash_colors, "sources": mana.sources,
             "needed": {c: round(v, 1) for c, v in mana.needed.items()},
-            "main_lane": names[main_lane - 1] if 0 < main_lane <= len(names) else "",
+            "main_lane": names[main_lane - 1].split(":")[0].strip() if 0 < main_lane <= len(names) else "",
             "main_lane_class": self.ctx.lane_class.get(main_lane, ""),
             "unknown_cards": [n for n, _ in nonland if n not in facts],
             "no_win_data": [n for n, _ in nonland if n in facts and n not in self.ctx.gih and n not in self.ctx.model_power],
@@ -333,16 +333,20 @@ class Reviewer:
         ins = [n for n in side if side[n] > 0 and n not in BASICS]
         colors = dfx.mana_report(main, facts).colors or "WUBRG"
         basics_in = [BASIC_FOR[c] for c in colors]
+        lands = sum(c * (1.0 if n in BASICS else facts[n].land_share if n in facts else 0.0) for n, c in main.items())
+        lo, hi = self._win("lands", "win_p10") or 15.5, self._win("lands", "win_p90") or 17.5
+        more_ok, fewer_ok = lands + 1 <= hi + 0.01, lands - 1 >= lo - 0.01
         cands = []
         for o in outs:
             for i in ins:
                 cands.append(("swap", o, i))
-            if o not in BASICS:
+            if o not in BASICS and more_ok and not (o in facts and facts[o].is_land):
                 for b in basics_in:  # one more land
                     cands.append(("land+", o, b))
         for b in [n for n in outs if n in BASICS]:
-            for i in ins:  # one fewer land
-                cands.append(("land-", b, i))
+            for i in ins:  # one fewer land (a land for a land keeps the count)
+                if fewer_ok or (i in facts and facts[i].land_share >= 1):
+                    cands.append(("land-", b, i))
             for b2 in basics_in:
                 if b2 != b:
                     cands.append(("basics", b, b2))
@@ -414,11 +418,24 @@ class Reviewer:
         score = self.score(main_r)
         dims = self.dimensions(m)
         overall_pct = self._pct("score", score)
+        dim_mean = float(np.mean([d["score"] for d in dims.values()])) / 10
+        blend = 0.6 * overall_pct + 0.4 * dim_mean
+        g = grade(blend)
+        caps = []
+        if dims["mana"]["score"] < 2.5:
+            caps.append("the mana is shaky")
+        if len(m["colors"]) >= 4:
+            caps.append("it plays four or more colors")
+        if caps and blend > 0.30:
+            blend, g = min(blend, 0.30), grade(min(blend, 0.30))
+        if m["cards"] < 38:
+            g = "?"
         out = {
             "deck": {"main": main_r, "side": side_r, "cards": m["cards"], "fixed_names": res["fixed"],
                      "unknown": res["unknown"], "no_win_data": m["no_win_data"]},
             "overall": {"win_rate": round(score, 4), "percentile": round(overall_pct * 100, 1),
-                        "grade": grade(overall_pct), "skill": HIGH_SKILL,
+                        "grade": g, "rating": round(blend * 100, 1), "capped_because": caps,
+                        "skill": HIGH_SKILL,
                         "winner_median": self._win("score")},
             "dimensions": [{"key": k, "label": lab, **dims[k]} for k, lab in DIMENSIONS],
             "metrics": {k: m[k] for k in ("spells", "lands", "avg_cmc", "cheap", "curve", "colors", "splash_colors",

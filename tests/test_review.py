@@ -148,3 +148,9 @@ def test_resolve_fixes_ocr_typos(reviewer):
     assert res["main"].get("Dragon") == 1
     assert res["main"].get("Mountain") == 16
     assert [u["name"] for u in res["unknown"]] == ["Zzzzzz"]
+
+
+def test_incomplete_deck_gets_no_grade(reviewer):
+    r = reviewer.review({"Bolt": 1, "Guide": 2, "Mountain": 16}, {})
+    assert r["overall"]["grade"] == "?"
+    assert any("19 cards" in w for w in r["warnings"])

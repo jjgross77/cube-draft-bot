@@ -358,7 +358,9 @@ function render(r) {
         <div class="small muted">for a strong drafter piloting it (17Lands skill bucket ${Math.round(o.skill * 100)}%+).
           ${o.winner_median ? `6-7 win decks average ${pct(o.winner_median)}.` : ""}</div></div>
       <div><div class="meter"><span style="width:${o.percentile}%"></span></div>
-        <div class="small muted" style="margin-top:3px">Better than ${o.percentile.toFixed(0)}% of 17Lands Arena Powered Cube decks</div></div>
+        <div class="small muted" style="margin-top:3px">Win rate better than ${o.percentile.toFixed(0)}% of 17Lands Arena Powered Cube decks.
+          The grade blends this with the ratings below${o.capped_because?.length ? `, and is held to B- at most because ${esc(o.capped_because.join(" and "))}` : ""}.
+          ${o.grade === "?" ? "No grade until the deck has 40 cards." : ""}</div></div>
     </div>`;
   const warns = [...(r.warnings || [])];
   const d = r.deck;
