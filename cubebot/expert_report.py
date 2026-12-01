@@ -119,8 +119,14 @@ def run(name: str = "jonathan", log=print) -> dict:
     for d in scored:
         for pk in d["picks"]:
             months[d["time"][:7]] |= {cn.normalize(n) for n in pk["pack"]}
-    res["versions_by_month"] = {m: {"cards_seen": len(s), "not_in_our_snapshot": len(s - arena),
-                                    "examples_new": sorted(s - arena)[:12]} for m, s in sorted(months.items())}
+    res["versions_by_month"] = {}
+    prev = None
+    for m, s_ in sorted(months.items()):
+        res["versions_by_month"][m] = {
+            "cards_seen": len(s_), "not_in_17lands_snapshot": len(s_ - arena), "snapshot_cards_not_seen": len(arena - s_),
+            "new_vs_snapshot": sorted(s_ - arena), "added_vs_prev_month": sorted(s_ - prev) if prev else None,
+            "gone_vs_prev_month": sorted(prev - s_) if prev else None}
+        prev = s_
     # lanes
     ctx = load_or_build(_raw_17l("game"))
     lanes = Counter()
