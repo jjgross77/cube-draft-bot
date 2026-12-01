@@ -166,6 +166,9 @@ def add_cube_cards(model, ids: dict[str, int], cube, log=print) -> list[str]:
     return new_names
 
 
+CUBECOBRA_CONTEXT = ("lsv", "synergy")  # cubes drafted with the Cube Cobra cube context and unknown skill
+
+
 def factory(cube, rng):
     from cubebot import config
     from cubebot.draftmodel.run import HIGH_SKILL_BIN, OUT
@@ -176,10 +179,12 @@ def factory(cube, rng):
     add_cube_cards(model, ids, cube)
     import os
 
-    # cube context: Arena (17Lands drafters, fixed high skill) or Cube Cobra (every other cube's picks).
-    # CUBEBOT_CUBE_CONTEXT=arena|cubecobra overrides (default: arena only for the Arena cube, plus LSV as
-    # Cube Cobra; other cubes keep the old Arena context unless overridden).
+    # cube context: Arena (17Lands drafters, fixed high skill) or Cube Cobra (Cube Cobra cubes' picks).
+    # Default: CUBECOBRA_CONTEXT cubes use Cube Cobra's, the rest Arena's (chosen by pods);
+    # CUBEBOT_CUBE_CONTEXT=arena|cubecobra overrides for experiments.
     mode = os.environ.get("CUBEBOT_CUBE_CONTEXT", "")
     key = cube.key.lower()
-    cc = key.startswith("lsv") if not mode else (mode == "cubecobra" and not key.startswith("arena"))
+    # Synergy pods: Cube Cobra context +0.47 pts (closes the gap to Cube Cobra's bot); Friend and
+    # Vintage are better with the Arena context (-0.47 / -0.23 pts with Cube Cobra's), so they keep it.
+    cc = key.startswith(CUBECOBRA_CONTEXT) if not mode else (mode == "cubecobra" and not key.startswith("arena"))
     return OurBot(model, ids, lane_names, device, cube_id=1 if cc else 0, skill_bin=0 if cc else HIGH_SKILL_BIN)
