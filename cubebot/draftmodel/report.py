@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-MODELS = [("cubecobra", "Cube Cobra"), ("full", "Ours"), ("no_history", "Ours, no history"),
-          ("no_offsets", "Ours, no card offsets"), ("full_served_at_high_skill", "Ours, served as .64+ drafter")]
+MODELS = [("cubecobra", "Cube Cobra"), ("final", "Ours, final (192-dim, 12 epochs)"), ("full", "Ours, 128-dim, 8 epochs (ablation base)"),
+          ("no_history", "  same, no history"),
+          ("no_offsets", "  same, no card offsets"), ("full_served_at_high_skill", "  same, served as a .64+ drafter")]
 
 
 def _f(x) -> str:
@@ -45,3 +46,15 @@ def table(ev: dict) -> str:
                              f"{_f(cc[k].get('contested_top1'))} | {_f(ours[k].get('contested_top1'))} |")
             lines.append("")
     return "\n".join(lines)
+
+
+def merged(ablation_eval: dict, final_eval: dict | None) -> dict:
+    """Ablation run (all variants, same size) + the final bigger model as an extra row."""
+    if not final_eval:
+        return ablation_eval
+    out = {"sets": {}}
+    for k, res in ablation_eval["sets"].items():
+        res = dict(res)
+        res["final"] = final_eval["sets"][k]["full"]
+        out["sets"][k] = res
+    return out

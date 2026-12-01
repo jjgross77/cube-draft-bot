@@ -332,6 +332,17 @@ def cmd_model_data(args: argparse.Namespace) -> None:
     build(_raw_17l("draft"))
 
 
+def cmd_model_report(args: argparse.Namespace) -> None:
+    from cubebot.draftmodel import report
+    from cubebot.draftmodel.run import OUT
+
+    abl = json.loads((OUT / "eval.json").read_text(encoding="utf-8"))
+    final = OUT / f"eval_{args.final}.json"
+    md = report.table(report.merged(abl, json.loads(final.read_text(encoding="utf-8")) if final.exists() else None))
+    (OUT / "comparison.md").write_text(md, encoding="utf-8")
+    print(md)
+
+
 def cmd_train_model(args: argparse.Namespace) -> None:
     from cubebot.draftmodel.run import OUT, run
 
@@ -428,6 +439,7 @@ def main(argv: list[str] | None = None) -> None:
         ("lanes", cmd_lanes),
         ("model-data", cmd_model_data),
         ("train-model", cmd_train_model),
+        ("model-report", cmd_model_report),
     ]:
         sp = sub.add_parser(name)
         sp.add_argument("--force", action="store_true", help="re-download even if cached")
@@ -446,6 +458,8 @@ def main(argv: list[str] | None = None) -> None:
                             help="final-record: 6-7 win vs 0-1 win finished runs (default); "
                                  "win-rate: the original 6+ game win-rate gap")
             sp.add_argument("--name", default=None, help="overwrite this batch (e.g. batch_001) instead of adding one")
+        if name == "model-report":
+            sp.add_argument("--final", default="d192_e12", help="eval_<this>.json holds the final model's results")
         if name == "train-model":
             sp.add_argument("--epochs", type=int, default=4)
             sp.add_argument("--no-ablations", action="store_true", help="train only the full model")
