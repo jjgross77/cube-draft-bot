@@ -104,11 +104,14 @@ class Reviewer:
     feature_names: list[str]
     meta: dict
     images: dict[str, str]
+    pickmodel: object = None                  # review.pickmodel.PickModel, when the bundle has one
+    arena_names: dict | None = None           # Arena grpId (str) -> card name, for Player.log drafts
 
     # -- construction
 
     @staticmethod
-    def from_json(cards_json: str, model_json: str, meta_json: str, images_json: str | None = None) -> "Reviewer":
+    def from_json(cards_json: str, model_json: str, meta_json: str, images_json: str | None = None,
+                  pickmodel_json: str | None = None, arena_json: str | None = None) -> Reviewer:
         cards = json.loads(cards_json)["cards"]
         model = json.loads(model_json)
         meta = json.loads(meta_json)
@@ -131,15 +134,22 @@ class Reviewer:
             enabler_target={int(k): v for k, v in meta["enabler_target"].items()},
             gih=gih, model_power=mp, default_power=meta["default_power"])
         images = json.loads(images_json)["images"] if images_json else {}
-        return Reviewer(ctx, Forest(model), model["feature_names"], meta, images)
+        pm = None
+        if pickmodel_json:
+            from cubebot.review.pickmodel import PickModel
+
+            pm = PickModel(json.loads(pickmodel_json))
+        arena = json.loads(arena_json)["names"] if arena_json else None
+        return Reviewer(ctx, Forest(model), model["feature_names"], meta, images, pm, arena)
 
     @staticmethod
-    def load(path) -> "Reviewer":
+    def load(path) -> Reviewer:
         from pathlib import Path
 
         p = Path(path)
-        read = lambda n: (p / n).read_text(encoding="utf-8") if (p / n).exists() else None  # noqa: E731
-        return Reviewer.from_json(read("cards.json"), read("model.json"), read("meta.json"), read("images.json"))
+        read = lambda n: (p / n).read_text(encoding="utf-8") if (p / n).exists() else None
+        return Reviewer.from_json(read("cards.json"), read("model.json"), read("meta.json"), read("images.json"),
+                                  read("pickmodel.json"), read("arena_ids.json"))
 
     # -- names
 
@@ -147,7 +157,7 @@ class Reviewer:
         idx = getattr(self, "_idx", None)
         if idx is None:
             idx = {}
-            has = lambda x: x in self.ctx.gih or x in self.ctx.model_power  # noqa: E731
+            has = lambda x: x in self.ctx.gih or x in self.ctx.model_power
             for n in self.ctx.facts:  # "Life" and "Life // Death" share a key: keep the one with win data
                 k = cn.normalize(n)
                 if k not in idx or (has(n) and not has(idx[k])):
@@ -336,7 +346,7 @@ class Reviewer:
         Kept only when the land count stays within what 6-7 win decks play and an incoming spell is castable
         (each of its colors has at least 75% of the Karsten source target after the swap)."""
         facts = self.ctx.facts
-        share = lambda n: 1.0 if n in BASICS else facts[n].land_share if n in facts else 0.0  # noqa: E731
+        share = lambda n: 1.0 if n in BASICS else facts[n].land_share if n in facts else 0.0
         outs = [n for n in main if main[n] > 0]
         ins = [n for n in side if side[n] > 0 and n not in BASICS]
         colors = dfx.mana_report(main, facts).colors or "WUBRG"

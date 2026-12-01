@@ -1,6 +1,7 @@
 """Turn an uploaded draft log into the draft-review shape ``{"picks": [{pack_no, pick_no, pack, picked, pool}]}``.
 
 Accepted now:
+- MTG Arena's Player.log (``arenalog``), card ids named through the bundle's Arena id table;
 - that shape itself (JSON), e.g. a draft saved by this tool or by ``cubebot.expert.load``;
 - a 17Lands draft JSON as its draft page loads it (``{"picks": [{"pack_number", "pick_number", "available",
   "pick"}]}``), for someone reviewing their own draft;
@@ -38,8 +39,23 @@ def from_sim(log: dict, seat: int = 0) -> list[dict]:
     return _with_pools(picks)
 
 
-def parse(text: str, seat: int = 0) -> dict:
-    """Uploaded text -> {"picks": [...], "source": str}; raises ValueError when the format isn't known."""
+def parse(text: str, seat: int = 0, arena_names: dict | None = None, index: int = -1) -> dict:
+    """Uploaded text -> {"picks": [...], "source": str, ...}; raises ValueError when the format isn't known.
+
+    An Arena Player.log can hold several drafts: ``index`` picks one (default the latest), and the result
+    lists them all under "drafts"."""
+    if "Draft.Notify" in text or "EventPlayerDraftMakePick" in text or "BotDraft_" in text:
+        from cubebot.review import arenalog
+
+        found = arenalog.read(text)
+        if not found:
+            raise ValueError("this Arena log has no complete draft picks (Arena keeps only the last two sessions)")
+        named = [arenalog.name_draft(d, arena_names or {}) for d in found]
+        pick = named[index if -len(named) <= index < len(named) else -1]
+        return {**pick, "source": "arena log",
+                "drafts": [{"event": d["event"], "wins": d["wins"], "losses": d["losses"], "picks": len(d["picks"])}
+                           for d in named],
+                "index": named.index(pick)}
     try:
         obj = json.loads(text)
     except ValueError:
@@ -57,4 +73,4 @@ def parse(text: str, seat: int = 0) -> dict:
                 return {"picks": from_17lands(obj), "source": "17lands"}
             if "seat" in first:
                 return {"picks": from_sim(obj, seat), "source": "simulator"}
-    raise ValueError("couldn't read this draft log; send a draft JSON (Arena Player.log support is coming)")
+    raise ValueError("couldn't read this draft log: upload Arena's Player.log or a draft JSON")

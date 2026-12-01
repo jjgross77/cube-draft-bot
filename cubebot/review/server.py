@@ -35,9 +35,10 @@ PY_FILES = [
     "__init__.py", "config.py", "cards.py", "deckfeatures.py", "lanes.py",
     "evaluators/__init__.py", "evaluators/context.py", "evaluators/outcome.py",
     "review/__init__.py", "review/core.py", "review/trees.py", "review/draft.py", "review/draftlog.py",
+    "review/arenalog.py", "review/pickmodel.py",
     "resources/__init__.py", "resources/card_aliases.json",
 ]
-DATA_FILES = ["cards.json", "model.json", "meta.json", "images.json"]
+DATA_FILES = ["cards.json", "model.json", "meta.json", "images.json", "pickmodel.json", "arena_ids.json"]
 MAX_BODY = 12 * 1024 * 1024
 MAX_IMAGES = 4
 
@@ -85,13 +86,13 @@ class App:
 
     def draft(self, body: dict) -> dict:
         from cubebot.review import draftlog
-        from cubebot.review.draft import model_scorer, review_draft
+        from cubebot.review.draft import review_draft
 
-        d = draftlog.parse(body.get("text", ""), int(body.get("seat") or 0))
-        if not hasattr(self, "_model"):
-            self._model = model_scorer() if os.environ.get("REVIEW_DRAFT_MODEL", "1") != "0" else None
-        r = review_draft(d, self.reviewer, model=self._model)
-        r["source"] = d["source"]
+        rv = self.reviewer
+        d = draftlog.parse(body.get("text", ""), int(body.get("seat") or 0), rv.arena_names,
+                           int(body["index"]) if body.get("index") not in (None, "") else -1)
+        r = review_draft(d, rv)
+        r.update({k: d[k] for k in ("source", "drafts", "index", "event", "wins", "losses", "deck", "unknown_ids") if k in d})
         return r
 
     def read(self, body: dict) -> dict:
@@ -131,7 +132,7 @@ def make_handler(app: App):
         def _json(self, code: int, obj) -> None:
             self._send(code, json.dumps(obj).encode(), "application/json")
 
-        def do_GET(self) -> None:  # noqa: N802
+        def do_GET(self) -> None:
             path = urllib.parse.unquote(urllib.parse.urlparse(self.path).path)
             if path in ("/", "/index.html"):
                 return self._send(200, (PAGE_DIR / "index.html").read_bytes(), "text/html; charset=utf-8")
@@ -149,7 +150,7 @@ def make_handler(app: App):
                 return self._json(200, {"files": PY_FILES})
             self._json(404, {"error": "not found"})
 
-        def do_POST(self) -> None:  # noqa: N802
+        def do_POST(self) -> None:
             path = urllib.parse.urlparse(self.path).path
             n = int(self.headers.get("Content-Length") or 0)
             if n > MAX_BODY:

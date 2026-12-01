@@ -198,11 +198,15 @@
     <section class="two">
       <div class="panel">
         <h2>Your draft</h2>
-        <p class="small muted" style="margin:0 0 8px">Upload or paste a draft log (JSON). Arena Player.log support is coming.</p>
+        <p class="small muted" style="margin:0 0 8px">Upload Arena's <b>Player.log</b> (Windows: <code>%USERPROFILE%\AppData\LocalLow\Wizards Of The Coast\MTGA</code>;
+          Mac: <code>~/Library/Logs/Wizards Of The Coast/MTGA</code>; needs Detailed Logs on, which the 17Lands client turns on).
+          Arena keeps only your last two sessions, so review soon after drafting. Only the draft lines are read; nothing else in the log is kept or sent.
+          A draft JSON works too.</p>
         <div class="row" style="margin-bottom:8px"><label class="filebtn">Choose a file<input id="draftFile" type="file" accept=".json,.log,.txt"></label>
           <span id="draftFileName" class="small muted"></span></div>
         <textarea id="draftText" spellcheck="false" style="min-height:140px" placeholder='{"picks": [...]}'></textarea>
         <div class="row" style="margin-top:8px"><button id="draftGo" class="primary">Review draft</button>
+          <select id="draftPick" class="hidden"></select>
           <span id="draftStatus" class="status small muted"></span></div>
       </div>
       <div class="panel">
@@ -213,7 +217,7 @@
     <section id="draftResults" class="hidden" style="display:grid; gap:14px">
       <div class="panel"><h2>Biggest misses</h2><div id="misses" class="swaps"></div></div>
       <div class="panel"><h2>Every pick</h2>
-        <p class="small muted" style="margin:0 0 8px">Points are 17Lands games-in-hand win rate, adjusted for how well the card fits the colors you were in at that point.</p>
+        <p class="small muted" style="margin:0 0 8px">"3× likelier" means the model would take the best card three times as often as yours in that spot.</p>
         <div id="pickList" class="picks"></div></div>
     </section>
   </div>
@@ -255,14 +259,15 @@ async function pyodideEngine(progress) {
     py.FS.writeFile(path, txt);
   }
   progress("Loading card data…");
-  const [cards, model, meta, images] = await Promise.all(["cards", "model", "meta", "images"].map((n) =>
-    fetch("data/" + n + ".json").then((r) => (r.ok ? r.text() : null))));
+  const [cards, model, meta, images, pickmodel, arena] = await Promise.all(["cards", "model", "meta", "images", "pickmodel", "arena_ids"].map((n) =>
+    fetch("data/" + n + ".json").then((r) => (r.ok ? r.text() : null)).catch(() => null)));
   py.globals.set("_cards", cards); py.globals.set("_model", model); py.globals.set("_meta", meta); py.globals.set("_images", images);
+  py.globals.set("_pickmodel", pickmodel); py.globals.set("_arena", arena);
   py.runPython(`
 import sys, json
 sys.path.insert(0, "/home/pyodide")
 from cubebot.review.core import Reviewer, parse_decklist
-RV = Reviewer.from_json(_cards, _model, _meta, _images)
+RV = Reviewer.from_json(_cards, _model, _meta, _images, _pickmodel, _arena)
 def review_json(body):
     b = json.loads(body)
     if b.get("text"):
@@ -279,11 +284,12 @@ from cubebot.review.draft import review_draft
 def draft_json(body):
     b = json.loads(body)
     try:
-        d = draftlog.parse(b.get("text", ""), int(b.get("seat") or 0))
+        d = draftlog.parse(b.get("text", ""), int(b.get("seat") or 0), RV.arena_names,
+                           int(b["index"]) if b.get("index") not in (None, "") else -1)
     except ValueError as e:
         return json.dumps({"error": str(e)})
     r = review_draft(d, RV)
-    r["source"] = d["source"]
+    r.update({k: d[k] for k in ("source", "drafts", "index", "event", "wins", "losses", "deck", "unknown_ids") if k in d})
     return json.dumps(r)
 `);
   const metaJ = JSON.parse(meta);
@@ -522,51 +528,92 @@ function mode(m) {
   try { history.replaceState(null, "", m === "draft" ? "#draft" : "#"); } catch {}
 }
 if (location.hash === "#draft") mode("draft");
+let draftSource = null;   // a big log stays here instead of the textarea
+// Keep only the lines draft review reads (and the line after each response marker): the rest of
+// Player.log (account ids, tokens, inventory) never leaves this function.
+function draftLines(text) {
+  const keep = [], lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (l.includes("Draft.Notify") || l.includes("DraftPack")) keep.push(l);
+    else if (/==> (EventPlayerDraftMakePick|DraftCompleteDraft|EventJoin|EventSetDeckV[23]|BotDraft_DraftPick) /.test(l)) keep.push(l);
+    else if (/<== (EventGetCoursesV2|EventSetDeckV[23]|EventClaimPrize|DraftCompleteDraft|EventJoin)\(/.test(l)) {
+      keep.push(l.replace(/\(.*$/, "(")); if (i + 1 < lines.length) keep.push(lines[++i].replace(/"InventoryInfo":\{.*$/, '"InventoryInfo":{}}'));
+    }
+  }
+  return keep.join("\n");
+}
 $("draftFile").onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  $("draftFileName").textContent = f.name;
-  $("draftText").value = await f.text();
+  $("draftFileName").textContent = `${f.name} (${(f.size / 1e6).toFixed(1)} MB)`;
+  const text = await f.text();
+  if (text.includes("Draft.Notify") || text.includes("BotDraft_")) {
+    draftSource = draftLines(text);
+    $("draftText").value = ""; $("draftText").placeholder = "Arena log loaded. Press Review draft.";
+  } else { draftSource = null; $("draftText").value = text; }
+  $("draftPick").classList.add("hidden"); $("draftPick").innerHTML = "";
+  $("draftGo").click();
 };
+$("draftText").addEventListener("input", () => { draftSource = null; });
+$("draftPick").onchange = () => $("draftGo").click();
 $("draftGo").onclick = async () => {
   if (!engine) return;
-  const text = $("draftText").value.trim();
+  let text = draftSource || $("draftText").value.trim();
   if (!text) { $("draftStatus").innerHTML = '<span class="err">Load a draft log first.</span>'; return; }
+  if (!draftSource && text.includes("Draft.Notify")) text = draftLines(text);
+  const index = $("draftPick").classList.contains("hidden") ? "" : $("draftPick").value;
   $("draftStatus").innerHTML = '<span class="spinner"></span>Reviewing…';
   $("draftGo").disabled = true;
   await new Promise((r) => setTimeout(r, 20));
-  try { renderDraft(await engine.draft({ text })); $("draftStatus").textContent = ""; }
+  try { renderDraft(await engine.draft({ text, index })); $("draftStatus").textContent = ""; }
   catch (e) { $("draftStatus").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
   finally { $("draftGo").disabled = false; }
 };
-const pts = (x) => (x * 100).toFixed(1);
+let lastDraft = null;
 function renderDraft(r) {
+  lastDraft = r;
   const s = r.summary, v = s.verdicts;
+  const model = r.scale === "model";
+  const lossTxt = (x) => model ? (Math.exp(x) >= 10 ? Math.round(Math.exp(x)) : Math.exp(x).toFixed(1)) + "× likelier" : (x * 100).toFixed(1) + " pts";
+  if (r.drafts && r.drafts.length > 1) {
+    const sel = $("draftPick");
+    sel.innerHTML = r.drafts.map((d, i) => `<option value="${i}">Draft ${i + 1}: ${esc(d.event || "")}${d.wins != null ? ` (${d.wins}-${d.losses})` : ""}</option>`).join("");
+    sel.value = String(r.index); sel.classList.remove("hidden");
+  }
+  const rec = r.wins != null ? ` · ${r.wins}-${r.losses}` : "";
+  const unk = (r.unknown_ids || []).length ? `<div class="warn" style="margin-top:10px">${r.unknown_ids.length} card id(s) from the log aren't in our card table yet; they count as unknown cards.</div>` : "";
+  const deckBtn = r.deck ? `<button id="deckFromLog" style="margin-top:10px">Review the deck you built</button>` : "";
   const pips = (cols) => [...(cols || "")].map((c) => `<span class="pip ${c}"></span>`).join("");
   $("draftSummary").innerHTML = `
     <div class="overall">
       <div class="grade">${esc(s.grade)}</div>
-      <div><span class="big">${Math.round(s.agreement * 100)}%</span> <span class="muted">of picks were the top card</span>
-        <div class="small muted">Gave up ${pts(s.mean_loss)} points per pick on average, ${s.picks} picks.</div></div>
+      <div><span class="big">${Math.round(s.agreement * 100)}%</span> <span class="muted">of picks matched ${model ? "the model's top pick" : "the top card"}</span>
+        <div class="small muted">${s.picks} picks${esc(r.event ? " · " + r.event : "")}${rec}</div></div>
       <div class="small">${v.good} good · ${v.fine} fine · <span style="color:var(--warn)">${v.questionable} questionable</span> ·
         <span style="color:var(--bad)">${v.mistake} mistakes</span></div>
     </div>
     <div class="small" style="margin-top:12px">Ended in ${pips(s.main_colors)} <b>${esc(s.main_colors || "?")}</b>.
       ${s.open_colors ? `Open colors (strong cards still there at picks 5-9): ${pips(s.open_colors)} <b>${esc(s.open_colors)}</b>.` : "No color looked clearly open."}
       ${s.open_colors && s.main_colors && ![...s.main_colors].some((c) => s.open_colors.includes(c)) ? " You weren't in any of them." : ""}</div>
-    <p class="small muted" style="margin:10px 0 0">Scored by ${esc(r.scorer)}.</p>`;
+    <p class="small muted" style="margin:10px 0 0">Scored by ${esc(r.scorer)}. The grade says how closely your picks match
+      what strong drafters take; it is not a prediction of your record.</p>${unk}${deckBtn}`;
+  if (r.deck) $("deckFromLog").onclick = () => {
+    const lines = ["Deck", ...Object.entries(r.deck.main).map(([n, c]) => `${c} ${n}`), "", "Sideboard", ...Object.entries(r.deck.side).map(([n, c]) => `${c} ${n}`)];
+    $("text").value = lines.join("\n"); mode("deck"); run();
+  };
   $("draftResults").classList.remove("hidden");
   const m = r.biggest_misses;
   $("misses").innerHTML = m.length ? m.map((x) => `
     <div class="swap">${mini(x.picked, "out", r)}${mini(x.best, "in", r)}
       <div><div>P${x.pack_no + 1}p${x.pick_no}: took <b>${esc(x.picked)}</b> over <b>${esc(x.best)}</b></div>
-        <div class="small muted">ranked ${x.rank} of ${x.of}${x.bot_pick ? ` · draft bot: ${esc(x.bot_pick)}` : ""}</div></div>
-      <div class="gain" style="color:var(--bad)">−${pts(x.loss)} pts</div></div>`).join("")
-    : `<p class="muted" style="margin:0">No pick gave up more than 1.5 points. Clean draft.</p>`;
+        <div class="small muted">ranked ${x.rank} of ${x.of}</div></div>
+      <div class="gain" style="color:var(--bad)">${model ? esc(x.best) + " " + lossTxt(x.loss) : "−" + lossTxt(x.loss)}</div></div>`).join("")
+    : `<p class="muted" style="margin:0">No big misses. Clean draft.</p>`;
   $("pickList").innerHTML = r.picks.map((x) => `
     <div class="prow"><span class="pp">P${x.pack_no + 1}p${x.pick_no}</span>
       <span class="nm" title="${esc(x.picked)}">${esc(x.picked)}</span>
       <span class="nm alt muted" title="${esc(x.best)}">${x.best !== x.picked ? "best: " + esc(x.best) : ""}</span>
-      <span class="v ${x.verdict}">${x.verdict}</span><span class="ls">${x.loss > 0.0005 ? "−" + pts(x.loss) : ""}</span></div>`).join("");
+      <span class="v ${x.verdict}">${x.verdict}</span><span class="ls">${x.rank > 1 ? lossTxt(x.loss) : ""}</span></div>`).join("");
 }
 
 init();
