@@ -31,6 +31,10 @@ class Card:
     elo: float | None = None
     oracle_id: str | None = None
     image: str | None = None
+    mana_cost: str | None = None      # "{1}{U}{R}"
+    text: str | None = None           # rules text
+    pt: str | None = None             # "2/3", or loyalty for planeswalkers
+    custom: bool = False              # defined by the user, not on Scryfall
 
     @property
     def is_land(self) -> bool:
@@ -38,7 +42,7 @@ class Card:
 
     def to_json(self) -> dict:
         d = asdict(self)
-        return {k: v for k, v in d.items() if v not in (None, [], "")}
+        return {k: v for k, v in d.items() if v not in (None, [], "", False)}
 
     @classmethod
     def from_json(cls, d: dict) -> "Card":
@@ -86,9 +90,12 @@ def card_from_details(d: dict, overrides: dict | None = None) -> Card:
         produces = []
     elo = d.get("elo")
     image = d.get("image_normal") or d.get("image_small") or d.get("image")
+    pt = f"{d['power']}/{d['toughness']}" if d.get("power") not in (None, "") and d.get("toughness") not in (None, "") \
+        else (str(d["loyalty"]) if d.get("loyalty") not in (None, "") else None)
     return Card(name=name, type=type_line, cmc=float(o.get("cmc", d.get("cmc", 0)) or 0),
                 colors=cast_colors, produces=produces, elo=float(elo) if elo else None,
-                oracle_id=d.get("oracle_id"), image=image)
+                oracle_id=d.get("oracle_id"), image=image, mana_cost=d.get("mana_cost") or None,
+                text=d.get("oracle_text") or None, pt=pt)
 
 
 def from_cubecobra_json(cube_json: dict, key: str) -> Cube:

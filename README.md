@@ -81,6 +81,23 @@ viewer (`viewer/index.html`) can also open a log file directly or by drag and dr
 Viewer keys: `←`/`→` step, space play/pause, `1`-`8` or `↑`/`↓` pick a seat,
 `End` final decks, `i` images on/off.
 
+### Custom cards and custom cubes
+
+Cards that aren't on Scryfall go in a JSON or CSV file (see `examples/custom_cards.json`
+and `cubebot/sim/custom.py` for the fields: name, mana_cost, type_line, oracle_text,
+power/toughness, optional image). Build a cube from a list, from an existing cube, or both:
+
+```bash
+python -m cubebot sim-cube --key mycube --name "My Cube" --list mycube.txt --custom mycards.json
+python -m cubebot sim-cube --key lsv_plus --base lsv --custom mycards.json --remove cut.txt
+python -m cubebot simulate --cube mycube --bots ours
+```
+
+Custom cards replace same-named cards and are added otherwise. The `ours` bot gives
+cards it never saw in training (custom or new) a content-only vector, built from
+their text with the same pipeline as the training cards (MiniLM on CPU). The viewer
+draws custom cards without an image as a text frame.
+
 Bots (`cubebot/sim/bots.py`): `cubecobra` (Cube Cobra's draft model, needs torch and
 the model files), `heuristic` (card ELO plus colour commitment, no model), `random`.
 Line-ups join bots with `+` and cycle them over the 8 seats (`cubecobra+heuristic`).
