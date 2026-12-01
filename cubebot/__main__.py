@@ -29,6 +29,9 @@
     python -m cubebot train-outcome       # deck -> win rate model + held-out evaluation
     python -m cubebot evaluate-pods       # simulated pods, ours vs Cube Cobra, scored by the evaluators
     python -m cubebot card-value          # card contribution vs pick priority, Power, traps -> guide
+    python -m cubebot review-bundle       # deck review data (model trees, cards, reference stats)
+    python -m cubebot deck-review         # local deck review page (paste an Arena export or a screenshot)
+    python -m cubebot review-site --out D # static deck review site (runs in the browser)
 """
 
 from __future__ import annotations
@@ -763,6 +766,26 @@ def cmd_draft_viewer(args: argparse.Namespace) -> None:
     serve(port=args.port, open_browser=not args.no_open)
 
 
+def cmd_review_bundle(args: argparse.Namespace) -> None:
+    from cubebot.review import bundle
+
+    bundle.export(Path(args.out) if args.out else bundle.OUT)
+
+
+def cmd_deck_review(args: argparse.Namespace) -> None:
+    from cubebot.review import bundle, server
+
+    server.serve(port=args.port, data_dir=Path(args.data) if args.data else bundle.OUT,
+                 open_browser=not args.no_open, host=args.host)
+
+
+def cmd_review_site(args: argparse.Namespace) -> None:
+    from cubebot.review import bundle, server
+
+    out = server.build_site(Path(args.out), Path(args.data) if args.data else bundle.OUT, args.vision_url)
+    print(f"static deck review site in {out}; try: python -m http.server -d {out} 8768")
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="cubebot")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -804,6 +827,9 @@ def main(argv: list[str] | None = None) -> None:
         ("cube-baseline", cmd_cube_baseline),
         ("augment-test", cmd_augment_test),
         ("card-value", cmd_card_value),
+        ("review-bundle", cmd_review_bundle),
+        ("deck-review", cmd_deck_review),
+        ("review-site", cmd_review_site),
     ]:
         sp = sub.add_parser(name)
         sp.add_argument("--force", action="store_true", help="re-download even if cached")
@@ -833,6 +859,17 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("--min-skill", type=float, default=0.0, help="17Lands skill bucket floor, e.g. 0.60")
             sp.add_argument("--min-lands", type=float, default=0.0, help="lands + spell//land shares, e.g. 15")
             sp.add_argument("--max-shortfall", type=float, default=None, help="castability shortfall cap, e.g. 0.15")
+        if name == "review-bundle":
+            sp.add_argument("--out", default=None, help="default data/derived/review_bundle")
+        if name == "deck-review":
+            sp.add_argument("--port", type=int, default=8767)
+            sp.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to let other machines connect")
+            sp.add_argument("--data", default=None, help="review bundle folder")
+            sp.add_argument("--no-open", action="store_true")
+        if name == "review-site":
+            sp.add_argument("--out", required=True)
+            sp.add_argument("--data", default=None, help="review bundle folder")
+            sp.add_argument("--vision-url", default=None, help="screenshot-reading proxy URL (optional)")
         if name == "augment-test":
             sp.add_argument("--cube", default="vintage")
             sp.add_argument("--max-picks", type=int, default=600000)

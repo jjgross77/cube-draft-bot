@@ -199,3 +199,24 @@ choice is optional. Keys: 1-5 rate the highlighted row and move on, arrows move,
 A/B/too close, Enter saves. `score-labels` then also reports how each rated attribute tracks
 the matching measured features (castability/goldfish, curve, interaction, finishers, lane
 focus and balance, outcome model) and actual wins.
+
+## Deck review
+
+Paste a deck (Arena's **Export** text, or "1 Card Name" lines) or drop an Arena deck-builder screenshot, and get
+a predicted game win rate, a letter grade against 17Lands Arena Powered Cube decks, 0-10 ratings for card quality,
+curve, mana and fixing, interaction, threats and finishers, color count and focus/synergy, and sideboard swaps
+ranked by how much they raise the predicted win rate (with an "apply" button that re-reviews).
+
+```bash
+python -m cubebot review-bundle      # on the desktop: data/derived/review_bundle/ (model trees, cards, reference stats)
+python -m cubebot deck-review        # http://127.0.0.1:8767
+python -m cubebot review-site --out dist/review   # static copy for any static host (runs in the browser via Pyodide)
+```
+
+The scorer is the outcome model (`cubebot/evaluators/outcome.py`). `review-bundle` exports its trees to plain
+JSON (`cubebot/review/trees.py`, checked against scikit-learn's predictions on export), so the reviewer needs
+only numpy and runs unchanged in the browser. Ratings compare the deck with quantiles of the same features over
+17Lands decks and with 6-7 win decks. Screenshot reading uses Claude vision (`cubebot/review/vision.py`) and
+needs `pip install anthropic` plus `ANTHROPIC_API_KEY` on the server (`REVIEW_VISION_MODEL`, default
+`claude-opus-5-5`); on a static site it needs a proxy URL (`review-site --vision-url`). Pasting the Export text
+needs neither.
