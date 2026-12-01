@@ -16,6 +16,8 @@
     python -m cubebot lsv-decks           # LSVCube built decks from the Cube Cobra export
     python -m cubebot card-features       # Scryfall oracle data, tags, text embeddings
     python -m cubebot lanes               # archetype lanes across both cubes + report
+    python -m cubebot model-data          # pick datasets with seat history for our draft model
+    python -m cubebot train-model         # train + evaluate our draft model vs Cube Cobra's
 """
 
 from __future__ import annotations
@@ -283,6 +285,14 @@ def cmd_card_features(args: argparse.Namespace) -> None:
     runs = read_jsonl(config.DERIVED_DIR / "runs_17lands.jsonl")
     lsv = read_jsonl(config.DERIVED_DIR / "decks_lsvcube.jsonl")
     names = lanes.card_names(runs) | lanes.card_names(lsv)
+    picks = config.CUBE_COBRA_SCAN_DIR / "picks_lsv.jsonl"
+    if picks.exists():  # every card ever seen in an LSVCube pack (older cube versions too)
+        exp = config.CUBE_COBRA_EXPORT_DIR
+        oracles = cubecobra_export.index_to_oracle(exp / "indexToOracleMap.json")
+        cd = cubecobra_export.canonical_card_dict(cubecobra_export.load_json(exp / "simpleCardDict.json"),
+                                                  cubecobra_export.load_json(exp / "carddict.json"))
+        ids = {i for p in cubecobra_export.iter_jsonl(picks) for i in p["pack"]}
+        names |= {cd[oracles[i]]["name"] for i in ids if 0 <= i < len(oracles) and oracles[i] in cd}
     names -= cf.BASICS
     src = cf.download_oracle_cards(config.RAW_DIR / "scryfall", force=args.force)
     oracle = cf.load_oracle(src, names)
@@ -314,6 +324,31 @@ def cmd_lanes(args: argparse.Namespace) -> None:
     lanes_run.run(config.DERIVED_DIR, _raw_17l("game"), config.ROOT / "labeling" / "lanes_report.html",
                   k=args.k, n_functions=args.functions)
     print(f"wrote {config.DERIVED_DIR / 'lanes.json'} and {config.ROOT / 'labeling' / 'lanes_report.html'}")
+
+
+def cmd_model_data(args: argparse.Namespace) -> None:
+    from cubebot.draftmodel.build import build
+
+    build(_raw_17l("draft"))
+
+
+def cmd_model_report(args: argparse.Namespace) -> None:
+    from cubebot.draftmodel import report
+    from cubebot.draftmodel.run import OUT
+
+    abl = json.loads((OUT / "eval.json").read_text(encoding="utf-8"))
+    final = OUT / f"eval_{args.final}.json"
+    md = report.table(report.merged(abl, json.loads(final.read_text(encoding="utf-8")) if final.exists() else None))
+    (OUT / "comparison.md").write_text(md, encoding="utf-8")
+    print(md)
+
+
+def cmd_train_model(args: argparse.Namespace) -> None:
+    from cubebot.draftmodel.run import OUT, run
+
+    run(epochs=args.epochs, ablations=not args.no_ablations, d=args.dim, resume=args.resume)
+    print(f"wrote eval and model_d{args.dim}_e{args.epochs}.pt to {OUT}; "
+          f"copy it to model_full.pt to make it the bot's model")
 
 
 def _iso(ms: int | None) -> str | None:
@@ -402,6 +437,9 @@ def main(argv: list[str] | None = None) -> None:
         ("lsv-decks", cmd_lsv_decks),
         ("card-features", cmd_card_features),
         ("lanes", cmd_lanes),
+        ("model-data", cmd_model_data),
+        ("train-model", cmd_train_model),
+        ("model-report", cmd_model_report),
     ]:
         sp = sub.add_parser(name)
         sp.add_argument("--force", action="store_true", help="re-download even if cached")
@@ -420,6 +458,13 @@ def main(argv: list[str] | None = None) -> None:
                             help="final-record: 6-7 win vs 0-1 win finished runs (default); "
                                  "win-rate: the original 6+ game win-rate gap")
             sp.add_argument("--name", default=None, help="overwrite this batch (e.g. batch_001) instead of adding one")
+        if name == "model-report":
+            sp.add_argument("--final", default="d192_e12", help="eval_<this>.json holds the final model's results")
+        if name == "train-model":
+            sp.add_argument("--epochs", type=int, default=4)
+            sp.add_argument("--no-ablations", action="store_true", help="train only the full model")
+            sp.add_argument("--dim", type=int, default=128, help="card/context vector size")
+            sp.add_argument("--resume", action="store_true", help="continue from the per-epoch checkpoints")
         if name == "lanes":
             sp.add_argument("--k", type=int, default=15, help="number of lanes")
             sp.add_argument("--functions", type=int, default=60, help="card-function clusters")

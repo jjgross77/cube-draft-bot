@@ -114,3 +114,18 @@ are clustered into 60 card functions. A deck is then a count of functions,
 Tagger tags, types and mana values over its nonland cards. NMF (k = 15) on those
 counts gives each deck a soft mix of lanes. The fit uses all 6,168 LSVCube decks
 and a sample of 8,000 17Lands runs, so neither cube dominates.
+
+## Phase 4: our draft model
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cu126
+python -m cubebot model-data                       # 3.2M picks with seat history -> data/derived/draftmodel/
+python -m cubebot train-model --epochs 8           # model + ablations (no history, no card offsets) vs Cube Cobra
+python -m cubebot train-model --epochs 12 --dim 192 --no-ablations   # the final model
+python -m cubebot model-report                     # docs/draft_model_comparison.md-style table
+python -m cubebot simulate --cube lsv --bots ours  # 8 copies of our bot
+```
+
+Training checkpoints every epoch; add `--resume` to continue after an interruption.
+Promote a trained model to the bot by copying `model_dN_eM.pt` to `model_full.pt`.
+Results: `docs/draft_model_comparison.md`.

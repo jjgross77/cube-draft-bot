@@ -155,3 +155,9 @@ def test_canonical_card_dict_skips_flavor_names():
     out = ce.canonical_card_dict(simple, carddict)
     assert out == {"o1": {"name": "Ancient Tomb", "elo": 1700}, "o2": {"name": "Sol Ring"}}
     assert ce.canonical_card_dict(simple, None) is simple
+
+
+def test_pool_before_pick_drops_logged_pick():
+    assert bl.pool_before_pick({"pool": [3, 7, 5], "picked": 7}) == [3, 5]
+    assert bl.pool_before_pick({"pool": [3, -1], "picked": 9}) == [3]
+    assert bl.pool_before_pick({"picked": 1}) == []
