@@ -138,3 +138,11 @@ def test_forge_dck_and_parse():
            "Game Outcome: Turn 9\nMatch Result: Ai(1)-p001a: 1 Ai(2)-p001b: 1\n")
     assert F.parse(out) == (1, 1, [7, 9])
     assert F.parse("nothing") == (0, 0, [])
+
+
+def test_forge_unsupported():
+    from cubebot.evaluators import forge as F
+
+    names = {"Mountain", "Fable of the Mirror-Breaker"}
+    deck = {"Mountain": 16, "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki": 1, "Mons's Goblin Waiters": 1}
+    assert F.unsupported(deck, names) == ["Mons's Goblin Waiters"]
