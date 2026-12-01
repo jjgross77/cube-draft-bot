@@ -125,3 +125,30 @@ def test_train_smoke():
     m = DraftNet(content, n_lanes=2, d=8)
     log = T.train(m, fp, ix, epochs=30, batch=16, lr=1e-2, device="cpu", log=lambda *_: None)
     assert log[-1]["val_top1"] > 0.6
+
+
+def test_train_checkpoint_resume(tmp_path):
+    rng = random.Random(1)
+    ps = D.PickSet()
+    for d in range(20):
+        seq = [(rng.sample(range(1, 7), 3), 0, 0, 1, 3)]
+        seq = [(pk, max(pk), 0, 1, 3) for pk, *_ in seq]
+        ps.add_draft(f"d{d}", seq, skill=1, cube=0, split=0 if d < 16 else 1)
+    fp = ps.freeze()
+    ix = T.build_index(fp)
+    content = np.eye(7, dtype=np.float32)
+    ck = tmp_path / "ck.pt"
+    quiet = dict(batch=8, device="cpu", log=lambda *_: None)
+    torch.manual_seed(0)
+    straight = DraftNet(content, n_lanes=2, d=8)
+    T.train(straight, fp, ix, epochs=4, **quiet)
+    torch.manual_seed(0)
+    a = DraftNet(content, n_lanes=2, d=8)
+    T.train(a, fp, ix, epochs=4, ckpt_path=ck, stop_after=2, **quiet)  # "power cut" after epoch 2
+    torch.manual_seed(1)  # a fresh process: different init, all state must come from the checkpoint
+    b = DraftNet(content, n_lanes=2, d=8)
+    log = T.train(b, fp, ix, epochs=4, ckpt_path=ck, resume=True, **quiet)
+    assert [r["epoch"] for r in log] == [1, 2, 3, 4]
+    assert not ck.with_suffix(".pt.tmp").exists()
+    for (n, x), (_, y) in zip(straight.state_dict().items(), b.state_dict().items()):
+        assert torch.allclose(x, y, atol=2e-3), n  # same run up to float noise

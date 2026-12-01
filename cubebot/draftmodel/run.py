@@ -66,7 +66,7 @@ def cubecobra_scores(fp: FrozenPicks, names: list[str], sel: np.ndarray, log=pri
     return out, cc_of
 
 
-def run(epochs: int = 4, ablations: bool = True, d: int = 128, log=print) -> dict:
+def run(epochs: int = 4, ablations: bool = True, d: int = 128, resume: bool = False, log=print) -> dict:
     device = "cuda" if torch.cuda.is_available() else "cpu"
     fp, names, content, pop, lanes, lane_mask, ix = load(log)
     n_lanes = lanes.shape[1]
@@ -86,10 +86,12 @@ def run(epochs: int = 4, ablations: bool = True, d: int = 128, log=print) -> dic
         log(f"training {name} ...")
         torch.manual_seed(0)
         m = DraftNet(content, n_lanes=n_lanes, d=d, **kw)
-        train_logs[name] = T.train(m, fp, ix, lanes=lanes, lane_mask=lane_mask, epochs=epochs, device=device, log=log)
+        ckpt = OUT / "ckpt" / f"{name}_d{d}_e{epochs}.pt"
+        train_logs[name] = T.train(m, fp, ix, lanes=lanes, lane_mask=lane_mask, epochs=epochs, device=device,
+                                   ckpt_path=ckpt, resume=resume, log=log)
         models[name] = m
-    torch.save({"state": models["full"].state_dict(), "names": names, "n_lanes": n_lanes, "d": d,
-                "content_dim": content.shape[1]}, OUT / "model_full.pt")
+    T.save_atomic({"state": models["full"].state_dict(), "names": names, "n_lanes": n_lanes, "d": d,
+                "content_dim": content.shape[1]}, OUT / f"model_d{d}_e{epochs}.pt")
 
     result = {"d": d, "epochs": epochs, "train": train_logs, "params": sum(p.numel() for p in models["full"].parameters()),
               "params_trainable_no_content": sum(p.numel() for n, p in models["full"].named_parameters()),

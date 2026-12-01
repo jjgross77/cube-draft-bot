@@ -113,7 +113,11 @@ def lane_targets(fp: FrozenPicks, membership_path: Path) -> tuple[np.ndarray, np
 
 def train(model, fp: FrozenPicks, ix: Index, *, lanes=None, lane_mask=None, epochs: int = 4, batch: int = 4096,
           lr: float = 2e-3, lane_weight: float = 0.2, offset_l2: float = 1e-3, device="cuda", seed: int = 0,
+          ckpt_path: Path | None = None, resume: bool = False, stop_after: int | None = None,
           log=print) -> list[dict]:
+    """Train in place. With ``ckpt_path``, a full checkpoint (model, optimizer, schedule,
+    shuffle rng, history) is written atomically after every epoch; ``resume=True``
+    continues from it, so a crash or power cut loses at most one epoch."""
     rng = np.random.default_rng(seed)
     tr = np.flatnonzero((fp.split == SPLIT_TRAIN) & (np.diff(fp.pack_off) >= 2))
     va = np.flatnonzero((fp.split == SPLIT_VAL) & (np.diff(fp.pack_off) >= 2))
@@ -123,8 +127,16 @@ def train(model, fp: FrozenPicks, ix: Index, *, lanes=None, lane_mask=None, epoc
     steps = epochs * (len(tr) // batch)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=lr, total_steps=max(steps, 1), pct_start=0.05)
     history = []
-    step = 0
-    for ep in range(epochs):
+    start = step = 0
+    if resume and ckpt_path is not None and Path(ckpt_path).exists():
+        ck = torch.load(ckpt_path, map_location=device, weights_only=False)
+        model.load_state_dict(ck["model"])
+        opt.load_state_dict(ck["opt"])
+        sched.load_state_dict(ck["sched"])
+        rng.bit_generator.state = ck["rng"]
+        history, start = ck["history"], ck["epoch"]
+        log(f"  resumed from {ckpt_path} after epoch {start}")
+    for ep in range(start, epochs):
         t0 = time.time()
         rng.shuffle(tr)
         model.train()
@@ -150,7 +162,26 @@ def train(model, fp: FrozenPicks, ix: Index, *, lanes=None, lane_mask=None, epoc
         rec = {"epoch": ep + 1, "train_loss": round(tot / n, 4), "val_top1": round(acc, 4), "seconds": round(time.time() - t0)}
         history.append(rec)
         log(f"  {rec}")
+        if ckpt_path is not None:
+            save_atomic({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
+                         "rng": rng.bit_generator.state, "history": history, "epoch": ep + 1}, ckpt_path)
+        if stop_after is not None and ep + 1 >= stop_after:
+            break  # time-boxed run; continue later with resume=True
     return history
+
+
+def save_atomic(obj, path: Path) -> None:
+    """torch.save to a temp file, fsync, then rename: a power cut never leaves a torn file."""
+    import os
+
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp, "wb") as f:
+        torch.save(obj, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
 
 
 @torch.no_grad()
@@ -229,5 +260,9 @@ def breakdown(fp: FrozenPicks, sel: np.ndarray, rows: list[tuple], with_skill: b
 
 
 def save_json(obj, path: Path) -> None:
+    import os
+
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, indent=1), encoding="utf-8")
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(obj, indent=1), encoding="utf-8")
+    os.replace(tmp, path)
