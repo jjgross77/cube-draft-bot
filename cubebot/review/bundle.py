@@ -8,6 +8,8 @@ local server load. Nothing in them needs scikit-learn, torch or the raw data at 
                    for every card the context knows plus every Arena card in the Scryfall oracle file
 - ``meta.json``    lanes, lane roles, reference distributions over 17Lands decks, cube card lists
 - ``images.json``  Scryfall CDN image URLs (normal size)
+- ``pickmodel.json`` our draft model folded to numpy arrays for draft review (``pickmodel.export``)
+- ``arena_ids.json`` Arena card id -> name, for reading drafts from Arena's Player.log
 
 Everything comes from the public 17Lands dataset, Scryfall bulk data and our own models; no user's
 personal history goes in.
@@ -17,6 +19,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 from pathlib import Path
 
 import numpy as np
@@ -148,6 +151,102 @@ def images(names: set[str], oracle_path: Path) -> dict:
     return out
 
 
+def _plain_name(loc: str) -> str:
+    """Arena's localized title -> card name: its rebalanced-card icon becomes the "A-" prefix, other markup
+    (``<nobr>Kiki-Jiki</nobr>``) is dropped."""
+    loc = re.sub(r'<sprite="[^"]*" name="arena_a">', "A-", loc)
+    return re.sub(r"<[^>]+>", "", loc).replace("///", "//").strip()
+
+
+def arena_ids(oracle_path: Path, log=print) -> dict[str, str]:
+    """Arena grpId -> card name: Arena's own card database when it's installed here (every printing),
+    plus Scryfall's ``arena_id`` (one printing per card) for the rest."""
+    import glob
+    import gzip
+    import os
+    import sqlite3
+
+    out: dict[str, str] = {}
+    with gzip.open(oracle_path, "rt", encoding="utf-8") as f:
+        text = f.read()
+    cards = json.loads(text) if text.lstrip().startswith("[") else [json.loads(x) for x in text.splitlines() if x.strip()]
+    for c in cards:
+        if c.get("arena_id"):
+            out[str(c["arena_id"])] = c["name"]
+    pattern = os.environ.get("ARENA_CARD_DB") or str(
+        Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Wizards of the Coast" / "MTGA" / "MTGA_Data"
+        / "Downloads" / "Raw" / "Raw_CardDatabase_*.mtga")
+    dbs = sorted(glob.glob(pattern), key=os.path.getmtime)
+    if dbs:
+        con = sqlite3.connect(f"file:{dbs[-1]}?mode=ro", uri=True)
+        try:
+            rows = con.execute("SELECT c.GrpId, MIN(l.Loc) FROM Cards c JOIN Localizations_enUS l ON l.LocId = c.TitleId "
+                               "GROUP BY c.GrpId").fetchall()
+        finally:
+            con.close()
+        n0 = len(out)
+        for gid, name in rows:
+            if name:
+                out[str(gid)] = _plain_name(name)
+        log(f"arena ids: {n0} from Scryfall, {len(out)} after Arena's card database ({Path(dbs[-1]).name})")
+    else:
+        log(f"arena ids: {len(out)} from Scryfall (Arena's card database not found; set ARENA_CARD_DB)")
+    return out
+
+
+def pick_model(names: list[str], log=print) -> dict | None:
+    """Our draft model folded to numpy (``pickmodel.export``), checked against torch on random packs."""
+    try:
+        import torch
+
+        from cubebot.draftmodel.bot import load_model
+        from cubebot.draftmodel.run import HIGH_SKILL_BIN
+        from cubebot.draftmodel.run import OUT as MODEL_DIR
+        from cubebot.review import pickmodel
+    except ImportError as e:
+        log(f"pick model: skipped ({e})")
+        return None
+    model, ids, _, device = load_model(MODEL_DIR)
+    try:  # cards the model never saw (newer cube cards) get content-only vectors
+        import copy
+
+        from cubebot.expert_report import extend_with_new_cards
+
+        model, ids = copy.deepcopy(model), dict(ids)
+        extend_with_new_cards(model, ids, set(names), log)
+    except Exception as e:  # noqa: BLE001 - optional
+        log(f"pick model: no vectors for new cards ({type(e).__name__}: {e})")
+    data = pickmodel.export(model, ids, names, HIGH_SKILL_BIN, cube_id=0)
+    pm = pickmodel.PickModel(json.loads(json.dumps(data)))
+    from cubebot import cards as cn
+
+    known = [n for n in names if cn.normalize(n) in ids]
+    rng = random.Random(0)
+    worst = 0.0
+    for trial in range(30):
+        pack = rng.sample(known, 15 - trial % 15)
+        pool = rng.sample(known, trial % 20)
+        hist = [(n, rng.random()) for n in rng.sample(known, (trial * 3) % 25)]
+        pick_no, pack_no = 16 - len(pack), trial % 3
+        t = lambda a, dt=torch.long: torch.as_tensor([a], dtype=dt, device=device)
+        b = {"pack": t([ids[cn.normalize(n)] for n in pack]), "pack_mask": t([True] * len(pack), torch.bool),
+             "pool": t([ids[cn.normalize(n)] for n in pool] or [0]), "pool_mask": t([bool(pool)] * max(1, len(pool)), torch.bool),
+             "hist": t([ids[cn.normalize(n)] for n, _ in hist] or [0]),
+             "hist_mask": t([bool(hist)] * max(1, len(hist)), torch.bool),
+             "hist_w": t([w for _, w in hist] or [0.0], torch.float32), "skill": t(HIGH_SKILL_BIN).reshape(1),
+             "cube": t(0).reshape(1), "pick_frac": t((pick_no - 1) / 14, torch.float32).reshape(1),
+             "pack_frac": t(pack_no / 2.0, torch.float32).reshape(1), "pack_no": t(pack_no).reshape(1)}
+        with torch.no_grad():
+            lg, _ = model(b)
+        ref = lg[0].float().cpu().numpy()
+        got, _ = pm.logits(pack, pool, hist, pick_no, pack_no)
+        worst = max(worst, float(np.abs((got - got.max()) - (ref - ref.max())).max()))
+    log(f"pick model: {len(data['row'])} cards; numpy vs torch max |diff| in logits = {worst:.4f}")
+    if worst > 0.05:
+        raise RuntimeError("numpy pick model disagrees with torch")
+    return data
+
+
 def export(out_dir: Path = OUT, game_path: Path | None = None, log=print) -> Path:
     from cubebot import cardfeatures as cf
     from cubebot.decks import read_jsonl
@@ -192,6 +291,14 @@ def export(out_dir: Path = OUT, game_path: Path | None = None, log=print) -> Pat
     names = set(cards["cards"])
     (out_dir / "images.json").write_text(json.dumps({"images": images(names, oracle)}, separators=(",", ":")),
                                          encoding="utf-8")
-    for f in ("cards.json", "model.json", "meta.json", "images.json"):
+    pm_names = sorted(set(ctx.facts) | {n for c in cubes.values() for n in c["cards"]})
+    pm = pick_model(pm_names, log)
+    if pm:
+        (out_dir / "pickmodel.json").write_text(json.dumps(pm, separators=(",", ":")), encoding="utf-8")
+    (out_dir / "arena_ids.json").write_text(json.dumps({"names": arena_ids(oracle, log)}, separators=(",", ":")),
+                                            encoding="utf-8")
+    for f in ("cards.json", "model.json", "meta.json", "images.json", "pickmodel.json", "arena_ids.json"):
+        if not (out_dir / f).exists():
+            continue
         log(f"  {f}: {(out_dir / f).stat().st_size / 1e6:.1f} MB")
     return out_dir
