@@ -138,7 +138,7 @@ def summarize(ctx: CardContext) -> dict:
         lanes = Counter(s["main_lane"] for s in seats)
         tot = sum(lanes.values())
         share = {j: lanes[j] / tot for j in sorted(lanes)}
-        hs = human[cube]
+        hs = human.get(cube, human["lsv"])  # no human decks for other cubes: compare with LSVCube
         tv = 0.5 * sum(abs(share.get(j, 0) - hs.get(j, 0)) for j in set(share) | set(hs))
         per_pod_distinct = [len({s["main_lane"] for s in r["seats"]}) for r in rows]
         res[path.stem] = {
