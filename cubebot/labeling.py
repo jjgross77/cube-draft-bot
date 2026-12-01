@@ -66,8 +66,18 @@ def main_type(type_line: str) -> str:
     return "Other"
 
 
-def decklist(maindeck: dict[str, int], info: dict[str, dict]) -> dict:
-    """Display-ready deck: nonbasic cards sorted by type, cmc, color, name; basics summarized."""
+def decklist(maindeck: dict[str, int], info: dict[str, dict], sideboard: dict[str, int] | None = None) -> dict:
+    """Display-ready deck: nonbasic cards sorted by type, cmc, color, name; basics summarized.
+
+    ``sideboard`` (the rest of the pool, basics dropped) is shown collapsed under the deck when given."""
+    out = _cards(maindeck, info)
+    if sideboard:
+        sb = _cards({k: v for k, v in sideboard.items() if k not in BASICS and v > 0}, info)
+        out["sideboard"] = sb["cards"]
+    return out
+
+
+def _cards(maindeck: dict[str, int], info: dict[str, dict]) -> dict:
     cards, basics = [], {}
     for name, n in maindeck.items():
         if name in BASICS:
@@ -241,7 +251,8 @@ def make_batch(decks: list[dict], info: dict[str, dict], batch_name: str, n: int
     for kind, a, b in pairs:
         diff = score(a) - score(b)
         better = None if kind == "near" else ("A" if diff > 0 else "B")
-        shown = {"a": decklist(a["maindeck"], info), "b": decklist(b["maindeck"], info)}
+        shown = {"a": decklist(a["maindeck"], info, a.get("sideboard")),
+                 "b": decklist(b["maindeck"], info, b.get("sideboard"))}
         extra = {}
         if group_of is not None:
             la, lb = group_of[a["key"]], group_of[b["key"]]
