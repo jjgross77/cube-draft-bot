@@ -116,3 +116,25 @@ def test_cube_lane_map_primary_lanes():
                         "c": np.array([0.4, 0.3, 0.3]), "d": np.array([0.1, 0.1, 0.8])}
     v = lane_map(["a", "b", "c", "x"], ctx)
     assert v.tolist() == [0.25, 0.25, 0.0]  # c is generic, x unknown
+
+
+def test_synergy_profile():
+    from cubebot.evaluators.e2e import synergy_profile
+
+    ctx = make_ctx(make_facts())
+    ctx.roles = {8: {"Reanimate": "enabler", "Animate Dead": "enabler", "Griselbrand": "payoff", "Atraxa": "payoff"}}
+    ctx.enabler_target = {8: 0.5}
+    out = synergy_profile({"Reanimate": 1, "Animate Dead": 1, "Griselbrand": 1, "Atraxa": 1, "Swamp": 16}, ctx)
+    assert out == {"synergy_lane": 8, "enablers": 2, "payoffs": 2, "balance": 1.0, "balanced": True}
+    assert synergy_profile({"Reanimate": 1, "Swamp": 16}, ctx) == {"synergy_lane": None}
+
+
+def test_forge_dck_and_parse():
+    from cubebot.evaluators import forge as F
+
+    txt = F.dck_text({"Fable of the Mirror-Breaker // Reflection of Kiki-Jiki": 1, "Mountain": 16}, "x")
+    assert txt.splitlines() == ["[metadata]", "Name=x", "[Main]", "1 Fable of the Mirror-Breaker", "16 Mountain"]
+    out = ("Game Outcome: Turn 7\nMatch Result: Ai(1)-p001a: 1 Ai(2)-p001b: 0\n"
+           "Game Outcome: Turn 9\nMatch Result: Ai(1)-p001a: 1 Ai(2)-p001b: 1\n")
+    assert F.parse(out) == (1, 1, [7, 9])
+    assert F.parse("nothing") == (0, 0, [])
