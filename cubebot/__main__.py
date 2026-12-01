@@ -297,6 +297,20 @@ def cmd_card_features(args: argparse.Namespace) -> None:
                                                   cubecobra_export.load_json(exp / "carddict.json"))
         ids = {i for p in cubecobra_export.iter_jsonl(picks) for i in p["pack"]}
         names |= {cd[oracles[i]]["name"] for i in ids if 0 <= i < len(oracles) and oracles[i] in cd}
+    for key, cube_id in config.CUBE_COBRA_TARGETS.items():  # every target cube's current list
+        try:
+            names |= set(cubecobra.card_names(cubecobra.fetch_cube(cube_id)))
+        except Exception as e:  # noqa: BLE001
+            print(f"warning: could not fetch cube {key}: {e}")
+    for key in config.CUBE_COBRA_TARGET_IDS:  # every card seen in extracted picks of target cubes
+        extra = config.CUBE_COBRA_SCAN_DIR / f"picks_{key}.jsonl"
+        if key != "lsv" and extra.exists():
+            exp = config.CUBE_COBRA_EXPORT_DIR
+            oracles = cubecobra_export.index_to_oracle(exp / "indexToOracleMap.json")
+            cd2 = cubecobra_export.canonical_card_dict(cubecobra_export.load_json(exp / "simpleCardDict.json"),
+                                                       cubecobra_export.load_json(exp / "carddict.json"))
+            ids = {i for p in cubecobra_export.iter_jsonl(extra) for i in p["pack"]}
+            names |= {cd2[oracles[i]]["name"] for i in ids if 0 <= i < len(oracles) and oracles[i] in cd2}
     names -= cf.BASICS
     src = cf.download_oracle_cards(config.RAW_DIR / "scryfall", force=args.force)
     oracle = cf.load_oracle(src, names)
@@ -383,6 +397,20 @@ def cmd_evaluate_pods(args: argparse.Namespace) -> None:
 def cmd_extract_cube(args: argparse.Namespace) -> None:
     cubecobra_export.extract_cube_picks(config.CUBE_COBRA_SCAN_DIR, args.cube, config.CUBE_COBRA_TARGET_IDS[args.cube],
                                         workers=args.workers, max_drafts=args.max_drafts)
+
+
+def cmd_cube_baseline(args: argparse.Namespace) -> None:
+    from cubebot.draftmodel import cube_eval
+
+    res = cube_eval.run(args.cube, finetune_epochs=args.finetune_epochs)
+    print(json.dumps({k: v for k, v in res.items() if k not in ("cards_new_to_our_model",)}, indent=1)[:6000])
+
+
+def cmd_forge_trial(args: argparse.Namespace) -> None:
+    from cubebot.evaluators import forge_trial
+
+    res = forge_trial.run(n_pairs=args.pairs, n_flagged=args.flagged, games=args.games, workers=args.workers)
+    print(json.dumps({k: v for k, v in res.items() if k != "pairs"}, indent=1))
 
 
 def cmd_cube_report(args: argparse.Namespace) -> None:
@@ -566,7 +594,9 @@ def main(argv: list[str] | None = None) -> None:
         ("train-outcome", cmd_train_outcome),
         ("evaluate-pods", cmd_evaluate_pods),
         ("cube-report", cmd_cube_report),
+        ("forge-trial", cmd_forge_trial),
         ("extract-cube", cmd_extract_cube),
+        ("cube-baseline", cmd_cube_baseline),
         ("card-value", cmd_card_value),
     ]:
         sp = sub.add_parser(name)
@@ -586,10 +616,18 @@ def main(argv: list[str] | None = None) -> None:
                             help="final-record: 6-7 win vs 0-1 win finished runs (default); "
                                  "win-rate: the original 6+ game win-rate gap")
             sp.add_argument("--name", default=None, help="overwrite this batch (e.g. batch_001) instead of adding one")
+        if name == "cube-baseline":
+            sp.add_argument("--cube", required=True)
+            sp.add_argument("--finetune-epochs", type=int, default=3)
         if name == "extract-cube":
             sp.add_argument("--cube", required=True, help="a key of CUBE_COBRA_TARGET_IDS")
             sp.add_argument("--workers", type=int, default=12)
             sp.add_argument("--max-drafts", type=int, default=None, help="newest batches only, about this many drafts")
+        if name == "forge-trial":
+            sp.add_argument("--pairs", type=int, default=40)
+            sp.add_argument("--flagged", type=int, default=10)
+            sp.add_argument("--games", type=int, default=10)
+            sp.add_argument("--workers", type=int, default=6)
         if name == "cube-report":
             sp.add_argument("--cube", default="friend", help="a key of CUBE_COBRA_TARGETS")
         if name == "evaluate-pods":

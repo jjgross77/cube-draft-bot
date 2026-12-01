@@ -1,0 +1,75 @@
+"""Forge (github.com/Card-Forge/forge) as an AI-vs-AI evaluator.
+
+``write_dck`` exports a deck in Forge's .dck format ("[metadata] Name=..." then
+"[Main]" with "N Card Name" lines; set codes are optional). ``play`` runs a
+headless match with ``forge sim`` and parses the match result. Forge's AI is good
+with aggro and midrange, weak with control and most combo decks (its own wiki says
+so), so its results for those decks are flagged unreliable.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+FORGE_DIR = Path(r"C:\Users\jjgro\Tools\forge")
+JAR = "forge-gui-desktop-2.0.16-jar-with-dependencies.jar"
+JAVA = Path(r"C:\Program Files\Eclipse Adoptium\jre-17.0.21.10002-hotspot\bin\java.exe")
+FRONT = re.compile(r"\s*//.*$")
+
+
+def dck_text(deck: dict[str, int], name: str) -> str:
+    lines = ["[metadata]", f"Name={name}", "[Main]"]
+    for card, n in sorted(deck.items()):
+        lines.append(f"{n} {FRONT.sub('', card)}")
+    return "\n".join(lines) + "\n"
+
+
+def write_dck(deck: dict[str, int], path: Path, name: str | None = None) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(dck_text(deck, name or path.stem), encoding="utf-8")
+    return path
+
+
+@dataclass
+class MatchResult:
+    wins_a: int
+    wins_b: int
+    games: int
+    seconds: float
+    turns: list[int]
+    errors: list[str]
+
+
+_RESULT = re.compile(r"Match Result: Ai\(1\)-(.+?): (\d+) Ai\(2\)-(.+?): (\d+)")
+_TURN = re.compile(r"Game Outcome: Turn (\d+)")
+
+
+def parse(out: str) -> tuple[int, int, list[int]]:
+    m = None
+    for m in _RESULT.finditer(out):
+        pass
+    if m is None:
+        return 0, 0, []
+    return int(m.group(2)), int(m.group(4)), [int(t) for t in _TURN.findall(out)]
+
+
+def play(deck_dir: Path, a: str, b: str, games: int = 10, timeout: int = 1800,
+         java: Path = JAVA, forge_dir: Path = FORGE_DIR) -> MatchResult:
+    """Run ``games`` AI-vs-AI games of deck a vs deck b (file names in ``deck_dir``)."""
+    cmd = [str(java), "-Xmx2048m", "-Dio.netty.tryReflectionSetAccessible=true", "-Dfile.encoding=UTF-8",
+           "-jar", JAR, "sim", "-D", str(deck_dir), "-d", a, b, "-n", str(games)]
+    t0 = time.time()
+    try:
+        p = subprocess.run(cmd, cwd=forge_dir, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=timeout)
+        out = p.stdout + p.stderr
+    except subprocess.TimeoutExpired as e:
+        out = (e.stdout or "") if isinstance(e.stdout, str) else ""
+        out += "\nTIMEOUT"
+    wa, wb, turns = parse(out)
+    errs = [ln for ln in out.splitlines() if re.search(r"(?i)unsupported|not found|could not|exception|TIMEOUT", ln)][:10]
+    return MatchResult(wa, wb, wa + wb, round(time.time() - t0, 1), turns, errs)
