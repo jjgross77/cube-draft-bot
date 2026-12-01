@@ -55,7 +55,14 @@ def sheet_arrays(sheet: CubeSheet, names: list[str], kmax: int, desc_emb: np.nda
         desc_emb = embed_texts([a.text() for a in sheet.archetypes])
     desc = np.zeros((kmax, desc_emb.shape[1]), np.float32)
     desc[:K] = desc_emb
-    return {"aw": aw, "role": role, "cls": cls, "kmask": kmask, "desc": desc}
+    # auto-lane sheets list archetypes in lane order, so their pool belief can be supervised by the
+    # final deck's lanes (auxiliary loss)
+    aligned = np.array(sheet.source == "auto-lanes" and K == kmax_lanes(sheet))
+    return {"aw": aw, "role": role, "cls": cls, "kmask": kmask, "desc": desc, "aligned": aligned}
+
+
+def kmax_lanes(sheet: CubeSheet) -> int:
+    return len(sheet.archetypes) if all(a.id.startswith("lane_") for a in sheet.archetypes) else -1
 
 
 class SheetSynergy(nn.Module):
@@ -76,6 +83,7 @@ class SheetSynergy(nn.Module):
         # sheets are data, not weights: kept out of the state dict and set with set_sheets()
         self.sheets: list[dict[str, torch.Tensor]] = []
         self.draft_sheet: torch.Tensor | None = None
+        self.aux: list[tuple[torch.Tensor, torch.Tensor]] = []  # (sample mask, belief logits) for lane-aligned sheets
 
     def set_sheets(self, sheets: list[dict], draft_sheet: np.ndarray, device=None) -> None:
         """``sheets``: sheet_arrays() per sheet index; ``draft_sheet``: sheet index per draft (-1 = none)."""
@@ -111,6 +119,7 @@ class SheetSynergy(nn.Module):
         if not self.sheets or self.draft_sheet is None:
             return out
         sid = self.draft_sheet[b["draft"]]
+        self.aux = []
         n_pool = b["pool_mask"].sum(1).float()
         for si in torch.unique(sid).tolist():
             if si < 0:
@@ -141,6 +150,9 @@ class SheetSynergy(nn.Module):
                            counts[:, None].expand(bb, P, K, 3), cls, openness[:, None, :, None].expand(bb, P, K, 1),
                            pos], -1)
             g = self.g(x).squeeze(-1)                                     # [b, P, K]
-            w = torch.softmax((self.belief_temp * belief).masked_fill(~s["kmask"], float("-inf")), 1)
+            bl = (self.belief_temp * belief).masked_fill(~s["kmask"], float("-inf"))
+            if self.training and bool(s.get("aligned", torch.tensor(False))):
+                self.aux.append((m, bl))
+            w = torch.softmax(bl, 1)
             out[m] = (g * w[:, None, :]).sum(-1)
         return out

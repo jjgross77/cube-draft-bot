@@ -42,7 +42,10 @@ def _sheet_arrays(names, sheet_spec, cache: dict) -> dict:
 
 
 def run(epochs: int = 12, d: int = 192, offset_dropout: float = 0.15, extra_sheets: list[str] | None = None,
-        resume: bool = True, log=print) -> dict:
+        resume: bool = True, aux_weight: float = 0.0, tag: str = "", log=print) -> dict:
+    """``offset_dropout`` high (e.g. 0.5) makes many cards content-only in each batch, so their auto-sheet
+    anchors carry information the model can't get from their offsets (option 1); ``aux_weight`` adds the
+    sheet-belief-vs-final-lanes loss (option 3). ``tag`` keeps runs apart."""
     import pandas as pd
 
     from cubebot.draftmodel.model import DraftNet, content_matrix
@@ -72,10 +75,11 @@ def run(epochs: int = 12, d: int = 192, offset_dropout: float = 0.15, extra_shee
             m.syn.set_sheets(train_sheets, train_draft_sheet, device="cpu")
         log(f"training {variant} ...")
         T.train(m, train_fp, ix, lanes=lanes, lane_mask=lane_mask, epochs=epochs, device=device,
-                ckpt_path=OUT / "ckpt" / f"{variant}_d{d}_e{epochs}.pt", resume=resume, log=log)
+                ckpt_path=OUT / "ckpt" / f"{variant}_d{d}_e{epochs}{tag}.pt", resume=resume,
+                aux_weight=aux_weight if sheet else 0.0, log=log)
         T.save_atomic({"state": m.state_dict(), "names": names, "n_lanes": lanes.shape[1], "d": d, "sheet": sheet,
                        "kmax": KMAX, "content_dim": content.shape[1], "offset_dropout": offset_dropout},
-                      OUT / f"model_{variant}.pt")
+                      OUT / f"model_{variant}{tag}.pt")
         models[variant] = m
 
     multi = np.diff(fp.pack_off) >= 2
@@ -114,5 +118,6 @@ def run(epochs: int = 12, d: int = 192, offset_dropout: float = 0.15, extra_shee
             o = out[cname]["all"]
             log(f"{key} {cname}: top1={o['top1']} top3={o['top3']} contested={o['contested_top1']}")
         res["sets"][key] = out
-    T.save_json(res, OUT / "guide_exp.json")
+    res.update({"offset_dropout": offset_dropout, "aux_weight": aux_weight})
+    T.save_json(res, OUT / f"guide_exp{tag}.json")
     return res
