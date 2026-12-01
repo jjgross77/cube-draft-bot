@@ -179,3 +179,10 @@ python -m cubebot extract-cube --cube synergy   # pull one cube's picks from the
   mana spent); pass/fail thresholds = 10th percentile of 6-7 win 17Lands decks.
 - `cubebot/evaluators/outcome.py`: gradient-boosted deck -> win rate model; skill is an input,
   decks are scored as if piloted by a 0.66 drafter.
+
+### Unseen and custom cards
+
+`python -m cubebot unseen-cards` hides 10% of cards from training entirely and measures how
+the model scores them. Training with offset dropout (`train-model --offset-dropout 0.15`)
+makes the content-only path calibrated: the production model is trained this way, so cards
+it never saw (custom cards, new printings) get sensible scores from their rules text.

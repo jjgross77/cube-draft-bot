@@ -40,7 +40,7 @@ def bag_mean(ids: torch.Tensor, weights: torch.Tensor, V: int, eps: float = 1.0)
 
 class DraftNet(nn.Module):
     def __init__(self, content: np.ndarray, n_lanes: int = 15, d: int = 128, use_history: bool = True,
-                 use_offsets: bool = True):
+                 use_offsets: bool = True, offset_dropout: float = 0.0):
         super().__init__()
         V, F_in = content.shape
         self.register_buffer("content", torch.as_tensor(content, dtype=torch.float32))
@@ -51,6 +51,10 @@ class DraftNet(nn.Module):
         nn.init.zeros_(self.qoffset.weight)
         self.use_history = use_history
         self.use_offsets = use_offsets
+        # Offset dropout: in training, a random share of cards score from content alone
+        # each batch, so the content path is calibrated for cards the model never saw.
+        self.offset_dropout = offset_dropout
+        self._keep: torch.Tensor | None = None
         self.pool_phi = nn.Sequential(nn.Linear(d, d), nn.GELU())
         self.hist_phi = nn.Sequential(nn.Linear(d, d), nn.GELU())
         self.skill = nn.Embedding(N_SKILL, 16)
@@ -64,10 +68,15 @@ class DraftNet(nn.Module):
         # non-linear fit of each pack card to the context (cheap: at most ~15 cards per pick)
         self.pair = nn.Sequential(nn.Linear(3 * d, 128), nn.GELU(), nn.Linear(128, 1))
 
+    def _offset_keep(self, ids: torch.Tensor) -> torch.Tensor:
+        if self._keep is None:
+            return torch.ones_like(ids, dtype=torch.float32)
+        return self._keep[ids]
+
     def card_vecs(self, ids: torch.Tensor) -> torch.Tensor:
         v = self.card_mlp(self.content[ids])
         if self.use_offsets:
-            v = v + self.offset(ids)
+            v = v + self.offset(ids) * self._offset_keep(ids).unsqueeze(-1)
         return v
 
     def all_card_vecs(self) -> torch.Tensor:
@@ -75,8 +84,12 @@ class DraftNet(nn.Module):
 
     def forward(self, b: dict) -> tuple[torch.Tensor, torch.Tensor]:
         """Returns (pack logits [B, P] with -inf on padding, lane logits [B, K])."""
+        V = self.content.shape[0]
+        if self.training and self.offset_dropout > 0:
+            self._keep = (torch.rand(V, device=self.content.device) >= self.offset_dropout).float()
+        else:
+            self._keep = None
         cv = self.all_card_vecs()
-        V = cv.shape[0]
         # Set encoders as (bag-of-cards matrix) @ (per-card transform): the transform runs
         # once per vocabulary card instead of once per card slot in the batch.
         pool_phi = self.pool_phi(cv)
@@ -101,7 +114,7 @@ class DraftNet(nn.Module):
         s = (torch.einsum("bd,bpd->bp", self.W(c), pv) + self.quality(pv).squeeze(-1)
              + self.pair(torch.cat([ce, pv, ce * pv], dim=-1)).squeeze(-1))
         if self.use_offsets:
-            s = s + self.qoffset(b["pack"]).squeeze(-1)
+            s = s + self.qoffset(b["pack"]).squeeze(-1) * self._offset_keep(b["pack"])
         s = s.masked_fill(~b["pack_mask"], float("-inf"))
         return s, lane_logits
 
