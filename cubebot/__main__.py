@@ -18,6 +18,8 @@
     python -m cubebot lanes               # archetype lanes across both cubes + report
     python -m cubebot model-data          # pick datasets with seat history for our draft model
     python -m cubebot train-model         # train + evaluate our draft model vs Cube Cobra's
+    python -m cubebot auto-sheets         # cube sheets for arena/lsv/vintage from the NMF lanes
+    python -m cubebot guide-exp           # guide-driven drafting: train without Synergy, eval with its sheet
     python -m cubebot retrain             # production retrain on Arena + LSV + Vintage + Synergy picks (v2/)
     python -m cubebot lane-roles          # enabler/payoff balance, interaction, finishers, mana, fixing
     python -m cubebot train-outcome       # deck -> win rate model + held-out evaluation
@@ -531,6 +533,22 @@ def cmd_train_model(args: argparse.Namespace) -> None:
           f"copy it to model_full.pt to make it the bot's model")
 
 
+def cmd_guide_exp(args: argparse.Namespace) -> None:
+    from cubebot.draftmodel import guide_exp
+
+    res = guide_exp.run(epochs=args.epochs, extra_sheets=args.sheet, resume=not args.fresh)
+    print(json.dumps(res["sets"], indent=1))
+
+
+def cmd_auto_sheets(args: argparse.Namespace) -> None:
+    from cubebot import autosheet, cubesheet
+
+    for c in args.cubes:
+        p = autosheet.write(c)
+        s = cubesheet.load(p)
+        print(f"{c}: {len(s.archetypes)} archetypes, {len(s.membership())} anchor cards -> {p}")
+
+
 def cmd_retrain(args: argparse.Namespace) -> None:
     from cubebot.draftmodel import retrain
 
@@ -684,6 +702,8 @@ def main(argv: list[str] | None = None) -> None:
         ("model-data", cmd_model_data),
         ("train-model", cmd_train_model),
         ("retrain", cmd_retrain),
+        ("guide-exp", cmd_guide_exp),
+        ("auto-sheets", cmd_auto_sheets),
         ("unseen-cards", cmd_unseen_cards),
         ("model-report", cmd_model_report),
         ("lane-roles", cmd_lane_roles),
@@ -748,6 +768,12 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("--epochs", type=int, default=8)
             sp.add_argument("--dim", type=int, default=128)
             sp.add_argument("--dropout", type=float, default=0.15)
+        if name == "guide-exp":
+            sp.add_argument("--epochs", type=int, default=12)
+            sp.add_argument("--sheet", action="append", help="extra Synergy sheet file to evaluate (repeatable)")
+            sp.add_argument("--fresh", action="store_true", help="ignore training checkpoints")
+        if name == "auto-sheets":
+            sp.add_argument("cubes", nargs="*", default=["arena", "lsv", "vintage"])
         if name == "retrain":
             sp.add_argument("--rebuild", action="store_true", help="rebuild v2 picks even if they exist")
             sp.add_argument("--fresh", action="store_true", help="ignore v2 training checkpoints")

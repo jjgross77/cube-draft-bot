@@ -82,7 +82,7 @@ def collate(fp: FrozenPicks, ix: Index, sel: np.ndarray, device, lanes: np.ndarr
         "pack": t(pack), "pack_mask": t(pack_mask, torch.bool), "target": t(target),
         "pool": t(pool), "pool_mask": t(pool_mask, torch.bool),
         "hist": t(hist), "hist_mask": t(hist_mask, torch.bool), "hist_w": t(hw, torch.float32),
-        "skill": t(skill), "cube": t(fp.cube[sel]),
+        "skill": t(skill), "cube": t(fp.cube[sel]), "draft": t(fp.draft[sel]),
         "pick_frac": t((fp.pick_no[sel] - 1) / np.maximum(fp.pack_size[sel] - 1, 1), torch.float32),
         "pack_frac": t(fp.pack_no[sel] / 2.0, torch.float32), "pack_no": t(fp.pack_no[sel]),
     }
