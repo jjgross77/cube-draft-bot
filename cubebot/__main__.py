@@ -558,7 +558,7 @@ def cmd_unseen_cards(args: argparse.Namespace) -> None:
 def cmd_expert_fetch(args: argparse.Namespace) -> None:
     from cubebot import expert
 
-    print(expert.fetch(args.user, start=args.start, name=args.name))
+    print(expert.fetch(args.user, start=args.start, name=args.name, only=args.only))
 
 
 def cmd_theme_checks(args: argparse.Namespace) -> None:
@@ -835,6 +835,7 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("user", help="17Lands user id from a shared user_history link")
             sp.add_argument("--start", default="2019-01-01")
             sp.add_argument("--name", default="jonathan", help="data/<name>_17lands/ (gitignored)")
+            sp.add_argument("--only", default="Cube - Powered", help="fetch only events with this expansion ('' = every cube event)")
         if name == "retrain":
             sp.add_argument("--rebuild", action="store_true", help="rebuild v2 picks even if they exist")
             sp.add_argument("--fresh", action="store_true", help="ignore v2 training checkpoints")

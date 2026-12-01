@@ -67,7 +67,8 @@ def is_cube(event: dict) -> bool:
     return "cube" in (event.get("expansion") or "").lower() or "cube" in (event.get("format") or "").lower()
 
 
-def fetch(user: str, start: str = "2019-01-01", end: str = "2026-12-31", name: str = "jonathan", log=print) -> dict:
+def fetch(user: str, start: str = "2019-01-01", end: str = "2026-12-31", name: str = "jonathan", log=print,
+          only: str | None = "Cube - Powered") -> dict:
     d = out_dir(name)
     (d / "drafts").mkdir(parents=True, exist_ok=True)
     events, cursor = [], None
@@ -82,6 +83,9 @@ def fetch(user: str, start: str = "2019-01-01", end: str = "2026-12-31", name: s
     (d / "events.json").write_text(json.dumps(events, indent=1), encoding="utf-8")
     cube = [e for e in events if is_cube(e)]
     log(f"{len(events)} events, {len(cube)} cube events: {dict(Counter(e['expansion'] for e in cube))}")
+    if only:
+        cube = [e for e in cube if e.get("expansion") == only]
+        log(f"fetching only {only!r}: {len(cube)} events")
     for k, e in enumerate(cube, 1):
         p = d / "drafts" / f"{e['id']}.json"
         if p.exists():
