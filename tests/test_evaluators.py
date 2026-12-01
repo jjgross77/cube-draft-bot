@@ -116,3 +116,14 @@ def test_cube_lane_map_primary_lanes():
                         "c": np.array([0.4, 0.3, 0.3]), "d": np.array([0.1, 0.1, 0.8])}
     v = lane_map(["a", "b", "c", "x"], ctx)
     assert v.tolist() == [0.25, 0.25, 0.0]  # c is generic, x unknown
+
+
+def test_synergy_profile():
+    from cubebot.evaluators.e2e import synergy_profile
+
+    ctx = make_ctx(make_facts())
+    ctx.roles = {8: {"Reanimate": "enabler", "Animate Dead": "enabler", "Griselbrand": "payoff", "Atraxa": "payoff"}}
+    ctx.enabler_target = {8: 0.5}
+    out = synergy_profile({"Reanimate": 1, "Animate Dead": 1, "Griselbrand": 1, "Atraxa": 1, "Swamp": 16}, ctx)
+    assert out == {"synergy_lane": 8, "enablers": 2, "payoffs": 2, "balance": 1.0, "balanced": True}
+    assert synergy_profile({"Reanimate": 1, "Swamp": 16}, ctx) == {"synergy_lane": None}

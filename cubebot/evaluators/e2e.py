@@ -104,16 +104,36 @@ def run_pods(cube_key: str, bots: str, seeds: range, ctx: CardContext, om: Outco
                 best = B.build(seen, B.card_values(seen, ctx, cube_id), ctx)
                 best_score = om.score_deck(best.maindeck(), ctx)
                 lane = B._main_lane(deck["main"], ctx)
+                syn = synergy_profile(dd, ctx)
                 seats.append({"seat": s, "colors": deck["colors"], "score": round(score, 4),
                               "goldfish": gres.to_json(), "gate_pass": gate.passes(gres),
                               "wasted_picks": wasted, "wasted_picks_1_15": wasted_early,
                               "hindsight_best": round(best_score, 4), "regret": round(best_score - score, 4),
-                              "main_lane": lane})
+                              "main_lane": lane, **syn})
             f.write(json.dumps({"seed": seed, "cube": cube_key, "bots": bots, "seats": seats}) + "\n")
             f.flush()
             if seed % 10 == 0:
                 log(f"  {cube_key} {bots} seed {seed}")
     return path
+
+
+def synergy_profile(deck: dict[str, int], ctx: CardContext) -> dict:
+    """The deck's strongest synergy lane by role cards, with its enabler/payoff counts and balance."""
+    from cubebot import deckfeatures as dfx
+
+    best = None
+    for lane, roles in ctx.roles.items():
+        rc = dfx.role_counts(deck, roles)
+        n = rc["enabler"] + rc["payoff"]
+        if best is None or n > best[0]:
+            best = (n, lane, rc)
+    if best is None or best[0] < 4:
+        return {"synergy_lane": None}
+    n, lane, rc = best
+    e, p = rc["enabler"], rc["payoff"]
+    return {"synergy_lane": lane, "enablers": e, "payoffs": p,
+            "balance": round(dfx.balance(e, p, ctx.enabler_target.get(lane)), 3),
+            "balanced": e >= 2 and p >= 2}
 
 
 def human_lane_shares(ctx: CardContext) -> dict[str, dict[int, float]]:
@@ -151,6 +171,10 @@ def summarize(ctx: CardContext) -> dict:
             "wasted_picks_1_15": round(float(np.mean([s["wasted_picks_1_15"] for s in seats])), 2),
             "hindsight_regret": round(float(np.mean([s["regret"] for s in seats])), 4),
             "two_color_share": round(float(np.mean([len(s["colors"]) == 2 for s in seats])), 4),
+            "synergy_deck_share": round(float(np.mean([s.get("synergy_lane") is not None for s in seats])), 4),
+            "synergy_balanced_share": round(float(np.mean([s.get("balanced", False) for s in seats
+                                                           if s.get("synergy_lane") is not None] or [0])), 4),
+            "synergy_mean_balance": round(float(np.mean([s["balance"] for s in seats if s.get("synergy_lane")] or [0])), 4),
             "distinct_main_lanes_per_pod": round(float(np.mean(per_pod_distinct)), 2),
             "lane_share_vs_human_total_variation": round(float(tv), 4),
             "lane_shares": {ctx.lane_names[j - 1] if j else "-": round(v, 3) for j, v in share.items()},
