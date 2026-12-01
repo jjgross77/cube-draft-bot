@@ -72,7 +72,11 @@ def fetch(user: str, start: str = "2019-01-01", end: str = "2026-12-31", name: s
     d = out_dir(name)
     (d / "drafts").mkdir(parents=True, exist_ok=True)
     events, cursor = [], None
-    while True:
+    cached = d / "events.json"
+    listing = True
+    if cached.exists() and __import__("os").environ.get("EXPERT_REUSE_EVENTS"):  # resume without re-listing
+        events, listing = json.loads(cached.read_text(encoding="utf-8")), False
+    while listing:
         q = f"/api/user_history/events/{user}?start_date={start}T00:00:00-08:00&end_date={end}T23:59:59-08:00"
         page = _get(q + (f"&cursor={cursor}" if cursor else ""))
         events += page.get("events") or []
@@ -119,6 +123,7 @@ def fetch(user: str, start: str = "2019-01-01", end: str = "2026-12-31", name: s
 
 
 def _deck_cards(deck: dict) -> tuple[dict[str, int], dict[str, int]]:
+    deck = deck.get("data", deck)  # the deck API wraps the deck in {"copyright", "notes", "data"}
     cards = deck.get("cards") or {}
     out = {}
     for g in deck.get("groups") or []:
@@ -146,8 +151,9 @@ def load(name: str = "jonathan") -> list[dict]:
         decks = []
         for dk in rec.get("decks") or []:
             main, side = _deck_cards(dk)
-            decks.append({"maindeck": main, "sideboard": side, "main_colors": dk.get("main_colors"),
-                          "splash_colors": dk.get("splash_colors")})
+            dd = dk.get("data", dk)
+            decks.append({"maindeck": main, "sideboard": side, "main_colors": dd.get("main_colors"),
+                          "splash_colors": dd.get("splash_colors")})
         det = (rec.get("details") or {}).get("details") or {}
         games = [(g.get("won"), g.get("deck_index")) for m in det.get("match_results") or [] for g in m.get("game_results") or []]
         out.append({"draft_id": e["id"], "expansion": e["expansion"], "format": e["format"], "time": e["event_time"],

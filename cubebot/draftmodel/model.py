@@ -132,6 +132,23 @@ class DraftNet(nn.Module):
         s = s.masked_fill(~b["pack_mask"], float("-inf"))
         return s, lane_logits
 
+    def aux_loss(self, b: dict) -> torch.Tensor | float:
+        """Sheet belief vs the final deck's lanes, for drafts whose sheet is lane-aligned (auto sheets)."""
+        if self.syn is None or not self.syn.aux or "lanes" not in b:
+            return 0.0
+        total, n = 0.0, 0
+        for m, bl in self.syn.aux:
+            lm = b["lane_mask"][m]
+            if not lm.any():
+                continue
+            K = bl.shape[1]
+            tgt = b["lanes"][m][lm][:, :K]
+            x = bl[lm][:, :tgt.shape[1]]
+            logp = F.log_softmax(x.masked_fill(~torch.isfinite(x), -1e4), 1)
+            total = total + -(tgt * logp).sum(1).sum()
+            n += int(lm.sum())
+        return total / n if n else 0.0
+
     def offset_l2(self) -> torch.Tensor:
         return self.offset.weight.pow(2).sum(1).mean() + self.qoffset.weight.pow(2).mean()
 

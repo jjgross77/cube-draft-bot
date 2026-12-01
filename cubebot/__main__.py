@@ -586,7 +586,8 @@ def cmd_train_model(args: argparse.Namespace) -> None:
 def cmd_guide_exp(args: argparse.Namespace) -> None:
     from cubebot.draftmodel import guide_exp
 
-    res = guide_exp.run(epochs=args.epochs, extra_sheets=args.sheet, resume=not args.fresh)
+    res = guide_exp.run(epochs=args.epochs, extra_sheets=args.sheet, resume=not args.fresh,
+                        offset_dropout=args.offset_dropout, aux_weight=args.aux_weight, tag=args.tag)
     print(json.dumps(res["sets"], indent=1))
 
 
@@ -828,6 +829,9 @@ def main(argv: list[str] | None = None) -> None:
         if name == "guide-exp":
             sp.add_argument("--epochs", type=int, default=12)
             sp.add_argument("--sheet", action="append", help="extra Synergy sheet file to evaluate (repeatable)")
+            sp.add_argument("--offset-dropout", type=float, default=0.15)
+            sp.add_argument("--aux-weight", type=float, default=0.0, help="sheet belief vs final-deck lanes loss")
+            sp.add_argument("--tag", default="", help="suffix for checkpoints, models and results")
             sp.add_argument("--fresh", action="store_true", help="ignore training checkpoints")
         if name == "auto-sheets":
             sp.add_argument("cubes", nargs="*", default=["arena", "lsv", "vintage"])
@@ -869,7 +873,7 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("--remove", help="file of card names to take out of the cube")
         if name == "simulate":
             sp.add_argument("--cube", default="lsv", help="key of a sim-cube file (lsv, arena)")
-            sp.add_argument("--bots", default="cubecobra", help="bot or bots joined by + (cycled over 8 seats)")
+            sp.add_argument("--bots", default="ours_needs", help="bot or bots joined by + (cycled over 8 seats); ours_needs (lambda 0.5) is the production bot")
             sp.add_argument("--seed", type=int, default=None)
             sp.add_argument("--packs", type=int, default=3)
             sp.add_argument("--pack-size", type=int, default=15)

@@ -14,6 +14,7 @@ Results append to a JSONL file per run so an interrupted run resumes.
 from __future__ import annotations
 
 import json
+import os
 import random
 from collections import Counter
 from pathlib import Path
@@ -26,7 +27,7 @@ from cubebot.evaluators import goldfish as GF
 from cubebot.evaluators.context import CACHE, CardContext
 from cubebot.evaluators.outcome import OutcomeModel
 
-OUT = CACHE / "pods"
+OUT = Path(os.environ["CUBEBOT_PODS_DIR"]) if os.environ.get("CUBEBOT_PODS_DIR") else CACHE / "pods"
 
 
 def gate_from_winners(ctx: CardContext, n_decks: int = 600, games: int = 2000, log=print) -> GF.Gate:
@@ -109,12 +110,23 @@ def run_pods(cube_key: str, bots: str, seeds: range, ctx: CardContext, om: Outco
                               "goldfish": gres.to_json(), "gate_pass": gate.passes(gres),
                               "wasted_picks": wasted, "wasted_picks_1_15": wasted_early,
                               "hindsight_best": round(best_score, 4), "regret": round(best_score - score, 4),
-                              "main_lane": lane, **syn})
+                              "main_lane": lane, "health": deck_health(dd, ctx), "main": deck["main"], **syn})
             f.write(json.dumps({"seed": seed, "cube": cube_key, "bots": bots, "seats": seats}) + "\n")
             f.flush()
             if seed % 10 == 0:
                 log(f"  {cube_key} {bots} seed {seed}")
     return path
+
+
+def deck_health(deck: dict[str, int], ctx: CardContext) -> dict:
+    """Castability shortfall, 1-3 drop counts, interaction and finishers of a built deck."""
+    from cubebot import deckfeatures as dfx
+    from cubebot.needs import deck_counts
+
+    mana = dfx.mana_report(deck, ctx.facts)
+    c = deck_counts(deck, ctx.facts, mana.colors or None, {})
+    return {"shortfall": round(mana.shortfall, 4), "colors": len(mana.colors), "drop1": c["drop1"], "drop2": c["drop2"],
+            "drop3": c["drop3"], "interaction": c["interaction"], "finisher": c["finisher"]}
 
 
 def synergy_profile(deck: dict[str, int], ctx: CardContext) -> dict:
@@ -153,6 +165,17 @@ def human_lane_shares(ctx: CardContext) -> dict[str, dict[int, float]]:
     return out
 
 
+def _health_summary(seats: list[dict]) -> dict | None:
+    hs = [s["health"] for s in seats if "health" in s]
+    if not hs:
+        return None
+    m = lambda f: round(float(np.mean([f(h) for h in hs])), 4)  # noqa: E731
+    return {"mean_shortfall": m(lambda h: h["shortfall"]), "shortfall_over_0.15": m(lambda h: h["shortfall"] > 0.15),
+            "fewer_than_4_two_drops": m(lambda h: h["drop2"] < 4), "fewer_than_3_three_drops": m(lambda h: h["drop3"] < 3),
+            "no_interaction_under_5": m(lambda h: h["interaction"] < 5), "no_finisher": m(lambda h: h["finisher"] == 0),
+            "four_plus_colors": m(lambda h: h["colors"] >= 4)}
+
+
 def summarize(ctx: CardContext) -> dict:
     human = human_lane_shares(ctx)
     res = {}
@@ -175,6 +198,7 @@ def summarize(ctx: CardContext) -> dict:
             "wasted_picks": round(float(np.mean([s["wasted_picks"] for s in seats])), 2),
             "wasted_picks_1_15": round(float(np.mean([s["wasted_picks_1_15"] for s in seats])), 2),
             "hindsight_regret": round(float(np.mean([s["regret"] for s in seats])), 4),
+            "health": _health_summary(seats),
             "two_color_share": round(float(np.mean([len(s["colors"]) == 2 for s in seats])), 4),
             "synergy_deck_share": round(float(np.mean([s.get("synergy_lane") is not None for s in seats])), 4),
             "synergy_balanced_share": round(float(np.mean([s.get("balanced", False) for s in seats

@@ -44,3 +44,20 @@ def test_sheet_arrays_and_forward():
     m.train()
     s, _ = m(b)
     s.sum().backward()
+
+
+def test_aux_loss_on_aligned_sheet():
+    names = ["<pad>"] + [f"c{i}" for i in range(1, 8)]
+    arr = sheet_arrays(_sheet(), names, kmax=4, desc_emb=np.random.rand(2, 384).astype(np.float32))
+    arr["aligned"] = np.array(True)
+    m = DraftNet(np.random.rand(8, 40).astype(np.float32), n_lanes=3, d=16, sheet=True, kmax=4)
+    m.syn.sheet_drop = 0.0
+    m.syn.set_sheets([arr], np.array([0, 0]))
+    m.train()
+    b = _batch()
+    b["lanes"] = torch.tensor([[1.0, 0, 0]] * 4)
+    b["lane_mask"] = torch.ones(4, dtype=torch.bool)
+    m(b)
+    loss = m.aux_loss(b)
+    assert torch.is_tensor(loss) and loss.item() > 0
+    loss.backward()
