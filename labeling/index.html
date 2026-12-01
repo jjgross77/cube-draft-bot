@@ -28,7 +28,7 @@
   button:hover, .filebtn:hover { border-color: var(--muted); }
   button:disabled { opacity: .45; cursor: default; }
   .filebtn input { display: none; }
-  main { padding: 12px 16px 140px; margin: 0 auto; }
+  main { padding: 12px 16px 290px; margin: 0 auto; }
   .stacked .decks { grid-template-columns: 1fr; }
   #preview { position: fixed; top: 50%; transform: translateY(-50%); width: min(30vw, 420px); border-radius: 4.75%/3.5%;
     box-shadow: 0 8px 30px rgba(0,0,0,.45); pointer-events: none; z-index: 15; }
@@ -68,8 +68,9 @@
   .choice { font-weight: 650; padding: 10px 16px; }
   .choiceA { border-color: var(--a); color: var(--a); } .choiceB { border-color: var(--b); color: var(--b); }
   .choice kbd { font: 11px ui-monospace, monospace; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 6px; opacity: .7; }
-  #reason { flex: 1 1 220px; min-width: 0; font: inherit; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line);
-    background: var(--bg); color: var(--ink); }
+  #reason { flex: 1 1 100%; order: -1; min-width: 0; font: inherit; line-height: 1.4; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink); resize: vertical; min-height: 7.2em; max-height: 45vh; }
+  #reason:focus { outline: 2px solid var(--accent); }
   .empty { max-width: 560px; margin: 60px auto; text-align: center; }
   .empty p { color: var(--muted); }
   [hidden] { display: none !important; }
@@ -122,13 +123,13 @@
     <button class="choice choiceA" data-choice="A">A is better<kbd id="kA">1</kbd></button>
     <button class="choice choiceB" data-choice="B">B is better<kbd id="kB">2</kbd></button>
     <button class="choice choiceC" data-choice="close">Too close to call<kbd id="kC">3</kbd></button>
-    <input id="reason" placeholder="Optional one-line note" maxlength="200">
-    <button id="save" hidden>Save &amp; next <span class="muted">(Enter)</span></button>
+    <textarea id="reason" rows="5" maxlength="4000" placeholder="Notes: which deck is better and why, what stands out about each (n to focus · Ctrl+Enter saves · Esc leaves the box)"></textarea>
+    <button id="save" hidden>Save &amp; next <span class="muted">(Enter / Ctrl+Enter)</span></button>
+    <button id="toggleRatings" hidden title="Show or hide the 1-5 attribute ratings (key r)">Ratings</button>
     <button id="undo" disabled>Undo <span class="muted">(u)</span></button>
     <span id="prev" class="prev muted"></span>
   </div>
-  <div id="keys" class="keys muted" hidden>Keys: 1-5 rate the highlighted row (then it moves on) · ↑↓ row · ←→ deck ·
-    Backspace clear · z / x / c = A better / B better / too close (optional) · Enter save &amp; next · u undo · v stack/side-by-side · s sideboards · hover a card to enlarge it</div>
+  <div id="keys" class="keys muted" hidden>Keys: n notes · z / x / c = A better / B better / too close (optional) · Enter save &amp; next · u undo · r ratings (1-5 rate, ↑↓ ←→ move, Backspace clear) · v stack/side-by-side · s sideboards · hover a card to enlarge it</div>
 </footer>
 <div id="zoom" hidden><img alt=""></div>
 <img id="preview" alt="" hidden>
@@ -185,6 +186,7 @@
   showImgs = store.get("imgs", true);
   let stacked = store.get("stacked", false);
   let showSb = store.get("sideboard", false);
+  let showRatings = store.get("showRatings", false);
   const applyLayout = () => { document.body.classList.toggle("stacked", stacked); $("#toggleLayout").textContent = stacked ? "Side by side" : "Stack decks"; };
   applyLayout();
 
@@ -298,6 +300,7 @@
     $("#empty")?.remove();
     $("#footer").hidden = false;
     $("#save").hidden = !rated();
+    $("#toggleRatings").hidden = !rated();
     $("#keys").hidden = !rated();
     $("#kA").textContent = rated() ? "z" : "1";
     $("#kB").textContent = rated() ? "x" : "2";
@@ -403,7 +406,7 @@
       sb.addEventListener("toggle", () => { if (sb.open !== showSb) { showSb = sb.open; store.set("sideboard", showSb); render(); } });
       el.append(sb);
     }
-    if (rated()) el.append(ratingsEl(side.toLowerCase()));
+    if (rated() && showRatings) el.append(ratingsEl(side.toLowerCase()));
     return el;
   }
 
@@ -543,7 +546,11 @@
     () => (rated() ? toggleChoice(b.dataset.choice) : choose(b.dataset.choice))));
   $("#save").addEventListener("click", saveItem);
   $("#reason").addEventListener("input", () => { if (rated()) saveDraft(); });
-  $("#reason").addEventListener("keydown", (e) => { if (rated() && e.key === "Enter") { e.preventDefault(); saveItem(); } });
+  $("#reason").addEventListener("keydown", (e) => {
+    if (rated() && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveItem(); e.target.blur(); }
+  });
+  const toggleRatings = () => { showRatings = !showRatings; store.set("showRatings", showRatings); render(); };
+  $("#toggleRatings").addEventListener("click", toggleRatings);
   $("#undo").addEventListener("click", undo);
   $("#export").addEventListener("click", exportLabels);
   $("#toggleLayout").addEventListener("click", () => { stacked = !stacked; store.set("stacked", stacked); applyLayout(); });
@@ -567,6 +574,9 @@
     if ((e.key === "u" && !e.ctrlKey) || (e.key === "z" && (e.ctrlKey || e.metaKey))) { undo(); return; }
     if (rated()) {
       if (!current() || !draft) return;
+      if (e.key === "n") { e.preventDefault(); $("#reason").focus(); return; }
+      if (e.key === "r") { toggleRatings(); return; }
+      if (!showRatings && /^[1-5]$|^Arrow|^Backspace$|^Delete$/.test(e.key)) return;
       if (/^[1-5]$/.test(e.key)) setRating(+e.key, true);
       else if (e.key === "Backspace" || e.key === "Delete") setRating(null, false);
       else if (e.key === "ArrowDown") { cursor.row = Math.min(attrs().length - 1, cursor.row + 1); render(); }
