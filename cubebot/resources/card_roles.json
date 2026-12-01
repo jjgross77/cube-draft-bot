@@ -1,0 +1,1492 @@
+{
+ "note": "Hand-tagged from rules text; source of truth is cubebot/resources/roles_source.py.",
+ "lane_class": {
+  "1": "synergy",
+  "2": "good-stuff",
+  "3": "good-stuff",
+  "4": "good-stuff",
+  "5": "good-stuff",
+  "6": "synergy",
+  "7": "good-stuff",
+  "8": "synergy",
+  "9": "synergy",
+  "10": "synergy",
+  "11": "good-stuff",
+  "12": "synergy",
+  "13": "good-stuff",
+  "14": "synergy",
+  "15": "good-stuff"
+ },
+ "lanes": {
+  "1": {
+   "lane_name": "ramp / mana-rock: Mox Opal, Mishra's Workshop",
+   "class": "synergy",
+   "roles": {
+    "Mishra's Workshop": {
+     "role": "enabler",
+     "why": "three mana for artifacts on turn one"
+    },
+    "Mox Opal": {
+     "role": "enabler",
+     "why": "free mana once three artifacts are out"
+    },
+    "Everflowing Chalice": {
+     "role": "enabler",
+     "why": "scalable colorless rock"
+    },
+    "Basalt Monolith": {
+     "role": "enabler",
+     "why": "three colorless mana from a 3-drop"
+    },
+    "Grim Monolith": {
+     "role": "enabler",
+     "why": "three colorless mana from a 2-drop"
+    },
+    "Mind Stone": {
+     "role": "enabler",
+     "why": "rock that cashes in for a card"
+    },
+    "Candelabra of Tawnos": {
+     "role": "enabler",
+     "why": "untaps lands for big mana turns"
+    },
+    "Coalition Relic": {
+     "role": "enabler",
+     "why": "rock that stores mana for a big turn"
+    },
+    "Talisman of Creativity": {
+     "role": "enabler",
+     "why": "two-color fixing rock"
+    },
+    "Talisman of Unity": {
+     "role": "enabler",
+     "why": "two-color fixing rock"
+    },
+    "Talisman of Curiosity": {
+     "role": "enabler",
+     "why": "two-color fixing rock"
+    },
+    "Talisman of Conviction": {
+     "role": "enabler",
+     "why": "two-color fixing rock"
+    },
+    "Talisman of Impulse": {
+     "role": "enabler",
+     "why": "two-color fixing rock"
+    },
+    "Talisman of Progress": {
+     "role": "enabler",
+     "why": "two-color fixing rock"
+    },
+    "Talisman of Dominance": {
+     "role": "enabler",
+     "why": "two-color fixing rock"
+    },
+    "Talisman of Indulgence": {
+     "role": "enabler",
+     "why": "two-color fixing rock"
+    },
+    "Talisman of Hierarchy": {
+     "role": "enabler",
+     "why": "two-color fixing rock"
+    },
+    "Talisman of Resilience": {
+     "role": "enabler",
+     "why": "two-color fixing rock"
+    },
+    "Relic of Sauron": {
+     "role": "enabler",
+     "why": "two mana of Grixis colors, later card draw"
+    },
+    "Jeweled Amulet": {
+     "role": "enabler",
+     "why": "stores one mana for a later jump"
+    },
+    "Pentad Prism": {
+     "role": "enabler",
+     "why": "burst of any-color mana"
+    },
+    "Tolarian Academy": {
+     "role": "enabler",
+     "why": "blue mana per artifact"
+    },
+    "Darksteel Citadel": {
+     "role": "enabler",
+     "why": "artifact land for metalcraft and Academy"
+    },
+    "Seat of the Synod": {
+     "role": "enabler",
+     "why": "artifact land for metalcraft and Academy"
+    },
+    "The Mind Stone": {
+     "role": "enabler",
+     "why": "rock that later blinks a permanent"
+    },
+    "Coveted Jewel": {
+     "role": "payoff",
+     "why": "turns early rocks into three cards and three mana"
+    },
+    "The Mightstone and Weakstone": {
+     "role": "payoff",
+     "why": "big artifact that draws or kills"
+    },
+    "Kappa Cannoneer": {
+     "role": "payoff",
+     "why": "improvise threat that grows with artifacts"
+    },
+    "Karn, Scion of Urza": {
+     "role": "payoff",
+     "why": "colorless planeswalker the rocks ramp into"
+    },
+    "Ugin, Eye of the Storms": {
+     "role": "payoff",
+     "why": "7-mana colorless bomb"
+    },
+    "Portal to Phyrexia": {
+     "role": "payoff",
+     "why": "9-mana artifact finisher"
+    },
+    "Krang, Utrom Warlord": {
+     "role": "payoff",
+     "why": "9-mana artifact finisher"
+    },
+    "Myr Battlesphere": {
+     "role": "payoff",
+     "why": "7-mana artifact army"
+    },
+    "The Endstone": {
+     "role": "payoff",
+     "why": "7-mana card engine"
+    },
+    "Bolas's Citadel": {
+     "role": "payoff",
+     "why": "6-mana engine"
+    },
+    "Upheaval": {
+     "role": "payoff",
+     "why": "reset after floating mana from rocks"
+    },
+    "Sol Ring": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Mana Crypt": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Mana Vault": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Mox Pearl": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Mox Sapphire": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Mox Jet": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Mox Ruby": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Mox Emerald": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Chrome Mox": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Mox Diamond": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Mox Amber": {
+     "role": "glue",
+     "why": "fast mana for legend decks"
+    },
+    "Solar Transformer": {
+     "role": "enabler",
+     "why": "cheap artifact rock"
+    },
+    "Mystic Forge": {
+     "role": "glue",
+     "why": "casts artifacts off the top"
+    },
+    "Paradoxical Outcome": {
+     "role": "glue",
+     "why": "rebuys cheap artifacts for cards"
+    },
+    "Manifold Key": {
+     "role": "glue",
+     "why": "untaps a Monolith or Workshop-type rock"
+    },
+    "Tezzeret, Cruel Captain": {
+     "role": "glue",
+     "why": "artifact planeswalker that untaps rocks"
+    },
+    "Forensic Gadgeteer": {
+     "role": "glue",
+     "why": "card flow per artifact cast"
+    },
+    "Engineered Explosives": {
+     "role": "glue",
+     "why": "artifact sweeper"
+    },
+    "Tinker": {
+     "role": "glue",
+     "why": "turns a rock into the best artifact"
+    },
+    "Expedition Map": {
+     "role": "glue",
+     "why": "finds Workshop or Academy"
+    }
+   }
+  },
+  "6": {
+   "lane_name": "tutor / ritual: Tendrils of Agony, Brain Freeze",
+   "class": "synergy",
+   "roles": {
+    "Dark Ritual": {
+     "role": "enabler",
+     "why": "net mana that adds to storm"
+    },
+    "Cabal Ritual": {
+     "role": "enabler",
+     "why": "net mana that adds to storm"
+    },
+    "Rain of Filth": {
+     "role": "enabler",
+     "why": "turns lands into a burst of black mana"
+    },
+    "Seething Song": {
+     "role": "enabler",
+     "why": "net red mana"
+    },
+    "Desperate Ritual": {
+     "role": "enabler",
+     "why": "net red mana"
+    },
+    "Rite of Flame": {
+     "role": "enabler",
+     "why": "net red mana"
+    },
+    "Manamorphose": {
+     "role": "enabler",
+     "why": "free spell that fixes and draws"
+    },
+    "Lion's Eye Diamond": {
+     "role": "enabler",
+     "why": "free burst of mana"
+    },
+    "Frantic Search": {
+     "role": "enabler",
+     "why": "free spell that untaps lands"
+    },
+    "Brainstorm": {
+     "role": "enabler",
+     "why": "cheap spell that digs"
+    },
+    "Consider": {
+     "role": "enabler",
+     "why": "cheap spell that digs"
+    },
+    "Occult Epiphany": {
+     "role": "enabler",
+     "why": "cheap spell, loots"
+    },
+    "Flashback": {
+     "role": "enabler",
+     "why": "recasts a ritual or tutor"
+    },
+    "Tendrils of Agony": {
+     "role": "payoff",
+     "why": "storm kill"
+    },
+    "Brain Freeze": {
+     "role": "payoff",
+     "why": "storm mill kill"
+    },
+    "Elemental Eruption": {
+     "role": "payoff",
+     "why": "storm dragons"
+    },
+    "Thassa's Oracle": {
+     "role": "payoff",
+     "why": "wins with an empty library"
+    },
+    "Jace, Wielder of Mysteries": {
+     "role": "payoff",
+     "why": "wins with an empty library"
+    },
+    "Doomsday": {
+     "role": "enabler",
+     "why": "stacks the library for Oracle or Tendrils"
+    },
+    "Demonic Consultation": {
+     "role": "enabler",
+     "why": "exiles the library for Oracle or finds a piece"
+    },
+    "Yawgmoth's Will": {
+     "role": "glue",
+     "why": "replays rituals for a big storm count"
+    },
+    "Underworld Breach": {
+     "role": "glue",
+     "why": "replays the graveyard for storm"
+    },
+    "Mystical Tutor": {
+     "role": "glue",
+     "why": "finds the kill spell"
+    },
+    "Vampiric Tutor": {
+     "role": "glue",
+     "why": "finds the missing piece"
+    },
+    "Imperial Seal": {
+     "role": "glue",
+     "why": "finds the missing piece"
+    },
+    "Lim-Dûl's Vault": {
+     "role": "glue",
+     "why": "stacks the next cards"
+    },
+    "Wishclaw Talisman": {
+     "role": "glue",
+     "why": "repeatable tutor"
+    },
+    "Booster Tutor": {
+     "role": "glue",
+     "why": "cheap spell for storm"
+    },
+    "Dig Through Time": {
+     "role": "glue",
+     "why": "digs for pieces"
+    },
+    "Thirst for Discovery": {
+     "role": "glue",
+     "why": "card selection"
+    },
+    "Entomb": {
+     "role": "glue",
+     "why": "sets up Breach or reanimation"
+    },
+    "Painter's Servant": {
+     "role": "glue",
+     "why": "combo piece with Grindstone"
+    },
+    "Grindstone": {
+     "role": "payoff",
+     "why": "mills the whole library with Painter's Servant"
+    }
+   }
+  },
+  "8": {
+   "lane_name": "reanimate / recursion: Recurring Nightmare, Necromancy",
+   "class": "synergy",
+   "roles": {
+    "Reanimate": {
+     "role": "enabler",
+     "why": "reanimation spell"
+    },
+    "Animate Dead": {
+     "role": "enabler",
+     "why": "reanimation spell"
+    },
+    "Necromancy": {
+     "role": "enabler",
+     "why": "reanimation spell"
+    },
+    "Exhume": {
+     "role": "enabler",
+     "why": "reanimation spell"
+    },
+    "Shallow Grave": {
+     "role": "enabler",
+     "why": "temporary reanimation with haste"
+    },
+    "Corpse Dance": {
+     "role": "enabler",
+     "why": "temporary reanimation with haste"
+    },
+    "Goryo's Vengeance": {
+     "role": "enabler",
+     "why": "temporary reanimation of a legend"
+    },
+    "Persist": {
+     "role": "enabler",
+     "why": "reanimates a nonlegendary creature"
+    },
+    "Unburial Rites": {
+     "role": "enabler",
+     "why": "reanimation spell with flashback"
+    },
+    "Recurring Nightmare": {
+     "role": "enabler",
+     "why": "repeatable reanimation"
+    },
+    "Life // Death": {
+     "role": "enabler",
+     "why": "reanimation spell"
+    },
+    "Chthonian Nightmare": {
+     "role": "enabler",
+     "why": "reanimation for small creatures"
+    },
+    "Emperor of Bones": {
+     "role": "enabler",
+     "why": "reanimates from any graveyard"
+    },
+    "Virtue of Persistence": {
+     "role": "enabler",
+     "why": "upkeep reanimation"
+    },
+    "Metamorphosis Fanatic": {
+     "role": "enabler",
+     "why": "reanimates on ETB; miracle for 2"
+    },
+    "Superior Spider-Man": {
+     "role": "enabler",
+     "why": "copies a creature in a graveyard"
+    },
+    "Entomb": {
+     "role": "enabler",
+     "why": "puts the fatty in the graveyard"
+    },
+    "Unmarked Grave": {
+     "role": "enabler",
+     "why": "puts a nonlegendary fatty in the graveyard"
+    },
+    "Bazaar of Baghdad": {
+     "role": "enabler",
+     "why": "discards fatties"
+    },
+    "Survival of the Fittest": {
+     "role": "enabler",
+     "why": "discards and tutors creatures"
+    },
+    "Satyr Wayfinder": {
+     "role": "enabler",
+     "why": "fills the graveyard"
+    },
+    "Griselbrand": {
+     "role": "payoff",
+     "why": "classic reanimation target"
+    },
+    "Archon of Cruelty": {
+     "role": "payoff",
+     "why": "classic reanimation target"
+    },
+    "Atraxa, Grand Unifier": {
+     "role": "payoff",
+     "why": "reanimation target"
+    },
+    "Valgavoth, Terror Eater": {
+     "role": "payoff",
+     "why": "9-drop reanimation target"
+    },
+    "Sin, Spira's Punishment": {
+     "role": "payoff",
+     "why": "7-drop graveyard payoff"
+    },
+    "Ashen Rider": {
+     "role": "payoff",
+     "why": "8-drop reanimation target"
+    },
+    "Woodfall Primus": {
+     "role": "payoff",
+     "why": "8-drop target with persist"
+    },
+    "Worldspine Wurm": {
+     "role": "payoff",
+     "why": "11-drop target (shuffles if milled, not if reanimated from play)"
+    },
+    "Grave Titan": {
+     "role": "payoff",
+     "why": "6-drop target"
+    },
+    "Inferno Titan": {
+     "role": "payoff",
+     "why": "6-drop target"
+    },
+    "Vaultborn Tyrant": {
+     "role": "payoff",
+     "why": "7-drop target"
+    },
+    "Etali, Primal Conqueror": {
+     "role": "payoff",
+     "why": "7-drop target"
+    },
+    "The Balrog of Moria": {
+     "role": "payoff",
+     "why": "7-drop target"
+    },
+    "Torsten, Founder of Benalia": {
+     "role": "payoff",
+     "why": "7-drop target"
+    },
+    "Gruff Triplets": {
+     "role": "payoff",
+     "why": "6-drop target"
+    },
+    "Alpha Deathclaw": {
+     "role": "payoff",
+     "why": "6-drop target"
+    },
+    "Crabomination": {
+     "role": "payoff",
+     "why": "6-drop target"
+    },
+    "Troll of Khazad-dûm": {
+     "role": "payoff",
+     "why": "big body that cycles into the graveyard"
+    },
+    "Hogaak, Arisen Necropolis": {
+     "role": "payoff",
+     "why": "graveyard payoff"
+    },
+    "Overlord of the Balemurk": {
+     "role": "glue",
+     "why": "mills and returns creatures"
+    },
+    "Kroxa, Titan of Death's Hunger": {
+     "role": "glue",
+     "why": "graveyard value threat"
+    },
+    "Souls of the Lost": {
+     "role": "glue",
+     "why": "discard outlet with a graveyard body"
+    },
+    "Woe Strider": {
+     "role": "glue",
+     "why": "sacrifice fodder for Recurring Nightmare"
+    },
+    "Bone Shards": {
+     "role": "glue",
+     "why": "removal that discards a fatty"
+    }
+   }
+  },
+  "9": {
+   "lane_name": "card-advantage / recursion: Tendrils of Agony, Yawgmoth's Will",
+   "class": "synergy",
+   "roles": {
+    "Doomsday": {
+     "role": "enabler",
+     "why": "sets up the Oracle or Tendrils win"
+    },
+    "Demonic Consultation": {
+     "role": "enabler",
+     "why": "empties the library for Oracle"
+    },
+    "Lim-Dûl's Vault": {
+     "role": "enabler",
+     "why": "stacks the library"
+    },
+    "Rain of Filth": {
+     "role": "enabler",
+     "why": "burst mana"
+    },
+    "Cabal Ritual": {
+     "role": "enabler",
+     "why": "burst mana"
+    },
+    "Rite of Flame": {
+     "role": "enabler",
+     "why": "burst mana"
+    },
+    "Ponder": {
+     "role": "enabler",
+     "why": "cheap spell that digs"
+    },
+    "Preordain": {
+     "role": "enabler",
+     "why": "cheap spell that digs"
+    },
+    "Sleight of Hand": {
+     "role": "enabler",
+     "why": "cheap spell that digs"
+    },
+    "Stock Up": {
+     "role": "enabler",
+     "why": "digs for pieces"
+    },
+    "Expressive Iteration": {
+     "role": "enabler",
+     "why": "digs for pieces"
+    },
+    "Thassa's Oracle": {
+     "role": "payoff",
+     "why": "wins with an empty library"
+    },
+    "Tendrils of Agony": {
+     "role": "payoff",
+     "why": "storm kill"
+    },
+    "Brain Freeze": {
+     "role": "payoff",
+     "why": "storm mill kill"
+    },
+    "Elemental Eruption": {
+     "role": "payoff",
+     "why": "storm dragons"
+    },
+    "Witherbloom Apprentice": {
+     "role": "payoff",
+     "why": "drains per spell"
+    },
+    "Time Walk": {
+     "role": "payoff",
+     "why": "extra turn"
+    },
+    "Time Warp": {
+     "role": "payoff",
+     "why": "extra turn"
+    },
+    "Eureka": {
+     "role": "payoff",
+     "why": "dumps the hand onto the battlefield"
+    },
+    "Yawgmoth's Will": {
+     "role": "glue",
+     "why": "replays the graveyard"
+    },
+    "Timetwister": {
+     "role": "glue",
+     "why": "refills the hand"
+    },
+    "Echo of Eons": {
+     "role": "glue",
+     "why": "refills the hand"
+    },
+    "Time Spiral": {
+     "role": "glue",
+     "why": "refills the hand and untaps lands"
+    },
+    "Imperial Seal": {
+     "role": "glue",
+     "why": "tutor"
+    },
+    "Demonic Tutor": {
+     "role": "glue",
+     "why": "tutor"
+    },
+    "Wishclaw Talisman": {
+     "role": "glue",
+     "why": "repeatable tutor"
+    },
+    "Spellseeker": {
+     "role": "glue",
+     "why": "finds a cheap combo spell"
+    },
+    "Regrowth": {
+     "role": "glue",
+     "why": "returns a used piece"
+    },
+    "Underworld Breach": {
+     "role": "glue",
+     "why": "replays the graveyard"
+    },
+    "Stormchaser's Talent": {
+     "role": "glue",
+     "why": "returns a used spell"
+    },
+    "Lórien Revealed": {
+     "role": "glue",
+     "why": "card draw"
+    },
+    "Oath of Druids": {
+     "role": "enabler",
+     "why": "cheats a creature into play"
+    },
+    "Unmarked Grave": {
+     "role": "enabler",
+     "why": "puts a piece in the graveyard"
+    }
+   }
+  },
+  "10": {
+   "lane_name": "death-trigger / card-advantage: Worldspine Wurm, Woodfall Primus",
+   "class": "synergy",
+   "roles": {
+    "Sneak Attack": {
+     "role": "enabler",
+     "why": "puts a creature from hand into play"
+    },
+    "Through the Breach": {
+     "role": "enabler",
+     "why": "puts a creature from hand into play"
+    },
+    "Show and Tell": {
+     "role": "enabler",
+     "why": "puts a permanent from hand into play"
+    },
+    "Eureka": {
+     "role": "enabler",
+     "why": "puts permanents from hand into play"
+    },
+    "Oath of Druids": {
+     "role": "enabler",
+     "why": "flips creatures from the library into play"
+    },
+    "Natural Order": {
+     "role": "enabler",
+     "why": "fetches a green fatty into play"
+    },
+    "Flash": {
+     "role": "enabler",
+     "why": "puts a creature into play at instant speed"
+    },
+    "Channel": {
+     "role": "enabler",
+     "why": "pays life for colorless mana"
+    },
+    "Smuggler's Surprise": {
+     "role": "enabler",
+     "why": "puts creatures from hand into play"
+    },
+    "Exhume": {
+     "role": "enabler",
+     "why": "reanimation"
+    },
+    "Shallow Grave": {
+     "role": "enabler",
+     "why": "temporary reanimation"
+    },
+    "Corpse Dance": {
+     "role": "enabler",
+     "why": "temporary reanimation"
+    },
+    "Goryo's Vengeance": {
+     "role": "enabler",
+     "why": "temporary reanimation of a legend"
+    },
+    "Necromancy": {
+     "role": "enabler",
+     "why": "reanimation"
+    },
+    "Persist": {
+     "role": "enabler",
+     "why": "reanimation"
+    },
+    "Unburial Rites": {
+     "role": "enabler",
+     "why": "reanimation"
+    },
+    "Life // Death": {
+     "role": "enabler",
+     "why": "reanimation"
+    },
+    "Entomb": {
+     "role": "enabler",
+     "why": "puts the fatty in the graveyard"
+    },
+    "Unmarked Grave": {
+     "role": "enabler",
+     "why": "puts the fatty in the graveyard"
+    },
+    "Survival of the Fittest": {
+     "role": "enabler",
+     "why": "tutors and discards fatties"
+    },
+    "Metamorphosis Fanatic": {
+     "role": "enabler",
+     "why": "reanimates on ETB"
+    },
+    "Wall of Roots": {
+     "role": "enabler",
+     "why": "mana for an early fatty"
+    },
+    "Rofellos, Llanowar Emissary": {
+     "role": "enabler",
+     "why": "big green mana"
+    },
+    "Enduring Vitality": {
+     "role": "enabler",
+     "why": "turns creatures into mana"
+    },
+    "Emrakul, the Aeons Torn": {
+     "role": "payoff",
+     "why": "cheat target; shuffles back if milled"
+    },
+    "Ulamog, the Infinite Gyre": {
+     "role": "payoff",
+     "why": "cheat target"
+    },
+    "Ulamog, the Ceaseless Hunger": {
+     "role": "payoff",
+     "why": "cheat target"
+    },
+    "Kozilek, Butcher of Truth": {
+     "role": "payoff",
+     "why": "cheat target"
+    },
+    "Griselbrand": {
+     "role": "payoff",
+     "why": "cheat target"
+    },
+    "Archon of Cruelty": {
+     "role": "payoff",
+     "why": "cheat target"
+    },
+    "Atraxa, Grand Unifier": {
+     "role": "payoff",
+     "why": "cheat target"
+    },
+    "Worldspine Wurm": {
+     "role": "payoff",
+     "why": "cheat target"
+    },
+    "Woodfall Primus": {
+     "role": "payoff",
+     "why": "cheat target"
+    },
+    "Gruff Triplets": {
+     "role": "payoff",
+     "why": "cheat target"
+    },
+    "Ashen Rider": {
+     "role": "payoff",
+     "why": "cheat target"
+    },
+    "The Balrog of Moria": {
+     "role": "payoff",
+     "why": "cheat target"
+    },
+    "Raph & Mikey, Troublemakers": {
+     "role": "payoff",
+     "why": "cheat target"
+    },
+    "Vaultborn Tyrant": {
+     "role": "payoff",
+     "why": "cheat target"
+    },
+    "Valgavoth, Terror Eater": {
+     "role": "payoff",
+     "why": "cheat target"
+    },
+    "Etali, Primal Conqueror": {
+     "role": "payoff",
+     "why": "cheat target"
+    },
+    "Torsten, Founder of Benalia": {
+     "role": "payoff",
+     "why": "cheat target"
+    },
+    "Craterhoof Behemoth": {
+     "role": "payoff",
+     "why": "Natural Order target"
+    },
+    "Inferno Titan": {
+     "role": "payoff",
+     "why": "big target, also hardcastable"
+    },
+    "Grave Titan": {
+     "role": "payoff",
+     "why": "big target, also hardcastable"
+    },
+    "Primeval Titan": {
+     "role": "payoff",
+     "why": "big target, also hardcastable"
+    },
+    "Triplicate Titan": {
+     "role": "payoff",
+     "why": "big artifact target"
+    },
+    "Sundering Titan": {
+     "role": "payoff",
+     "why": "big artifact target"
+    },
+    "Sin, Spira's Punishment": {
+     "role": "payoff",
+     "why": "big target"
+    },
+    "Alpha Deathclaw": {
+     "role": "payoff",
+     "why": "big target"
+    },
+    "Crabomination": {
+     "role": "payoff",
+     "why": "big target"
+    },
+    "Hogaak, Arisen Necropolis": {
+     "role": "payoff",
+     "why": "graveyard payoff"
+    },
+    "Overlord of the Hauntwoods": {
+     "role": "glue",
+     "why": "ramp creature that also fits"
+    },
+    "Troll of Khazad-dûm": {
+     "role": "glue",
+     "why": "cycles early, big body later"
+    },
+    "Generous Ent": {
+     "role": "glue",
+     "why": "cycles early, big body later"
+    },
+    "Oliphaunt": {
+     "role": "glue",
+     "why": "cycles early, big body later"
+    },
+    "Bonny Pall, Clearcutter": {
+     "role": "glue",
+     "why": "6-drop value creature"
+    },
+    "Railway Brawler": {
+     "role": "glue",
+     "why": "plot fatty"
+    },
+    "Goldvein Hydra": {
+     "role": "glue",
+     "why": "scalable threat"
+    },
+    "Huatli, Poet of Unity": {
+     "role": "glue",
+     "why": "fixes lands"
+    },
+    "Analyze the Pollen": {
+     "role": "glue",
+     "why": "tutors a creature late"
+    }
+   }
+  },
+  "12": {
+   "lane_name": "ramp / mana-dork: Natural Order, Elvish Mystic",
+   "class": "synergy",
+   "roles": {
+    "Llanowar Elves": {
+     "role": "enabler",
+     "why": "1-drop mana creature"
+    },
+    "Elvish Mystic": {
+     "role": "enabler",
+     "why": "1-drop mana creature"
+    },
+    "Birds of Paradise": {
+     "role": "enabler",
+     "why": "1-drop mana creature, fixes"
+    },
+    "Noble Hierarch": {
+     "role": "enabler",
+     "why": "1-drop mana creature, fixes"
+    },
+    "Ignoble Hierarch": {
+     "role": "enabler",
+     "why": "1-drop mana creature, fixes"
+    },
+    "Avacyn's Pilgrim": {
+     "role": "enabler",
+     "why": "1-drop mana creature"
+    },
+    "Delighted Halfling": {
+     "role": "enabler",
+     "why": "1-drop mana creature"
+    },
+    "Fanatic of Rhonas": {
+     "role": "enabler",
+     "why": "mana creature that makes four with a big body"
+    },
+    "Wall of Roots": {
+     "role": "enabler",
+     "why": "mana creature"
+    },
+    "Sylvan Caryatid": {
+     "role": "enabler",
+     "why": "mana creature, fixes"
+    },
+    "Rofellos, Llanowar Emissary": {
+     "role": "enabler",
+     "why": "big mana from Forests"
+    },
+    "Utopia Sprawl": {
+     "role": "enabler",
+     "why": "Forest aura ramp"
+    },
+    "Lotus Cobra": {
+     "role": "enabler",
+     "why": "landfall mana"
+    },
+    "Exploration": {
+     "role": "enabler",
+     "why": "extra land drops"
+    },
+    "Explore": {
+     "role": "enabler",
+     "why": "extra land drop and a card"
+    },
+    "Dryad of the Ilysian Grove": {
+     "role": "enabler",
+     "why": "extra land drops, fixes"
+    },
+    "Icetill Explorer": {
+     "role": "enabler",
+     "why": "extra land drops from the graveyard"
+    },
+    "Courser of Kruphix": {
+     "role": "enabler",
+     "why": "lands off the top"
+    },
+    "Mole Man, Moloid Master": {
+     "role": "enabler",
+     "why": "lands from the graveyard"
+    },
+    "Sutina, Speaker of the Tajuru": {
+     "role": "enabler",
+     "why": "fetches a land into play"
+    },
+    "Lumbering Worldwagon": {
+     "role": "enabler",
+     "why": "fetches lands into play"
+    },
+    "Sowing Mycospawn": {
+     "role": "enabler",
+     "why": "fetches a land into play"
+    },
+    "Elvish Reclaimer": {
+     "role": "enabler",
+     "why": "land tutor"
+    },
+    "Knight of the Reliquary": {
+     "role": "enabler",
+     "why": "land tutor and growing body"
+    },
+    "Crop Rotation": {
+     "role": "enabler",
+     "why": "instant land tutor"
+    },
+    "Orcish Lumberjack": {
+     "role": "enabler",
+     "why": "burst mana"
+    },
+    "Squandered Resources": {
+     "role": "enabler",
+     "why": "burst mana from lands"
+    },
+    "Badgermole Cub": {
+     "role": "enabler",
+     "why": "extra mana from creature mana"
+    },
+    "Gaea's Cradle": {
+     "role": "enabler",
+     "why": "mana per creature"
+    },
+    "Huatli, Poet of Unity": {
+     "role": "enabler",
+     "why": "finds a basic land"
+    },
+    "Craterhoof Behemoth": {
+     "role": "payoff",
+     "why": "wins with a board of mana creatures"
+    },
+    "Primeval Titan": {
+     "role": "payoff",
+     "why": "6-drop ramp payoff"
+    },
+    "Nissa, Who Shakes the World": {
+     "role": "payoff",
+     "why": "Forest mana doubler and threat"
+    },
+    "Nissa, Ascended Animist": {
+     "role": "payoff",
+     "why": "7-drop planeswalker"
+    },
+    "Nissa, Resurgent Animist": {
+     "role": "payoff",
+     "why": "landfall engine"
+    },
+    "Elder Gargaroth": {
+     "role": "payoff",
+     "why": "5-drop bomb"
+    },
+    "Overlord of the Hauntwoods": {
+     "role": "payoff",
+     "why": "5-drop that makes lands"
+    },
+    "Baloth Prime": {
+     "role": "payoff",
+     "why": "land-sacrifice payoff"
+    },
+    "Titania, Protector of Argoth": {
+     "role": "payoff",
+     "why": "land-sacrifice payoff"
+    },
+    "Scapeshift": {
+     "role": "payoff",
+     "why": "land payoff with Titania or landfall"
+    },
+    "Ouroboroid": {
+     "role": "payoff",
+     "why": "grows every creature each turn"
+    },
+    "Ulvenwald Oddity": {
+     "role": "payoff",
+     "why": "big trampler, transforms late"
+    },
+    "Tireless Tracker": {
+     "role": "payoff",
+     "why": "landfall card engine"
+    },
+    "Scythecat Cub": {
+     "role": "payoff",
+     "why": "landfall threat"
+    },
+    "Bristly Bill, Spine Sower": {
+     "role": "payoff",
+     "why": "landfall threat"
+    },
+    "Springheart Nantuko": {
+     "role": "payoff",
+     "why": "landfall copies"
+    },
+    "Natural Order": {
+     "role": "glue",
+     "why": "fetches the payoff"
+    },
+    "Green Sun's Zenith": {
+     "role": "glue",
+     "why": "fetches a dork early, payoff late"
+    },
+    "Formidable Speaker": {
+     "role": "glue",
+     "why": "tutors a creature, untaps a mana source"
+    },
+    "Questing Beast": {
+     "role": "glue",
+     "why": "efficient green threat"
+    },
+    "Surrak, Elusive Hunter": {
+     "role": "glue",
+     "why": "efficient green threat"
+    },
+    "Endurance": {
+     "role": "glue",
+     "why": "flash body and graveyard hate"
+    },
+    "Keen-Eyed Curator": {
+     "role": "glue",
+     "why": "efficient body"
+    },
+    "Bejeweled Warg": {
+     "role": "glue",
+     "why": "efficient body"
+    },
+    "Reclamation Sage": {
+     "role": "glue",
+     "why": "utility creature"
+    },
+    "Sylvan Safekeeper": {
+     "role": "glue",
+     "why": "protects creatures by sacrificing lands"
+    },
+    "Prismatic Omen": {
+     "role": "glue",
+     "why": "fixes; Scapeshift helper"
+    },
+    "Leatherhead, Swamp Stalker": {
+     "role": "glue",
+     "why": "efficient body"
+    },
+    "Ursine Monstrosity": {
+     "role": "glue",
+     "why": "efficient body"
+    },
+    "Miles Morales": {
+     "role": "glue",
+     "why": "efficient body"
+    }
+   }
+  },
+  "14": {
+   "lane_name": "draw / card-advantage: Nettlecyst, Expedition Map",
+   "class": "synergy",
+   "roles": {
+    "Everflowing Chalice": {
+     "role": "enabler",
+     "why": "cheap artifact"
+    },
+    "Darksteel Citadel": {
+     "role": "enabler",
+     "why": "artifact land"
+    },
+    "Seat of the Synod": {
+     "role": "enabler",
+     "why": "artifact land"
+    },
+    "Great Furnace": {
+     "role": "enabler",
+     "why": "artifact land"
+    },
+    "Mishra's Workshop": {
+     "role": "enabler",
+     "why": "mana for artifacts"
+    },
+    "Mox Opal": {
+     "role": "enabler",
+     "why": "free artifact and mana"
+    },
+    "Jeweled Amulet": {
+     "role": "enabler",
+     "why": "free artifact"
+    },
+    "Engineered Explosives": {
+     "role": "enabler",
+     "why": "free artifact"
+    },
+    "Walking Ballista": {
+     "role": "enabler",
+     "why": "free artifact creature"
+    },
+    "Manifold Key": {
+     "role": "enabler",
+     "why": "cheap artifact"
+    },
+    "Candelabra of Tawnos": {
+     "role": "enabler",
+     "why": "cheap artifact"
+    },
+    "Sewer-veillance Cam": {
+     "role": "enabler",
+     "why": "cheap artifact"
+    },
+    "Cryogen Relic": {
+     "role": "enabler",
+     "why": "cheap artifact that draws"
+    },
+    "Relic of Progenitus": {
+     "role": "enabler",
+     "why": "cheap artifact"
+    },
+    "Soul-Guide Lantern": {
+     "role": "enabler",
+     "why": "cheap artifact"
+    },
+    "Ghost Vacuum": {
+     "role": "enabler",
+     "why": "cheap artifact"
+    },
+    "Expedition Map": {
+     "role": "enabler",
+     "why": "cheap artifact"
+    },
+    "Sensei's Divining Top": {
+     "role": "enabler",
+     "why": "cheap artifact"
+    },
+    "Mishra's Research Desk": {
+     "role": "enabler",
+     "why": "cheap artifact"
+    },
+    "Vexing Bauble": {
+     "role": "enabler",
+     "why": "cheap artifact"
+    },
+    "Aether Spellbomb": {
+     "role": "enabler",
+     "why": "cheap artifact"
+    },
+    "Pyrite Spellbomb": {
+     "role": "enabler",
+     "why": "cheap artifact"
+    },
+    "Retrofitter Foundry": {
+     "role": "enabler",
+     "why": "cheap artifact token engine"
+    },
+    "Mind Stone": {
+     "role": "enabler",
+     "why": "cheap artifact"
+    },
+    "Basalt Monolith": {
+     "role": "enabler",
+     "why": "artifact mana"
+    },
+    "Tough Cookie": {
+     "role": "enabler",
+     "why": "cheap artifact creature plus Food"
+    },
+    "Grindstone": {
+     "role": "enabler",
+     "why": "cheap artifact"
+    },
+    "Akal Pakal, First Among Equals": {
+     "role": "payoff",
+     "why": "card selection per artifact"
+    },
+    "Simulacrum Synthesizer": {
+     "role": "payoff",
+     "why": "tokens per big artifact"
+    },
+    "Ravenous Robots": {
+     "role": "payoff",
+     "why": "token per artifact cast"
+    },
+    "Pinnacle Emissary": {
+     "role": "payoff",
+     "why": "token per artifact cast"
+    },
+    "Forensic Gadgeteer": {
+     "role": "payoff",
+     "why": "clue per artifact cast"
+    },
+    "Kappa Cannoneer": {
+     "role": "payoff",
+     "why": "grows per artifact"
+    },
+    "Nettlecyst": {
+     "role": "payoff",
+     "why": "grows per artifact"
+    },
+    "Krang, Utrom Warlord": {
+     "role": "payoff",
+     "why": "artifact creatures fly and trample"
+    },
+    "Tolarian Academy": {
+     "role": "payoff",
+     "why": "mana per artifact"
+    },
+    "Thopter Foundry": {
+     "role": "payoff",
+     "why": "turns artifacts into thopters"
+    },
+    "Sword of the Meek": {
+     "role": "payoff",
+     "why": "combo with Thopter Foundry"
+    },
+    "Syr Ginger, the Meal Ender": {
+     "role": "payoff",
+     "why": "grows as artifacts die"
+    },
+    "Myr Battlesphere": {
+     "role": "payoff",
+     "why": "artifact army"
+    },
+    "Portal to Phyrexia": {
+     "role": "payoff",
+     "why": "Tinker target"
+    },
+    "Blightsteel Colossus": {
+     "role": "payoff",
+     "why": "Tinker target"
+    },
+    "Coveted Jewel": {
+     "role": "payoff",
+     "why": "big artifact payoff"
+    },
+    "The Mightstone and Weakstone": {
+     "role": "payoff",
+     "why": "big artifact payoff"
+    },
+    "Karn, Scion of Urza": {
+     "role": "payoff",
+     "why": "makes constructs per artifact"
+    },
+    "Nexus of Becoming": {
+     "role": "payoff",
+     "why": "big artifact engine"
+    },
+    "Goblin Welder": {
+     "role": "glue",
+     "why": "swaps cheap artifacts for big ones"
+    },
+    "Tinker": {
+     "role": "glue",
+     "why": "swaps a cheap artifact for a big one"
+    },
+    "Sol Ring": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Mana Crypt": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Mana Vault": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Mox Pearl": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Mox Sapphire": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Mox Jet": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Mox Ruby": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Mox Emerald": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Chrome Mox": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Mox Diamond": {
+     "role": "glue",
+     "why": "fast mana every deck plays"
+    },
+    "Mox Amber": {
+     "role": "glue",
+     "why": "fast mana for legend decks"
+    },
+    "Solar Transformer": {
+     "role": "enabler",
+     "why": "cheap artifact rock"
+    },
+    "Mystic Forge": {
+     "role": "glue",
+     "why": "casts artifacts off the top"
+    },
+    "Paradoxical Outcome": {
+     "role": "glue",
+     "why": "rebuys cheap artifacts for cards"
+    },
+    "Auriok Salvagers": {
+     "role": "glue",
+     "why": "rebuys cheap artifacts"
+    },
+    "Does Machines": {
+     "role": "glue",
+     "why": "returns artifacts from the graveyard"
+    },
+    "Zirda, the Dawnwaker": {
+     "role": "glue",
+     "why": "cheaper artifact activations"
+    },
+    "Night Scythe": {
+     "role": "glue",
+     "why": "artifact vehicle and token"
+    },
+    "Astrologian's Planisphere": {
+     "role": "glue",
+     "why": "artifact equipment"
+    },
+    "Sicarian Infiltrator": {
+     "role": "glue",
+     "why": "artifact creature that draws"
+    },
+    "The Fantasticar": {
+     "role": "glue",
+     "why": "artifact vehicle"
+    },
+    "Painter's Servant": {
+     "role": "glue",
+     "why": "Grindstone combo piece"
+    }
+   }
+  }
+ }
+}
