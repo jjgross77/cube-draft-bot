@@ -93,3 +93,53 @@ def cards_overlap(a: list[str], b: list[str]) -> dict:
     from cubebot import cards
 
     return cards.overlap(a, b)
+
+
+def deck_archetypes(key: str, ctx, k: int = 12, min_decks: int = 30, log=print) -> list[dict]:
+    """Cluster the cube's built decks by their cards (NMF on TF-IDF of card counts) and match
+    each cluster to our lanes; clusters whose key cards are mostly absent from Arena/LSVCube
+    are archetypes our lanes miss."""
+    from collections import Counter
+
+    from sklearn.decomposition import NMF
+
+    from cubebot import lanes as L
+    from cubebot.data import cubecobra, seventeenlands
+    from cubebot.decks import read_jsonl
+
+    decks = read_jsonl(config.DERIVED_DIR / f"decks_{key}.jsonl")
+    cnt = Counter(n for d in decks for n in d["maindeck"] if n not in L.BASICS)
+    cards = sorted(n for n, c in cnt.items() if c >= min_decks)
+    idx = {c: i for i, c in enumerate(cards)}
+    X = np.zeros((len(decks), len(cards)), np.float32)
+    for r, d in enumerate(decks):
+        for n in d["maindeck"]:
+            if n in idx:
+                X[r, idx[n]] = 1
+    M = L.soft_membership(NMF(k, init="nndsvda", random_state=0, max_iter=600).fit_transform(L.tfidf_rows(X)))
+    arena = set(seventeenlands.card_names(config.RAW_DIR / "17lands" / config.SEVENTEEN_LANDS_CUBE.filename("draft")))
+    lsv = set(cubecobra.card_names(cubecobra.fetch_cube(config.CUBE_COBRA_TARGETS["lsv"])))
+    profs = np.array(list(ctx.lane_profile.values()))
+    base = profs.mean(axis=0)
+    out = []
+    for j in range(k):
+        top = L.card_lift(decks, M[:, j], min_decks=20, top=20)
+        names = [t["card"] for t in top]
+        cover = np.mean([n in arena or n in lsv for n in names]) if names else 0.0
+        aff = np.zeros(len(base))
+        m = 0
+        for n in names:
+            p = ctx.lane_profile.get(n)
+            if p is not None:
+                aff += p / base
+                m += 1
+        lane = int(np.argmax(aff)) + 1 if m else 0
+        out.append({"cluster": j, "share_of_decks": round(float(M[:, j].mean()), 4), "top_cards": names[:12],
+                    "share_of_top_cards_in_arena_or_lsv": round(float(cover), 2),
+                    "closest_lane": ctx.lane_names[lane - 1] if lane else None,
+                    "closest_lane_affinity": round(float(aff[lane - 1] / m), 2) if m else None,
+                    "new_archetype": bool(cover < 0.5 or (m and aff[lane - 1] / m < 1.3))})
+    out.sort(key=lambda r: -r["share_of_decks"])
+    log(f"{key}: {len(decks)} built decks, {len(cards)} cards in {min_decks}+ decks, {k} clusters, "
+        f"{sum(r['new_archetype'] for r in out)} look new")
+    return out
