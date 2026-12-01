@@ -67,3 +67,25 @@ def run(lambdas=(0.0, 0.1, 0.25, 0.5, 1.0, 2.0), n_per_cube: int = 20000, log=pr
             log(f"{key} lambda={lam}: top1={m['top1']} contested={m['contested_top1']} changed={changed:.3f}")
     (config.DERIVED_DIR / "needs_eval.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
     return res
+
+
+def expert_check(lambdas=(0.0, 0.25, 0.5, 1.0, 2.0), name: str = "jonathan", log=print) -> dict:
+    """Agreement with an expert's own picks (local, gitignored data) with and without the need bonus."""
+    from cubebot import expert
+    from cubebot.__main__ import _raw_17l
+    from cubebot.evaluators.context import load_or_build
+    from cubebot.expert_report import _kind, _metrics, score_picks
+    from cubebot.needs import Needs, schedule
+
+    drafts = [d for d in expert.load(name) if _kind(d["expansion"]) == "powered" and d["picks"]]
+    sc = score_picks(drafts, log)
+    rows, pop = sc["rows"], sc["pop"]
+    needs = Needs(load_or_build(_raw_17l("game")))
+    bonus = [needs.bonus(pk["pack"], pk["pool"], lp, len(pk["pool"])) * schedule(pk["pack_no"]) for _, pk, _, _, _, lp in rows]
+    out = {"drafts": len(drafts), "picks": len(rows), "lambda": {}}
+    for lam in lambdas:
+        adj = [(d, pk, s + lam * bn, known, pack, lp) for (d, pk, s, known, pack, lp), bn in zip(rows, bonus)]
+        out["lambda"][str(lam)] = {"all": _metrics(adj, pop), "known_packs": _metrics([r for r in adj if r[3].all()], pop)}
+        m = out["lambda"][str(lam)]["all"]
+        log(f"expert lambda={lam}: top1={m['top1']} contested={m['contested_top1']}")
+    return out

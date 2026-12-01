@@ -48,9 +48,10 @@ def score_picks(drafts: list[dict], log=print) -> dict:
                  "pick_frac": t((pk["pick_no"] - 1) / (size - 1), torch.float32).reshape(1),
                  "pack_frac": t(pk["pack_no"] / 2.0, torch.float32).reshape(1), "pack_no": t(pk["pack_no"]).reshape(1)}
             with torch.no_grad():
-                s = model(b)[0][0].float().cpu().numpy()
+                lg, ll = model(b)
+            s = lg[0].float().cpu().numpy()
             known = np.array([i != 0 for i in pack])
-            rows.append((d, pk, s, known, pack))
+            rows.append((d, pk, s, known, pack, torch.softmax(ll[0], 0).cpu().numpy()))
             late = (pk["pick_no"] - 1) / (size - 1)
             for n, i in zip(pk["pack"], pack):
                 if n != pk["picked"]:
@@ -63,7 +64,7 @@ def _metrics(rows, pop) -> dict:
     if not rows:
         return {"picks": 0}
     top1, con, con_hit = [], 0, 0
-    for _, pk, s, known, pack in rows:
+    for _, pk, s, known, pack, *_ in rows:
         y = pk["pack"].index(pk["picked"])
         hit = int(np.argmax(s)) == y
         top1.append(hit)
@@ -148,12 +149,12 @@ def run(name: str = "jonathan", log=print) -> dict:
     res["model_on_60plus_test_drafters"] = baseline_skilled()
     # deviations: cards he takes over the model's choice, and model choices he passes
     took, passed = Counter(), Counter()
-    for _, pk, s, _, _ in rows:
+    for _, pk, s, _, _, *_ in rows:
         m = pk["pack"][int(np.argmax(s))]
         if m != pk["picked"]:
             took[pk["picked"]] += 1
             passed[m] += 1
-    seen = Counter(n for _, pk, _, _, _ in rows for n in set(pk["pack"]))
+    seen = Counter(n for _, pk, _, _, _, *_ in rows for n in set(pk["pack"]))
     res["he_takes_over_model"] = [(c, n, seen[c]) for c, n in took.most_common(20)]
     res["model_pick_he_passes"] = [(c, n, seen[c]) for c, n in passed.most_common(20)]
     out = config.DATA_DIR / f"{name}_17lands" / "report.json"
