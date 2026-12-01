@@ -28,7 +28,11 @@
   button:hover, .filebtn:hover { border-color: var(--muted); }
   button:disabled { opacity: .45; cursor: default; }
   .filebtn input { display: none; }
-  main { padding: 12px 16px 140px; max-width: 1500px; margin: 0 auto; }
+  main { padding: 12px 16px 140px; margin: 0 auto; }
+  .stacked .decks { grid-template-columns: 1fr; }
+  #preview { position: fixed; top: 50%; transform: translateY(-50%); width: min(30vw, 420px); border-radius: 4.75%/3.5%;
+    box-shadow: 0 8px 30px rgba(0,0,0,.45); pointer-events: none; z-index: 15; }
+  #preview.right { right: 16px; } #preview.left { left: 16px; }
   .decks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   @media (max-width: 800px) { .decks { grid-template-columns: 1fr; } main { padding-bottom: 230px; } }
   .deck { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
@@ -57,7 +61,7 @@
   .basics { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
   footer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line);
     padding: 10px 16px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 5; }
-  .actions { max-width: 1500px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .actions { margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .choice { font-weight: 650; padding: 10px 16px; }
   .choiceA { border-color: var(--a); color: var(--a); } .choiceB { border-color: var(--b); color: var(--b); }
   .choice kbd { font: 11px ui-monospace, monospace; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 6px; opacity: .7; }
@@ -95,6 +99,7 @@
   <span id="progress" class="muted"></span>
   <span class="grow"></span>
   <label class="filebtn">Open batch…<input type="file" id="file" accept=".json,application/json"></label>
+  <button id="toggleLayout" title="Show the decks one above the other, so cards are about twice as big (key: v)">Stack decks</button>
   <button id="toggleImgs" title="Switch between card images and a compact text list">Text list</button>
   <button id="export" disabled>Export labels</button>
 </header>
@@ -116,9 +121,10 @@
     <span id="prev" class="prev muted"></span>
   </div>
   <div id="keys" class="keys muted" hidden>Keys: 1-5 rate the highlighted row (then it moves on) · ↑↓ row · ←→ deck ·
-    Backspace clear · z / x / c = A better / B better / too close (optional) · Enter save &amp; next · u undo</div>
+    Backspace clear · z / x / c = A better / B better / too close (optional) · Enter save &amp; next · u undo · v stack/side-by-side · hover a card to enlarge it</div>
 </footer>
 <div id="zoom" hidden><img alt=""></div>
+<img id="preview" alt="" hidden>
 
 <script>
 (() => {
@@ -140,6 +146,9 @@
   };
 
   showImgs = store.get("imgs", true);
+  let stacked = store.get("stacked", false);
+  const applyLayout = () => { document.body.classList.toggle("stacked", stacked); $("#toggleLayout").textContent = stacked ? "Side by side" : "Stack decks"; };
+  applyLayout();
 
   function imgUrl(name, version) {
     const front = name.split(" // ")[0];
@@ -169,6 +178,7 @@
 
   function render() {
     const main = $("#main");
+    $("#preview").hidden = true;
     const n = batch.items.length, k = new Set(labels.map((l) => l.id)).size;
     $("#progress").textContent = k + " / " + n + " labeled";
     $("#export").disabled = labels.length === 0;
@@ -312,11 +322,20 @@
       const img = document.createElement("img");
       img.loading = "lazy";
       img.alt = label;
-      img.src = imgUrl(c.name, "small");
+      img.src = imgUrl(c.name, "normal");
       img.onerror = () => { img.remove(); b.querySelector(".chip").style.display = "block"; };
       b.prepend(img);
     }
     b.addEventListener("click", () => zoom(c.name));
+    b.addEventListener("mouseenter", () => {
+      if (!showImgs) return;
+      const pv = $("#preview"), r = b.getBoundingClientRect();
+      pv.src = imgUrl(c.name, "normal"); pv.alt = c.name;
+      const onLeft = r.left + r.width / 2 < window.innerWidth / 2;
+      pv.className = onLeft ? "right" : "left";
+      pv.hidden = false;
+    });
+    b.addEventListener("mouseleave", () => ($("#preview").hidden = true));
     return b;
   }
 
@@ -370,6 +389,7 @@
   $("#reason").addEventListener("keydown", (e) => { if (rated() && e.key === "Enter") { e.preventDefault(); saveItem(); } });
   $("#undo").addEventListener("click", undo);
   $("#export").addEventListener("click", exportLabels);
+  $("#toggleLayout").addEventListener("click", () => { stacked = !stacked; store.set("stacked", stacked); applyLayout(); });
   $("#toggleImgs").addEventListener("click", () => { showImgs = !showImgs; store.set("imgs", showImgs); if (batch) render(); });
   $("#zoom").addEventListener("click", () => ($("#zoom").hidden = true));
   $("#file").addEventListener("change", (e) => {
@@ -380,6 +400,7 @@
   });
   document.addEventListener("keydown", (e) => {
     if (!$("#zoom").hidden && e.key === "Escape") { $("#zoom").hidden = true; return; }
+    if (e.key === "v" && e.target !== $("#reason") && !e.ctrlKey && !e.metaKey) { $("#toggleLayout").click(); return; }
     if (!batch) return;
     if (e.target === $("#reason")) {
       if (e.key === "Escape") e.target.blur();
