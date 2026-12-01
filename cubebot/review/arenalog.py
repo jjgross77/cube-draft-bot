@@ -79,8 +79,8 @@ def read(text: str) -> list[dict]:
                     for did in reversed(order):
                         d = drafts[did]
                         if d["event"] in (None, ev):
-                            if "CurrentWins" in c:
-                                d["wins"], d["losses"] = c.get("CurrentWins"), c.get("CurrentLosses")
+                            if "CurrentWins" in c or "CurrentLosses" in c:  # Arena leaves out a count of 0
+                                d["wins"], d["losses"] = c.get("CurrentWins", 0), c.get("CurrentLosses", 0)
                             if isinstance(c.get("CourseDeck"), dict) and c["CourseDeck"].get("MainDeck"):
                                 d["deck"] = _deck(c["CourseDeck"])
                             break

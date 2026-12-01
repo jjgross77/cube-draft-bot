@@ -25,7 +25,9 @@ COLORS = "WUBRG"
 OFF_COLOR = 0.045        # max penalty (win-rate points / 100) for a card fully outside a committed pool
 # loss cut points per scorer scale: heuristic = win-rate points, model = log(p_best / p_picked)
 VERDICTS = [(0.005, "good"), (0.015, "fine"), (0.03, "questionable"), (9, "mistake")]
-VERDICTS_MODEL = [(0.5, "good"), (1.2, "fine"), (2.3, "questionable"), (99, "mistake")]
+# model cuts calibrated on 155 Powered Cube drafts by one strong player (Dec 2026): the model's top pick is taken
+# 64% of the time, so "good" (~65%) is the model's pick or a near-tie; fine ~15%, questionable ~13%, mistake ~7%
+VERDICTS_MODEL = [(0.05, "good"), (0.86, "fine"), (2.07, "questionable"), (99, "mistake")]
 VERDICT_NAMES = ["good", "fine", "questionable", "mistake"]
 
 
@@ -120,7 +122,7 @@ def review_draft(draft: dict, rv: Reviewer, scorer=None) -> dict:
                    "open": round(float(np.mean(v)) - base, 4) if v else None} for c, v in flow.items()}
     open_colors = [c for c, s in sorted(signals.items(), key=lambda kv: -(kv[1]["open"] or -1)) if (s["open"] or -1) > 0.01]
     misses = sorted(picks_out, key=lambda p: -p["loss"])[:5]
-    miss_cut = 1.2 if scale == "model" else 0.015
+    miss_cut = VERDICTS_MODEL[1][0] if scale == "model" else VERDICTS[1][0]
     return {
         "scorer": scorer.name,
         "scale": scale,
@@ -145,8 +147,9 @@ def review_draft(draft: dict, rv: Reviewer, scorer=None) -> dict:
 
 GRADE_CUTS = {
     "winrate": ((0.002, "A"), (0.004, "A-"), (0.006, "B+"), (0.009, "B"), (0.012, "B-"), (0.016, "C+"), (0.021, "C")),
-    # model scale: mean log(p_best / p_picked); placeholder cuts until calibrated on real drafts
-    "model": ((0.25, "A"), (0.35, "A-"), (0.45, "B+"), (0.55, "B"), (0.7, "B-"), (0.85, "C+"), (1.05, "C")),
+    # model scale: weighted mean log(p_best / p_picked). Calibrated on the same 155 drafts to spread about
+    # A 10%, A- 10%, B+ 15%, B 20%, B- 15%, C+ 12%, C 10%, D 8% (median draft 0.45)
+    "model": ((0.28, "A"), (0.345, "A-"), (0.405, "B+"), (0.46, "B"), (0.525, "B-"), (0.61, "C+"), (0.71, "C")),
 }
 
 

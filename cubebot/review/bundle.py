@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 from pathlib import Path
 
 import numpy as np
@@ -150,6 +151,13 @@ def images(names: set[str], oracle_path: Path) -> dict:
     return out
 
 
+def _plain_name(loc: str) -> str:
+    """Arena's localized title -> card name: its rebalanced-card icon becomes the "A-" prefix, other markup
+    (``<nobr>Kiki-Jiki</nobr>``) is dropped."""
+    loc = re.sub(r'<sprite="[^"]*" name="arena_a">', "A-", loc)
+    return re.sub(r"<[^>]+>", "", loc).replace("///", "//").strip()
+
+
 def arena_ids(oracle_path: Path, log=print) -> dict[str, str]:
     """Arena grpId -> card name: Arena's own card database when it's installed here (every printing),
     plus Scryfall's ``arena_id`` (one printing per card) for the rest."""
@@ -179,7 +187,7 @@ def arena_ids(oracle_path: Path, log=print) -> dict[str, str]:
         n0 = len(out)
         for gid, name in rows:
             if name:
-                out[str(gid)] = name.replace("///", "//")
+                out[str(gid)] = _plain_name(name)
         log(f"arena ids: {n0} from Scryfall, {len(out)} after Arena's card database ({Path(dbs[-1]).name})")
     else:
         log(f"arena ids: {len(out)} from Scryfall (Arena's card database not found; set ARENA_CARD_DB)")
