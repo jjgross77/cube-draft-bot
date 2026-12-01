@@ -51,8 +51,9 @@ class Vocab:
         self.norm = {cardnames.normalize(n): i for i, n in enumerate(self.names) if i}
 
     def get(self, name: str) -> int | None:
-        i = self.id_of.get(name)
-        return i if i is not None else self.norm.get(cardnames.normalize(name))
+        # canonical key first, so an Arena-only rename and its paper card share one id
+        i = self.norm.get(cardnames.normalize(name))
+        return i if i is not None else self.id_of.get(name)
 
     def add(self, name: str) -> int:
         i = self.get(name)
