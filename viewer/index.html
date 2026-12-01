@@ -115,6 +115,29 @@
   #zoom { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: flex; align-items: center; justify-content: center; z-index: 50; cursor: zoom-out; }
   #zoom img { max-width: min(92vw, 488px); max-height: 88vh; border-radius: 18px; }
   #zoom .zt { background: var(--panel); padding: 16px 20px; border-radius: 12px; max-width: 360px; }
+  #zoom .zt p { white-space: pre-line; margin: 8px 0 0; }
+  /* drawn frame for custom cards without an image */
+  .frame { aspect-ratio: 488/680; display: flex; flex-direction: column; padding: 5px; gap: 3px; font-size: 9.5px; line-height: 1.25;
+    border: 3px solid rgba(0,0,0,.55); border-radius: 7px; color: #1d1d1f; }
+  .frame .fhead, .frame .ftype { display: flex; justify-content: space-between; gap: 4px; align-items: center;
+    background: rgba(255,255,255,.7); border-radius: 4px; padding: 2px 4px; }
+  .frame .fname { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .frame .ftype { justify-content: flex-start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .frame .fart { flex: 0 0 30%; border-radius: 4px; background: rgba(0,0,0,.12); display: flex; align-items: center;
+    justify-content: center; font-size: 9px; letter-spacing: .08em; color: rgba(0,0,0,.45); }
+  .frame .ftext { flex: 1; background: rgba(255,255,255,.75); border-radius: 4px; padding: 3px 4px; white-space: pre-line; overflow: hidden; }
+  .frame .fpt { align-self: flex-end; background: rgba(255,255,255,.85); border-radius: 4px; padding: 0 5px; font-weight: 700; }
+  .frame.big { width: min(92vw, 380px); font-size: 15px; padding: 10px; gap: 6px; border-width: 6px; border-radius: 16px; cursor: zoom-out; }
+  .frame.big .fart { font-size: 13px; }
+  .frame.cW { background: #efe6c4; } .frame.cU { background: #a9c9e8; } .frame.cB { background: #a59d98; }
+  .frame.cR { background: #eba58f; } .frame.cG { background: #9fcfa3; } .frame.cM { background: #e2c878; }
+  .frame.cL { background: #cbbfa8; } .frame { background: #c9c9cc; }
+  .cost { display: inline-flex; gap: 1px; flex: none; }
+  .ms { width: 1.25em; height: 1.25em; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+    font-size: .85em; font-weight: 700; background: #cfcac4; color: #222; border: 1px solid rgba(0,0,0,.3); }
+  .ms.W { background: #f8f3d8; } .ms.U { background: #4b8fd0; color: #fff; } .ms.B { background: #3b3533; color: #fff; }
+  .ms.R { background: #df6a4f; color: #fff; } .ms.G { background: #3f9f58; color: #fff; }
+  .badge-custom { position: absolute; bottom: 4px; left: 4px; font-size: 9px; background: #7a4fd0; color: #fff; padding: 0 4px; border-radius: 4px; z-index: 2; }
   .empty { max-width: 640px; margin: 40px auto; }
   .empty code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; }
   form.new { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
@@ -201,10 +224,33 @@ function imgUrl(name, version = "normal") {
   const front = name.split(" // ")[0];
   return "https://api.scryfall.com/cards/named?exact=" + encodeURIComponent(front) + "&format=image&version=" + version;
 }
+function costEl(cost) {
+  return el("span", { class: "cost" }, (cost || "").match(/\{[^}]+\}/g)?.map(sym => {
+    const v = sym.slice(1, -1).toUpperCase();
+    const col = [...v].find(ch => "WUBRG".includes(ch)) || "";
+    if (v.includes("/")) {  // hybrid / phyrexian: split circle, no letters
+      const fill = { W: "#f8f3d8", U: "#4b8fd0", B: "#3b3533", R: "#df6a4f", G: "#3f9f58", P: "#cfcac4", 2: "#cfcac4", C: "#cfcac4" };
+      const [a, b] = v.split("/");
+      return el("span", { class: "ms", title: sym, style: `background:linear-gradient(135deg, ${fill[a] || "#cfcac4"} 50%, ${fill[b] || "#cfcac4"} 50%)` }, a === "2" ? "2" : "");
+    }
+    return el("span", { class: "ms " + col, title: sym }, v);
+  }) || []);
+}
+function frameEl(name, big = false) {
+  const c = cardInfo(name);
+  return el("div", { class: "frame " + colorClass(name) + (big ? " big" : "") },
+    el("div", { class: "fhead" }, el("span", { class: "fname" }, name), costEl(c.mana_cost)),
+    el("div", { class: "fart" }, "CUSTOM CARD"),
+    el("div", { class: "ftype" }, c.type || ""),
+    el("div", { class: "ftext" }, c.text || ""),
+    c.pt ? el("div", { class: "fpt" }, c.pt) : null);
+}
 function cardEl(name) {
   const c = cardInfo(name);
   const d = el("div", { class: "card " + colorClass(name), title: name, onclick: () => zoom(name) });
-  if (showImgs) {
+  if (c.custom) d.append(el("span", { class: "badge-custom" }, "custom"));
+  if (showImgs && c.custom && !c.image) d.append(frameEl(name));
+  else if (showImgs) {
     const img = el("img", { loading: "lazy", alt: name, src: imgUrl(name) });
     img.addEventListener("error", () => d.classList.add("broken"));
     d.append(img);
@@ -217,9 +263,11 @@ function cardEl(name) {
 function zoom(name) {
   const z = $("#zoom"); z.replaceChildren();
   const c = cardInfo(name);
-  if (showImgs) z.append(el("img", { src: imgUrl(name, "large"), alt: name }));
-  else z.append(el("div", { class: "zt" }, el("h2", {}, name), el("div", {}, c.type || ""),
-    el("div", { class: "muted" }, "Mana value " + (c.cmc ?? "?") + (c.elo ? " · ELO " + Math.round(c.elo) : ""))));
+  if (showImgs && c.custom && !c.image) z.append(frameEl(name, true));
+  else if (showImgs) z.append(el("img", { src: imgUrl(name, "large"), alt: name }));
+  else z.append(el("div", { class: "zt" }, el("h2", {}, name, costEl(c.mana_cost)), el("div", {}, c.type || ""),
+    c.text ? el("p", {}, c.text) : null, c.pt ? el("div", {}, el("b", {}, c.pt)) : null,
+    el("div", { class: "muted" }, "Mana value " + (c.cmc ?? "?") + (c.elo ? " · ELO " + Math.round(c.elo) : "") + (c.custom ? " · custom card" : ""))));
   z.hidden = false;
 }
 $("#zoom").addEventListener("click", () => ($("#zoom").hidden = true));

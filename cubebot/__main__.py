@@ -400,6 +400,8 @@ def cmd_sim_cube(args: argparse.Namespace) -> None:
     from cubebot.sim import cube as simcube
     from cubebot.sim.server import CUBES_DIR
 
+    if args.list or args.base or args.custom or args.cubecobra:
+        return _sim_custom_cube(args)
     built = 0
     if args.cube in ("lsv", "all"):
         path = config.RAW_DIR / "cubecobra" / f"{config.CUBE_COBRA_TARGETS['lsv']}.json"
@@ -424,6 +426,46 @@ def cmd_sim_cube(args: argparse.Namespace) -> None:
             print("arena: needs the 17Lands draft file (`download`) and carddict.json (`fetch-cubecobra`)")
     if not built:
         raise SystemExit(1)
+
+
+def _sim_custom_cube(args: argparse.Namespace) -> None:
+    from cubebot.sim import custom
+    from cubebot.sim.cube import Cube
+    from cubebot.sim.server import CUBES_DIR
+
+    if not args.key:
+        raise SystemExit("--key is required with --list/--base/--custom (e.g. --key mycube)")
+    if args.base and args.cubecobra:
+        raise SystemExit("use --base or --cubecobra, not both")
+    base = Cube.load(CUBES_DIR / f"{args.base}.json") if args.base else None
+    if args.cubecobra:  # a Cube Cobra cube (id or short name), custom cards included
+        from cubebot.sim.cube import from_cubecobra_json
+
+        cc = cubecobra.fetch_cube(args.cubecobra, force=args.force)
+        base = from_cubecobra_json(cc, args.key)
+        if not args.name:
+            args.name = base.name
+    names = custom.read_list(Path(args.list)) if args.list else None
+    cards = [c for p in args.custom for c in custom.load_custom_cards(Path(p))]
+    carddict = {}
+    src = config.CUBE_COBRA_EXPORT_DIR / "carddict.json"
+    if names is not None:
+        if src.exists():
+            carddict = cubecobra_export.load_json(src)
+        else:
+            print(f"warning: {src} missing (run fetch-cubecobra); listed real cards will have no details")
+    remove = custom.read_list(Path(args.remove)) if args.remove else []
+    cube, missing = custom.build_cube(args.key, args.name or args.key, base=base, names=names, custom=cards,
+                                      carddict=carddict, remove=remove)
+    path = CUBES_DIR / f"{args.key}.json"
+    cube.save(path)
+    n_custom = sum(c.custom for c in cube.cards)
+    print(f"{args.key}: {len(cube.cards)} cards ({n_custom} custom) -> {path}")
+    if missing:
+        print(f"  {len(missing)} listed card(s) not found (kept without details; define them in a custom file):",
+              ", ".join(missing[:20]) + (" ..." if len(missing) > 20 else ""))
+    if len(cube.cards) < 360:
+        print(f"  note: an 8-seat 3x15 draft needs 360 cards; use simulate --pack-size {len(cube.cards) // 24}")
 
 
 def cmd_simulate(args: argparse.Namespace) -> None:
@@ -508,6 +550,13 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("--holdout-pct", type=int, default=10, help="share of 17Lands drafts to score")
         if name == "sim-cube":
             sp.add_argument("--cube", choices=["lsv", "arena", "all"], default="all")
+            sp.add_argument("--key", help="custom cube key (file name); needed with the options below")
+            sp.add_argument("--name", help="custom cube display name")
+            sp.add_argument("--list", help="cube list: one card name per line (or 'N Name')")
+            sp.add_argument("--base", help="start from an existing sim cube, e.g. lsv")
+            sp.add_argument("--cubecobra", help="start from a Cube Cobra cube (id or short name), custom cards included")
+            sp.add_argument("--custom", action="append", default=[], help="custom cards file (.json or .csv); repeatable")
+            sp.add_argument("--remove", help="file of card names to take out of the cube")
         if name == "simulate":
             sp.add_argument("--cube", default="lsv", help="key of a sim-cube file (lsv, arena)")
             sp.add_argument("--bots", default="cubecobra", help="bot or bots joined by + (cycled over 8 seats)")
