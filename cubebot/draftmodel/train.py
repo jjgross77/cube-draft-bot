@@ -119,7 +119,7 @@ def lane_targets(fp: FrozenPicks, membership_path: Path) -> tuple[np.ndarray, np
 def train(model, fp: FrozenPicks, ix: Index, *, lanes=None, lane_mask=None, epochs: int = 4, batch: int = 4096,
           lr: float = 2e-3, lane_weight: float = 0.2, offset_l2: float = 1e-3, device="cuda", seed: int = 0,
           ckpt_path: Path | None = None, resume: bool = False, stop_after: int | None = None,
-          exclude: np.ndarray | None = None, log=print) -> list[dict]:
+          exclude: np.ndarray | None = None, aux_weight: float = 0.0, log=print) -> list[dict]:
     """Train in place. With ``ckpt_path``, a full checkpoint (model, optimizer, schedule,
     shuffle rng, history) is written atomically after every epoch; ``resume=True``
     continues from it, so a crash or power cut loses at most one epoch."""
@@ -159,6 +159,8 @@ def train(model, fp: FrozenPicks, ix: Index, *, lanes=None, lane_mask=None, epoc
                 loss = loss + lane_weight * -(b["lanes"][lm] * F.log_softmax(lane_logits[lm], 1)).sum(1).mean()
             if model.use_offsets:
                 loss = loss + offset_l2 * model.offset_l2()
+            if aux_weight and hasattr(model, "aux_loss"):
+                loss = loss + aux_weight * model.aux_loss(b)
             opt.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
