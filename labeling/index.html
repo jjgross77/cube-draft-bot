@@ -97,6 +97,9 @@
   .choiceA.on { background: var(--a); color: #fff; } .choiceB.on { background: var(--b); color: #fff; }
   .choiceC.on { background: var(--close); color: #fff; }
   #save { font-weight: 650; padding: 10px 16px; border-color: var(--accent); }
+  .editing { max-width: 1500px; margin: 0 auto 8px; padding: 6px 10px; border-radius: 6px; background: #fff3cd; color: #5c4400; }
+  .editing button { margin-left: 8px; }
+  #goto { max-width: 220px; }
   .keys { font-size: 12px; max-width: 1500px; margin: 6px auto 0; }
 </style>
 </head>
@@ -105,6 +108,7 @@
   <h1>Deck Duel</h1>
   <span id="batchName" class="muted"></span>
   <span id="progress" class="muted"></span>
+  <select id="goto" title="Jump to any pair, including ones you already saved, to change the pick or notes (keys [ and ])" hidden></select>
   <span class="grow"></span>
   <label class="filebtn">Open batch…<input type="file" id="file" accept=".json,application/json"></label>
   <button id="toggleLayout" title="Show the decks one above the other, so cards are about twice as big (key: v)">Stack decks</button>
@@ -129,7 +133,7 @@
     <button id="undo" disabled>Undo <span class="muted">(u)</span></button>
     <span id="prev" class="prev muted"></span>
   </div>
-  <div id="keys" class="keys muted" hidden>Keys: n notes · z / x / c = A better / B better / too close (optional) · Enter save &amp; next · u undo · r ratings (1-5 rate, ↑↓ ←→ move, Backspace clear) · v stack/side-by-side · s sideboards · hover a card to enlarge it</div>
+  <div id="keys" class="keys muted" hidden>Keys: n notes · z / x / c = A better / B better / too close (optional) · Enter save &amp; next · u undo · [ ] previous / next pair (edit saved ones) · r ratings (1-5 rate, ↑↓ ←→ move, Backspace clear) · v stack/side-by-side · s sideboards · hover a card to enlarge it</div>
 </footer>
 <div id="zoom" hidden><img alt=""></div>
 <img id="preview" alt="" hidden>
@@ -144,6 +148,7 @@
   let showImgs = true;
   let draft = null;          // ratings mode: {id, choice, ratings: {a: {...}, b: {...}}} for the current item
   let cursor = { side: "a", row: 0 };
+  let viewing = null;        // id of a pair opened from "Go to pair" (may already be labeled); null = the queue
   const OVERALL = { key: "overall", label: "Overall", hint: "optional" };
   // 3 = fine, typical for a decent cube deck. Anchors per attribute, shown under the highlighted row.
   const RUBRIC = {
@@ -293,6 +298,7 @@
     if (!data || !Array.isArray(data.items) || !data.batch) { alert("That file is not a batch."); return; }
     batch = data;
     labels = store.get("labels:" + batch.batch, []);
+    viewing = null;
     const allNames = [];
     data.items.forEach((it) => ["a", "b"].forEach((k) => it[k] && [].concat(it[k].cards || [], it[k].sideboard || []).forEach((c) => allNames.push(c.name))));
     namesReady.then(() => resolveAll(allNames)).then(() => { if (batch === data) render(); });
@@ -310,8 +316,39 @@
   }
 
   function current() {
+    if (viewing) { const v = batch.items.find((it) => it.id === viewing); if (v) return v; viewing = null; }
     const done = new Set(labels.map((l) => l.id));
     return batch.items.find((it) => !done.has(it.id)) || null;
+  }
+
+  function labelFor(id) { return labels.find((l) => l.id === id) || null; }
+
+  // Jump to any pair. A saved pair opens with its pick, ratings and notes filled in; saving it again
+  // replaces that label in place. Choosing the "next unlabeled" entry (or saving) goes back to the queue.
+  function goTo(id) {
+    if (rated() && draft) saveDraft();
+    viewing = id || null;
+    draft = null;
+    render();
+  }
+
+  function step(delta) {
+    const it = current(), i = it ? batch.items.indexOf(it) : batch.items.length;
+    const j = Math.max(0, Math.min(batch.items.length - 1, i + delta));
+    goTo(batch.items[j].id);
+  }
+
+  function gotoOptions(it) {
+    const sel = $("#goto");
+    const short = (id) => id.split("-").pop();
+    const opts = ['<option value="">Next unlabeled</option>'].concat(batch.items.map((x, i) => {
+      const l = labelFor(x.id);
+      const tag = l ? (l.choice ? ({A: "A", B: "B", close: "close"}[l.choice]) : "no pick") : "—";
+      return '<option value="' + esc(x.id) + '">Pair ' + (i + 1) + " (" + esc(short(x.id)) + ") · " + tag + "</option>";
+    }));
+    sel.innerHTML = opts.join("");
+    sel.value = viewing && it ? it.id : "";
+    sel.hidden = false;
   }
 
   function render() {
@@ -325,6 +362,7 @@
     const last = labels[labels.length - 1];
     $("#prev").textContent = last ? "Last: " + last.id.split("-").pop() + (last.choice ? " → " + ({A: "A", B: "B", close: "too close"}[last.choice]) : " saved") : "";
     const it = current();
+    gotoOptions(it);
     document.querySelectorAll(".choice").forEach((b) => (b.disabled = !it));
     if (!it) {
       main.innerHTML = '<div class="done"><h2>Batch done</h2><p class="muted">Export your labels and send the file over.</p></div>';
@@ -332,12 +370,22 @@
     }
     const fresh = !draft || draft.id !== it.id;
     if (fresh) {
-      draft = store.get("draft:" + batch.batch + ":" + it.id, null) || { id: it.id, choice: null, ratings: { a: {}, b: {} } };
+      const saved = labelFor(it.id);
+      draft = store.get("draft:" + batch.batch + ":" + it.id, null)
+        || (saved ? { id: it.id, choice: saved.choice || null, ratings: saved.ratings || { a: {}, b: {} }, reason: saved.reason || "" }
+                  : { id: it.id, choice: null, ratings: { a: {}, b: {} } });
       cursor = { side: "a", row: 0 };
       shownAt = performance.now();
       $("#reason").value = draft.reason || "";
     }
     main.innerHTML = "";
+    const savedLabel = labelFor(it.id);
+    if (savedLabel) {
+      main.insertAdjacentHTML("beforeend", '<div class="editing">Editing pair ' + (batch.items.indexOf(it) + 1)
+        + ", already saved" + (savedLabel.choice ? " as <b>" + esc({A: "A better", B: "B better", close: "too close"}[savedLabel.choice]) + "</b>" : " with <b>no pick</b>")
+        + '. Saving replaces it. <button type="button" id="backToQueue">Back to next unlabeled</button></div>');
+      $("#backToQueue").addEventListener("click", () => goTo(null));
+    }
     if (it.archetype) {
       const a = it.archetype;
       main.insertAdjacentHTML("beforeend", '<div class="arch">' + (a.same === "lane"
@@ -465,12 +513,24 @@
   function saveItem() {
     const it = current();
     if (!it || !draft) return;
-    labels.push({ id: it.id, choice: draft.choice, reason: $("#reason").value.trim(), ratings: draft.ratings,
+    putLabel({ id: it.id, choice: draft.choice, reason: $("#reason").value.trim(), ratings: draft.ratings,
       timestamp: new Date().toISOString(), ms: Math.round(performance.now() - shownAt) });
-    store.set("labels:" + batch.batch, labels);
     try { localStorage.removeItem(STORE + "draft:" + batch.batch + ":" + it.id); } catch {}
     draft = null;
+    viewing = null;
     render();
+  }
+
+  // Add a label, or replace the existing one for the same pair (keeping its place in the list and
+  // adding up the time spent across visits).
+  function putLabel(l) {
+    const i = labels.findIndex((x) => x.id === l.id);
+    if (i < 0) { labels.push(l); }
+    else {
+      const old = labels[i];
+      labels[i] = Object.assign({}, l, { timestamp: old.timestamp, edited: l.timestamp, ms: (old.ms || 0) + (l.ms || 0) });
+    }
+    store.set("labels:" + batch.batch, labels);
   }
 
   function cardEl(c) {
@@ -511,9 +571,10 @@
   function choose(choice) {
     const it = current();
     if (!it) return;
-    labels.push({ id: it.id, choice, reason: $("#reason").value.trim(),
+    putLabel({ id: it.id, choice, reason: $("#reason").value.trim(),
       timestamp: new Date().toISOString(), ms: Math.round(performance.now() - shownAt) });
-    store.set("labels:" + batch.batch, labels);
+    viewing = null;
+    draft = null;
     render();
   }
 
@@ -521,6 +582,7 @@
     if (!labels.length) return;
     const l = labels.pop();
     store.set("labels:" + batch.batch, labels);
+    viewing = null;
     if (rated()) {
       draft = { id: l.id, choice: l.choice || null, ratings: l.ratings || { a: {}, b: {} }, reason: l.reason || "" };
       cursor = { side: "a", row: 0 };
@@ -545,6 +607,7 @@
   document.querySelectorAll(".choice").forEach((b) => b.addEventListener("click",
     () => (rated() ? toggleChoice(b.dataset.choice) : choose(b.dataset.choice))));
   $("#save").addEventListener("click", saveItem);
+  $("#goto").addEventListener("change", (e) => { goTo(e.target.value); e.target.blur(); });
   $("#reason").addEventListener("input", () => { if (rated()) saveDraft(); });
   $("#reason").addEventListener("keydown", (e) => {
     if (rated() && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveItem(); e.target.blur(); }
@@ -571,6 +634,8 @@
       if (e.key === "Escape") e.target.blur();
       return;
     }
+    if (e.key === "[" && batch) { step(-1); return; }
+    if (e.key === "]" && batch) { step(1); return; }
     if ((e.key === "u" && !e.ctrlKey) || (e.key === "z" && (e.ctrlKey || e.metaKey))) { undo(); return; }
     if (rated()) {
       if (!current() || !draft) return;
