@@ -18,6 +18,7 @@
     python -m cubebot lanes               # archetype lanes across both cubes + report
     python -m cubebot model-data          # pick datasets with seat history for our draft model
     python -m cubebot train-model         # train + evaluate our draft model vs Cube Cobra's
+    python -m cubebot retrain             # production retrain on Arena + LSV + Vintage + Synergy picks (v2/)
     python -m cubebot lane-roles          # enabler/payoff balance, interaction, finishers, mana, fixing
     python -m cubebot train-outcome       # deck -> win rate model + held-out evaluation
     python -m cubebot evaluate-pods       # simulated pods, ours vs Cube Cobra, scored by the evaluators
@@ -377,7 +378,8 @@ def cmd_card_features(args: argparse.Namespace) -> None:
     emb = cf.embed_texts([r["text"] for r in rows])
     df = pd.DataFrame(rows)
     df["embedding"] = list(emb.astype("float32"))
-    out = config.DERIVED_DIR / "card_features.parquet"
+    out = Path(args.out) if args.out else config.DERIVED_DIR / "card_features.parquet"
+    out.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(out)
     print(f"wrote {len(df)} cards x {emb.shape[1]}-d embeddings, {sum(bool(t) for t in df.tags)} with tags -> {out}")
 
@@ -529,6 +531,17 @@ def cmd_train_model(args: argparse.Namespace) -> None:
           f"copy it to model_full.pt to make it the bot's model")
 
 
+def cmd_retrain(args: argparse.Namespace) -> None:
+    from cubebot.draftmodel import retrain
+
+    if args.promote:
+        retrain.promote()
+        return
+    res = retrain.run(_raw_17l("draft"), rebuild=args.rebuild, resume=not args.fresh)
+    print(json.dumps(res["sets"], indent=1))
+    print("no worse on Arena and LSV:", res["no_worse_on_arena_and_lsv"], "| promote with: retrain --promote")
+
+
 def _iso(ms: int | None) -> str | None:
     import datetime
     return None if ms is None else datetime.datetime.fromtimestamp(ms / 1000, datetime.timezone.utc).isoformat()
@@ -670,6 +683,7 @@ def main(argv: list[str] | None = None) -> None:
         ("lanes", cmd_lanes),
         ("model-data", cmd_model_data),
         ("train-model", cmd_train_model),
+        ("retrain", cmd_retrain),
         ("unseen-cards", cmd_unseen_cards),
         ("model-report", cmd_model_report),
         ("lane-roles", cmd_lane_roles),
@@ -734,6 +748,10 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("--epochs", type=int, default=8)
             sp.add_argument("--dim", type=int, default=128)
             sp.add_argument("--dropout", type=float, default=0.15)
+        if name == "retrain":
+            sp.add_argument("--rebuild", action="store_true", help="rebuild v2 picks even if they exist")
+            sp.add_argument("--fresh", action="store_true", help="ignore v2 training checkpoints")
+            sp.add_argument("--promote", action="store_true", help="make the v2 model the deployed one")
         if name == "train-model":
             sp.add_argument("--epochs", type=int, default=4)
             sp.add_argument("--no-ablations", action="store_true", help="train only the full model")
@@ -746,6 +764,8 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("--functions", type=int, default=60, help="card-function clusters")
         if name == "card-features":
             sp.add_argument("--no-tags", action="store_true", help="skip Scryfall Tagger tag queries")
+            sp.add_argument("--out", help="write here instead of data/derived/card_features.parquet "
+                                          "(e.g. for a retrain that must not disturb the deployed model)")
         if name == "score-labels":
             sp.add_argument("files", nargs="+", help="labels_*.json exported from the page")
         if name == "baseline":
