@@ -18,6 +18,7 @@
     python -m cubebot lanes               # archetype lanes across both cubes + report
     python -m cubebot model-data          # pick datasets with seat history for our draft model
     python -m cubebot train-model         # train + evaluate our draft model vs Cube Cobra's
+    python -m cubebot lane-roles          # enabler/payoff balance, interaction, finishers, mana, fixing
 """
 
 from __future__ import annotations
@@ -332,6 +333,25 @@ def cmd_model_data(args: argparse.Namespace) -> None:
     build(_raw_17l("draft"))
 
 
+def cmd_lane_roles(args: argparse.Namespace) -> None:
+    from cubebot import lane_roles_run
+
+    from cubebot import lane_roles_report as lrr
+
+    res = lane_roles_run.run(_raw_17l("game"))
+    report = config.ROOT / "labeling" / "lanes_report.html"
+    if report.exists():
+        report.write_text(lrr.inject(report.read_text(encoding="utf-8"), res), encoding="utf-8")
+        print(f"updated {report}")
+    lanes_json = json.loads((config.DERIVED_DIR / "lanes.json").read_text(encoding="utf-8"))
+    model_md = config.DERIVED_DIR / "draftmodel" / "comparison.md"
+    md = lrr.guide_findings(res, lanes_json, model_md.read_text(encoding="utf-8") if model_md.exists() else None)
+    for out in (config.DERIVED_DIR / "guide_findings.md", config.ROOT / "docs" / "guide_findings.md"):
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(md, encoding="utf-8")
+    print(f"wrote {config.ROOT / 'docs' / 'guide_findings.md'}")
+
+
 def cmd_model_report(args: argparse.Namespace) -> None:
     from cubebot.draftmodel import report
     from cubebot.draftmodel.run import OUT
@@ -440,6 +460,7 @@ def main(argv: list[str] | None = None) -> None:
         ("model-data", cmd_model_data),
         ("train-model", cmd_train_model),
         ("model-report", cmd_model_report),
+        ("lane-roles", cmd_lane_roles),
     ]:
         sp = sub.add_parser(name)
         sp.add_argument("--force", action="store_true", help="re-download even if cached")
