@@ -83,6 +83,15 @@
     font-size: 14px; }
   .arch b { font-weight: 650; }
   .ratings { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 4px; }
+  .judge { margin-top: 10px; padding: 8px 10px; border: 1px dashed #b9a6e0; border-radius: 6px; background: #f7f3ff; font-size: 13px; }
+  .judge h3 { margin: 0 0 6px; font-size: 13px; }
+  .judge .jrow { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+  .judge .jrow span.t { flex: 1; }
+  .judge .bad { color: #a11; } .judge .good { color: #176c2e; }
+  .judge button.v { padding: 0 6px; font-size: 12px; line-height: 18px; opacity: .55; }
+  .judge button.v.on { opacity: 1; font-weight: bold; outline: 2px solid currentColor; }
+  .judgecall { max-width: 1500px; margin: 8px auto; padding: 6px 10px; border-radius: 6px; background: #efe8ff; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .judgecall.hiddenTake { background: #f1f1f1; color: #666; }
   .rrow { display: grid; grid-template-columns: minmax(110px, 1.1fr) repeat(5, minmax(30px, 40px)); gap: 4px; align-items: center;
     border-radius: 8px; padding: 2px 4px; cursor: pointer; }
   .rrow.active { outline: 2px solid var(--accent); }
@@ -133,7 +142,7 @@
     <button id="undo" disabled>Undo <span class="muted">(u)</span></button>
     <span id="prev" class="prev muted"></span>
   </div>
-  <div id="keys" class="keys muted" hidden>Keys: n notes · z / x / c = A better / B better / too close (optional) · Enter save &amp; next · u undo · [ ] previous / next pair (edit saved ones) · r ratings (1-5 rate, ↑↓ ←→ move, Backspace clear) · v stack/side-by-side · s sideboards · hover a card to enlarge it</div>
+  <div id="keys" class="keys muted" hidden>Keys: n notes · z / x / c = A better / B better / too close (optional) · Enter save &amp; next · u undo · [ ] previous / next pair (edit saved ones) · j peek at the bot's take · r ratings (1-5 rate, ↑↓ ←→ move, Backspace clear) · v stack/side-by-side · s sideboards · hover a card to enlarge it</div>
 </footer>
 <div id="zoom" hidden><img alt=""></div>
 <img id="preview" alt="" hidden>
@@ -192,6 +201,7 @@
   let stacked = store.get("stacked", false);
   let showSb = store.get("sideboard", false);
   let showRatings = store.get("showRatings", false);
+  let revealJudge = false;   // the bot's take stays hidden until you've made your own call (or press j)
   const applyLayout = () => { document.body.classList.toggle("stacked", stacked); $("#toggleLayout").textContent = stacked ? "Side by side" : "Stack decks"; };
   applyLayout();
 
@@ -372,11 +382,14 @@
     if (fresh) {
       const saved = labelFor(it.id);
       draft = store.get("draft:" + batch.batch + ":" + it.id, null)
-        || (saved ? { id: it.id, choice: saved.choice || null, ratings: saved.ratings || { a: {}, b: {} }, reason: saved.reason || "" }
+        || (saved ? { id: it.id, choice: saved.choice || null, ratings: saved.ratings || { a: {}, b: {} }, reason: saved.reason || "",
+                      critique: saved.critique ? JSON.parse(JSON.stringify(saved.critique)) : undefined }
                   : { id: it.id, choice: null, ratings: { a: {}, b: {} } });
       cursor = { side: "a", row: 0 };
       shownAt = performance.now();
       $("#reason").value = draft.reason || "";
+      revealJudge = false;
+      if (!draft.critique) draft.critique = { call: null, marks: {} };
     }
     main.innerHTML = "";
     const savedLabel = labelFor(it.id);
@@ -394,10 +407,78 @@
     }
     const wrap = document.createElement("div");
     wrap.className = "decks " + (showImgs ? "imgs" : "noimgs");
-    wrap.append(deckEl("A", it.a), deckEl("B", it.b));
+    const da = deckEl("A", it.a), db = deckEl("B", it.b);
+    if (it.judge && rated() && judgeShown()) { da.append(judgeEl("a", it.judge.a)); db.append(judgeEl("b", it.judge.b)); }
+    wrap.append(da, db);
+    if (it.judge && rated()) main.append(judgeCallEl(it.judge));
     main.append(wrap);
     document.querySelectorAll(".choice").forEach((b) => b.classList.toggle("on", rated() && draft.choice === b.dataset.choice));
     if (fresh) window.scrollTo(0, 0);
+  }
+
+  // ---- The bot's take: the deck judge's call, per-deck scores, flags and key cards, which you can
+  // agree or disagree with. Hidden until you've picked A / B / too close (or pressed j), so it
+  // doesn't anchor your own call. Marks are saved in the label as `critique`.
+  function judgeShown() { return revealJudge || !!(draft && draft.choice); }
+
+  function mark(key, v) {
+    const m = draft.critique.marks;
+    m[key] = m[key] === v ? undefined : v;
+    if (m[key] === undefined) delete m[key];
+    saveDraft(); render();
+  }
+
+  function voteBtns(key, cur) {
+    const wrap = document.createElement("span");
+    [["agree", "✓", "Agree"], ["disagree", "✗", "Disagree"]].forEach(([v, sym, title]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "v" + (cur === v ? " on" : ""); b.textContent = sym; b.title = title;
+      b.addEventListener("click", () => key === "call" ? setCall(v) : mark(key, v));
+      wrap.append(b);
+    });
+    return wrap;
+  }
+
+  function setCall(v) { draft.critique.call = draft.critique.call === v ? null : v; saveDraft(); render(); }
+
+  function judgeCallEl(j) {
+    const el = document.createElement("div");
+    if (!judgeShown()) {
+      el.className = "judgecall hiddenTake";
+      el.innerHTML = "Bot's take is hidden until you make your call (z / x / c), or press <kbd>j</kbd> to peek.";
+      return el;
+    }
+    el.className = "judgecall";
+    const name = {A: "A is better", B: "B is better", close: "too close to call"}[j.call] || j.call;
+    const conf = j.p_a != null ? " (" + Math.round(100 * Math.max(j.p_a, 1 - j.p_a)) + "% confident)" : "";
+    el.innerHTML = "<b>Bot's call:</b> " + esc(name) + esc(conf) + (j.summary ? ' <span class="muted">· ' + esc(j.summary) + "</span>" : "");
+    el.append(voteBtns("call", draft.critique.call));
+    const hint = document.createElement("span");
+    hint.className = "muted";
+    hint.textContent = "Mark anything below you agree (✓) or disagree (✗) with; explain in the notes.";
+    el.append(hint);
+    return el;
+  }
+
+  function judgeEl(side, d) {
+    const el = document.createElement("div");
+    el.className = "judge";
+    if (!d) return el;
+    const m = draft.critique.marks;
+    el.innerHTML = "<h3>Bot's take" + (d.win_rate != null ? " · predicted win rate " + Math.round(100 * d.win_rate) + "%" : "") + "</h3>";
+    const row = (key, cls, text) => {
+      const r = document.createElement("div");
+      r.className = "jrow";
+      r.innerHTML = '<span class="t ' + cls + '">' + text + "</span>";
+      r.append(voteBtns(key, m[key]));
+      el.append(r);
+    };
+    Object.entries(d.scores || {}).forEach(([k, v]) =>
+      row(side + ":score:" + k, "", esc(k) + ": <b>" + esc(typeof v === "number" ? v.toFixed(1) : v) + "</b>" + (d.score_notes && d.score_notes[k] ? ' <span class="muted">' + esc(d.score_notes[k]) + "</span>" : "")));
+    (d.flags || []).forEach((f) => row(side + ":flag:" + f.id, f.sev === "good" ? "good" : "bad", (f.sev === "good" ? "+ " : "− ") + esc(f.text)));
+    (d.key_cards || []).forEach((c) => row(side + ":card:" + c.name, c.pts >= 0 ? "good" : "bad",
+      esc(c.name) + " <span class=muted>(" + (c.pts >= 0 ? "+" : "") + c.pts.toFixed(2) + " pts" + (c.why ? ", " + esc(c.why) : "") + ")</span>"));
+    return el;
   }
 
   function deckEl(side, deck) {
@@ -513,7 +594,8 @@
   function saveItem() {
     const it = current();
     if (!it || !draft) return;
-    putLabel({ id: it.id, choice: draft.choice, reason: $("#reason").value.trim(), ratings: draft.ratings,
+    const crit = draft.critique && (draft.critique.call || Object.keys(draft.critique.marks).length) ? draft.critique : undefined;
+    putLabel({ id: it.id, choice: draft.choice, reason: $("#reason").value.trim(), ratings: draft.ratings, critique: crit,
       timestamp: new Date().toISOString(), ms: Math.round(performance.now() - shownAt) });
     try { localStorage.removeItem(STORE + "draft:" + batch.batch + ":" + it.id); } catch {}
     draft = null;
@@ -584,7 +666,8 @@
     store.set("labels:" + batch.batch, labels);
     viewing = null;
     if (rated()) {
-      draft = { id: l.id, choice: l.choice || null, ratings: l.ratings || { a: {}, b: {} }, reason: l.reason || "" };
+      draft = { id: l.id, choice: l.choice || null, ratings: l.ratings || { a: {}, b: {} }, reason: l.reason || "",
+                critique: l.critique || { call: null, marks: {} } };
       cursor = { side: "a", row: 0 };
       shownAt = performance.now();
     }
@@ -641,6 +724,7 @@
       if (!current() || !draft) return;
       if (e.key === "n") { e.preventDefault(); $("#reason").focus(); return; }
       if (e.key === "r") { toggleRatings(); return; }
+      if (e.key === "j") { revealJudge = !revealJudge; render(); return; }
       if (!showRatings && /^[1-5]$|^Arrow|^Backspace$|^Delete$/.test(e.key)) return;
       if (/^[1-5]$/.test(e.key)) setRating(+e.key, true);
       else if (e.key === "Backspace" || e.key === "Delete") setRating(null, false);
