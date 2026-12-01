@@ -106,6 +106,15 @@
   .pip.G { background: var(--pG); } .pip.C { background: var(--pC); }
   details summary { cursor: pointer; font-weight: 600; }
   .hidden { display: none !important; }
+  .picks { display: grid; gap: 4px; }
+  .prow { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr) 90px 70px; gap: 8px; align-items: center;
+    padding: 5px 8px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); font-size: 13px; }
+  .prow .pp { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .prow .v { font-weight: 600; font-size: 12px; text-align: center; border-radius: 10px; padding: 1px 6px; }
+  .v.good { color: var(--good); } .v.fine { color: var(--muted); } .v.questionable { color: var(--warn); } .v.mistake { color: var(--bad); }
+  .prow .ls { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .prow .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 640px) { .prow { grid-template-columns: 44px minmax(0,1fr) 80px; } .prow .alt, .prow .ls { display: none; } }
   .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent);
     border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -114,12 +123,14 @@
 <body>
 <header>
   <h1>Deck Review</h1>
+  <div class="tabs" style="margin:0"><button id="modeDeck" class="on">Deck</button><button id="modeDraft">Draft</button></div>
   <span class="muted small">Arena Powered Cube · ratings from 17Lands data</span>
   <span class="grow"></span>
   <label class="small muted">Cube <select id="cube"></select></label>
   <span id="engine" class="small muted"></span>
 </header>
 <main>
+  <div id="deckMode" style="display:grid; gap:14px">
   <section class="two">
     <div class="panel">
       <div class="tabs">
@@ -181,6 +192,31 @@
       <details style="margin-top:14px"><summary>Sideboard</summary><div id="side" class="deckcols" style="margin-top:10px"></div></details>
     </div>
   </section>
+  </div>
+
+  <div id="draftMode" class="hidden" style="display:grid; gap:14px">
+    <section class="two">
+      <div class="panel">
+        <h2>Your draft</h2>
+        <p class="small muted" style="margin:0 0 8px">Upload or paste a draft log (JSON). Arena Player.log support is coming.</p>
+        <div class="row" style="margin-bottom:8px"><label class="filebtn">Choose a file<input id="draftFile" type="file" accept=".json,.log,.txt"></label>
+          <span id="draftFileName" class="small muted"></span></div>
+        <textarea id="draftText" spellcheck="false" style="min-height:140px" placeholder='{"picks": [...]}'></textarea>
+        <div class="row" style="margin-top:8px"><button id="draftGo" class="primary">Review draft</button>
+          <span id="draftStatus" class="status small muted"></span></div>
+      </div>
+      <div class="panel">
+        <h2>Summary</h2>
+        <div id="draftSummary" class="muted">Load a draft and press Review.</div>
+      </div>
+    </section>
+    <section id="draftResults" class="hidden" style="display:grid; gap:14px">
+      <div class="panel"><h2>Biggest misses</h2><div id="misses" class="swaps"></div></div>
+      <div class="panel"><h2>Every pick</h2>
+        <p class="small muted" style="margin:0 0 8px">Points are 17Lands games-in-hand win rate, adjusted for how well the card fits the colors you were in at that point.</p>
+        <div id="pickList" class="picks"></div></div>
+    </section>
+  </div>
 </main>
 
 <script>
@@ -197,6 +233,7 @@ const ServerEngine = {
   name: "server",
   async review(body) { return post("api/review", body); },
   async read(body) { return post("api/read", body); },
+  async draft(body) { return post("api/draft", body); },
 };
 async function post(url, body) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -237,6 +274,17 @@ def review_json(body):
     r = RV.review(main, side, cube=b.get("cube") or None)
     r["unparsed_lines"] = bad
     return json.dumps(r)
+from cubebot.review import draftlog
+from cubebot.review.draft import review_draft
+def draft_json(body):
+    b = json.loads(body)
+    try:
+        d = draftlog.parse(b.get("text", ""), int(b.get("seat") or 0))
+    except ValueError as e:
+        return json.dumps({"error": str(e)})
+    r = review_draft(d, RV)
+    r["source"] = d["source"]
+    return json.dumps(r)
 `);
   const metaJ = JSON.parse(meta);
   info.cubes = Object.fromEntries(Object.entries(metaJ.cubes || {}).map(([k, v]) => [k, v.name]));
@@ -249,6 +297,11 @@ def review_json(body):
       return j;
     },
     async read(body) { return post(config.vision_url, body); },
+    async draft(body) {
+      const j = JSON.parse(py.globals.get("draft_json")(JSON.stringify(body)));
+      if (j.error) throw new Error(j.error);
+      return j;
+    },
   };
 }
 
@@ -457,6 +510,63 @@ function renderDeck(r) {
     return `<span class="pill"><span class="pip ${col}"></span>${k} ${esc(n)}</span>`;
   }).join("") + `<span class="pill muted">${m.lands} lands · ${m.spells} spells · colors ${esc(m.colors || "-")}${m.splash_colors ? " (splash " + esc(m.splash_colors) + ")" : ""}</span>`;
   $("side").innerHTML = columns(r.deck.side, r);
+}
+
+// ------------------------------------------------------------------ draft review
+$("modeDeck").onclick = () => mode("deck");
+$("modeDraft").onclick = () => mode("draft");
+function mode(m) {
+  $("modeDeck").classList.toggle("on", m === "deck"); $("modeDraft").classList.toggle("on", m === "draft");
+  $("deckMode").classList.toggle("hidden", m !== "deck"); $("draftMode").classList.toggle("hidden", m !== "draft");
+  document.querySelector("h1").textContent = m === "deck" ? "Deck Review" : "Draft Review";
+  try { history.replaceState(null, "", m === "draft" ? "#draft" : "#"); } catch {}
+}
+if (location.hash === "#draft") mode("draft");
+$("draftFile").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  $("draftFileName").textContent = f.name;
+  $("draftText").value = await f.text();
+};
+$("draftGo").onclick = async () => {
+  if (!engine) return;
+  const text = $("draftText").value.trim();
+  if (!text) { $("draftStatus").innerHTML = '<span class="err">Load a draft log first.</span>'; return; }
+  $("draftStatus").innerHTML = '<span class="spinner"></span>Reviewing…';
+  $("draftGo").disabled = true;
+  await new Promise((r) => setTimeout(r, 20));
+  try { renderDraft(await engine.draft({ text })); $("draftStatus").textContent = ""; }
+  catch (e) { $("draftStatus").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  finally { $("draftGo").disabled = false; }
+};
+const pts = (x) => (x * 100).toFixed(1);
+function renderDraft(r) {
+  const s = r.summary, v = s.verdicts;
+  const pips = (cols) => [...(cols || "")].map((c) => `<span class="pip ${c}"></span>`).join("");
+  $("draftSummary").innerHTML = `
+    <div class="overall">
+      <div class="grade">${esc(s.grade)}</div>
+      <div><span class="big">${Math.round(s.agreement * 100)}%</span> <span class="muted">of picks were the top card</span>
+        <div class="small muted">Gave up ${pts(s.mean_loss)} points per pick on average, ${s.picks} picks.</div></div>
+      <div class="small">${v.good} good · ${v.fine} fine · <span style="color:var(--warn)">${v.questionable} questionable</span> ·
+        <span style="color:var(--bad)">${v.mistake} mistakes</span></div>
+    </div>
+    <div class="small" style="margin-top:12px">Ended in ${pips(s.main_colors)} <b>${esc(s.main_colors || "?")}</b>.
+      ${s.open_colors ? `Open colors (strong cards still there at picks 5-9): ${pips(s.open_colors)} <b>${esc(s.open_colors)}</b>.` : "No color looked clearly open."}
+      ${s.open_colors && s.main_colors && ![...s.main_colors].some((c) => s.open_colors.includes(c)) ? " You weren't in any of them." : ""}</div>
+    <p class="small muted" style="margin:10px 0 0">Scored by ${esc(r.scorer)}.</p>`;
+  $("draftResults").classList.remove("hidden");
+  const m = r.biggest_misses;
+  $("misses").innerHTML = m.length ? m.map((x) => `
+    <div class="swap">${mini(x.picked, "out", r)}${mini(x.best, "in", r)}
+      <div><div>P${x.pack_no + 1}p${x.pick_no}: took <b>${esc(x.picked)}</b> over <b>${esc(x.best)}</b></div>
+        <div class="small muted">ranked ${x.rank} of ${x.of}${x.bot_pick ? ` · draft bot: ${esc(x.bot_pick)}` : ""}</div></div>
+      <div class="gain" style="color:var(--bad)">−${pts(x.loss)} pts</div></div>`).join("")
+    : `<p class="muted" style="margin:0">No pick gave up more than 1.5 points. Clean draft.</p>`;
+  $("pickList").innerHTML = r.picks.map((x) => `
+    <div class="prow"><span class="pp">P${x.pack_no + 1}p${x.pick_no}</span>
+      <span class="nm" title="${esc(x.picked)}">${esc(x.picked)}</span>
+      <span class="nm alt muted" title="${esc(x.best)}">${x.best !== x.picked ? "best: " + esc(x.best) : ""}</span>
+      <span class="v ${x.verdict}">${x.verdict}</span><span class="ls">${x.loss > 0.0005 ? "−" + pts(x.loss) : ""}</span></div>`).join("");
 }
 
 init();

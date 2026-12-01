@@ -5,6 +5,7 @@ Local server routes:
     GET  /                  review/index.html
     GET  /api/info          engine, whether screenshot reading is set up, cube lists
     POST /api/review        {"text": "<Arena export>"} or {"main": {...}, "side": {...}}, optional "cube"
+    POST /api/draft         {"text": "<draft log>", "seat"} -> per-pick ratings and a summary
     POST /api/read          {"images": [{"media_type", "data" (base64)}], "cube"} -> deck list (Claude vision)
     GET  /data/<file>       the review bundle (data/derived/review_bundle)
     GET  /py/<path>         the Python modules the static site runs in the browser (Pyodide)
@@ -33,7 +34,7 @@ PKG = config.ROOT / "cubebot"
 PY_FILES = [
     "__init__.py", "config.py", "cards.py", "deckfeatures.py", "lanes.py",
     "evaluators/__init__.py", "evaluators/context.py", "evaluators/outcome.py",
-    "review/__init__.py", "review/core.py", "review/trees.py",
+    "review/__init__.py", "review/core.py", "review/trees.py", "review/draft.py", "review/draftlog.py",
     "resources/__init__.py", "resources/card_aliases.json",
 ]
 DATA_FILES = ["cards.json", "model.json", "meta.json", "images.json"]
@@ -81,6 +82,17 @@ class App:
         res = rv.review(main, side, cube=body.get("cube") or None)
         res["unparsed_lines"] = bad
         return res
+
+    def draft(self, body: dict) -> dict:
+        from cubebot.review import draftlog
+        from cubebot.review.draft import model_scorer, review_draft
+
+        d = draftlog.parse(body.get("text", ""), int(body.get("seat") or 0))
+        if not hasattr(self, "_model"):
+            self._model = model_scorer() if os.environ.get("REVIEW_DRAFT_MODEL", "1") != "0" else None
+        r = review_draft(d, self.reviewer, model=self._model)
+        r["source"] = d["source"]
+        return r
 
     def read(self, body: dict) -> dict:
         from cubebot.review import vision
@@ -146,6 +158,8 @@ def make_handler(app: App):
                 body = json.loads(self.rfile.read(n) or b"{}")
                 if path == "/api/review":
                     return self._json(200, app.review(body))
+                if path == "/api/draft":
+                    return self._json(200, app.draft(body))
                 if path == "/api/read":
                     return self._json(200, app.read(body))
                 return self._json(404, {"error": "not found"})
