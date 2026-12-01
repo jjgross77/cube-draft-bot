@@ -379,6 +379,13 @@ def cmd_evaluate_pods(args: argparse.Namespace) -> None:
     print(json.dumps(res, indent=1))
 
 
+def cmd_cube_report(args: argparse.Namespace) -> None:
+    from cubebot import cube_report
+
+    res = cube_report.run(args.cube)
+    print(json.dumps({k: v for k, v in res.items() if k != "lanes"}, indent=1))
+
+
 def cmd_model_report(args: argparse.Namespace) -> None:
     from cubebot.draftmodel import report
     from cubebot.draftmodel.run import OUT
@@ -427,6 +434,17 @@ def cmd_sim_cube(args: argparse.Namespace) -> None:
             built += 1
         else:
             print(f"lsv: {path} missing; run `python -m cubebot fetch-cubes`")
+    for key, cube_id in config.CUBE_COBRA_TARGETS.items():  # other Cube Cobra targets (e.g. "friend")
+        if key == "lsv" or args.cube not in (key, "all"):
+            continue
+        path = config.RAW_DIR / "cubecobra" / f"{cube_id}.json"
+        if not path.exists():
+            print(f"{key}: {path} missing; run `python -m cubebot fetch-cubes`")
+            continue
+        c = simcube.from_cubecobra_json(json.loads(path.read_text(encoding="utf-8")), key)
+        c.save(CUBES_DIR / f"{key}.json")
+        print(f"{key}: {len(c.cards)} cards -> {CUBES_DIR / f'{key}.json'}")
+        built += 1
     if args.cube in ("arena", "all"):
         draft_file, carddict = _raw_17l("draft"), config.CUBE_COBRA_EXPORT_DIR / "carddict.json"
         if draft_file.exists() and carddict.exists():
@@ -490,6 +508,7 @@ def main(argv: list[str] | None = None) -> None:
         ("lane-roles", cmd_lane_roles),
         ("train-outcome", cmd_train_outcome),
         ("evaluate-pods", cmd_evaluate_pods),
+        ("cube-report", cmd_cube_report),
     ]:
         sp = sub.add_parser(name)
         sp.add_argument("--force", action="store_true", help="re-download even if cached")
@@ -508,6 +527,8 @@ def main(argv: list[str] | None = None) -> None:
                             help="final-record: 6-7 win vs 0-1 win finished runs (default); "
                                  "win-rate: the original 6+ game win-rate gap")
             sp.add_argument("--name", default=None, help="overwrite this batch (e.g. batch_001) instead of adding one")
+        if name == "cube-report":
+            sp.add_argument("--cube", default="friend", help="a key of CUBE_COBRA_TARGETS")
         if name == "evaluate-pods":
             sp.add_argument("--pods", type=int, default=100)
             sp.add_argument("--cubes", default="arena,lsv")
@@ -529,7 +550,7 @@ def main(argv: list[str] | None = None) -> None:
         if name == "baseline":
             sp.add_argument("--holdout-pct", type=int, default=10, help="share of 17Lands drafts to score")
         if name == "sim-cube":
-            sp.add_argument("--cube", choices=["lsv", "arena", "all"], default="all")
+            sp.add_argument("--cube", default="all", help="lsv, arena, another Cube Cobra target key (e.g. friend), or all")
         if name == "simulate":
             sp.add_argument("--cube", default="lsv", help="key of a sim-cube file (lsv, arena)")
             sp.add_argument("--bots", default="cubecobra", help="bot or bots joined by + (cycled over 8 seats)")

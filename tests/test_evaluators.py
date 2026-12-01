@@ -106,3 +106,13 @@ def test_wasted_and_regret_helpers():
 
     d = deck_dict({"main": ["A", "A", "B"], "basics": {"Island": 3}})
     assert d == {"A": 2, "B": 1, "Island": 3}
+
+
+def test_cube_lane_map_primary_lanes():
+    from cubebot.cube_report import lane_map
+
+    ctx = make_ctx(make_facts())
+    ctx.lane_profile = {"a": np.array([0.8, 0.1, 0.1]), "b": np.array([0.1, 0.8, 0.1]),
+                        "c": np.array([0.4, 0.3, 0.3]), "d": np.array([0.1, 0.1, 0.8])}
+    v = lane_map(["a", "b", "c", "x"], ctx)
+    assert v.tolist() == [0.25, 0.25, 0.0]  # c is generic, x unknown

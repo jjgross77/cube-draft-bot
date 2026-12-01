@@ -39,9 +39,9 @@ SEVENTEEN_LANDS_CUBE = SeventeenLandsDataset(expansion="Cube_-_Powered", event_t
 SEVENTEEN_LANDS_CUBE_TRAD = SeventeenLandsDataset(expansion="Cube_-_Powered", event_type="TradDraft")
 
 # Target cubes for now (see project memory): LSV's cube and the Arena cube.
-CUBE_COBRA_TARGETS = {"lsv": "LSVCube"}
+CUBE_COBRA_TARGETS = {"lsv": "LSVCube", "friend": "9cdba872-493c-4931-adca-6f026e4338a3"}
 # Cube Cobra ids (cubes.json "id" / pick "cube" field) for the same targets.
-CUBE_COBRA_TARGET_IDS = {"lsv": "a525ebe1-c9c0-471c-aca3-772f91bf4145"}
+CUBE_COBRA_TARGET_IDS = {"lsv": "a525ebe1-c9c0-471c-aca3-772f91bf4145", "friend": "9cdba872-493c-4931-adca-6f026e4338a3"}
 CUBE_COBRA_EXPORT_DIR = RAW_DIR / "cubecobra_export"
 CUBE_COBRA_MODEL_DIR = RAW_DIR / "cubecobra_model"
 # Upload time of the public model files (2026-07-03T22:45Z); export picks after
