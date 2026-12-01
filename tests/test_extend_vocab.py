@@ -54,7 +54,7 @@ def test_custom_rebuild_matches_training_row():
     feats = pd.read_parquet(path)
     bot._cache["feats"] = feats
     row = next(r for r in feats.to_dict("records")
-               if "//" not in r["oracle_text"] and r["oracle_text"] and "Creature" in r["types"] and not r["tags"])
+               if "//" not in r["oracle_text"] and r["oracle_text"] and "Creature" in list(r["types"]) and len(r["tags"]) == 0)
     card = Card(name=row["name"], type=row["type_line"], cmc=row["cmc"], colors=list(row["colors"]),
                 produces=[c for c in row["produced_mana"] if c != "C"], text=row["oracle_text"], custom=True)
     (rebuilt,) = bot.feature_rows([card])
