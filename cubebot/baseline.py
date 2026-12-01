@@ -149,6 +149,19 @@ def _to_record(pool, pack, pick, pnum, skill, to_idx: Callable, pop: Callable, s
 
 # ---------------------------------------------------------------- Cube Cobra export picks
 
+def pool_before_pick(p: dict) -> list[int]:
+    """The drafter's pool *before* this pick.
+
+    Most export picks (about 90% for LSVCube) log the pool after the pick, so it
+    already contains the picked card. Feeding that to a model leaks the answer;
+    drop one copy of the picked card when it is there.
+    """
+    pool = [i for i in p.get("pool") or [] if i is not None and i >= 0]
+    if p.get("picked") in pool:
+        pool.remove(p["picked"])
+    return pool
+
+
 def cubecobra_records(picks: Iterable[dict], export_oracles: Sequence[str], model_index_of: dict[str, int],
                       card_dict: dict[str, dict]) -> tuple[list[PickRecord], Skips, dict]:
     """Export-space picks -> model-space records; popularity = Cube Cobra ELO."""
@@ -175,7 +188,7 @@ def cubecobra_records(picks: Iterable[dict], export_oracles: Sequence[str], mode
         first = max(len(p["pack"]) for p in plist)
         for p in plist:
             pnum = first - len(p["pack"]) + 1
-            pool = [i for i in p.get("pool") or [] if i is not None and i >= 0]
+            pool = pool_before_pick(p)
             rec = _to_record(pool, p["pack"], p["picked"], pnum, "n/a", to_idx, elo, skips)
             if rec:
                 rec.date = p.get("date")

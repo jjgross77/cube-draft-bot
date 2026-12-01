@@ -197,7 +197,15 @@ def _model_name_index(model) -> dict[str, int]:
     return out
 
 
+def _ours_factory(cube: Cube, rng: random.Random) -> Bot:
+    """Our draft model (cubebot.draftmodel). Needs torch + a trained model_full.pt."""
+    from cubebot.draftmodel.bot import factory
+
+    return factory(cube, rng)
+
+
 BOTS: dict[str, Callable[[Cube, random.Random], Bot]] = {
+    "ours": _ours_factory,
     "cubecobra": _cubecobra_factory,
     "heuristic": lambda cube, rng: HeuristicBot(),
     "random": lambda cube, rng: RandomBot(),
