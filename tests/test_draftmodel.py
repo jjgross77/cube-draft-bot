@@ -185,3 +185,12 @@ def test_offset_dropout_and_exclude():
     bb = T.collate(fp, ix, np.array([0, 1]), "cpu", exclude=exclude)
     assert bb["pack_mask"][0].tolist() == [False, True, True]    # card 1 removed from the pack
     assert bb["hist"][1].tolist() == [1, 3] and bb["hist_mask"][1].tolist() == [False, True]  # ...and from history
+
+
+def test_cubecobra_duplicate_seats_are_deduped():
+    names = {i: n for i, n in enumerate(CARDS)}
+    vocab = D.Vocab(CARDS)
+    seat = [{"draft": "d", "pool": [], "pack": [0, 1, 2], "picked": 1, "date": 1},
+            {"draft": "d", "pool": [1], "pack": [3, 4], "picked": 4, "date": 1}]
+    ps, stats = D.cubecobra_drafts(seat * 8, names.get, vocab, test_after_ms=5, val_pct=0)
+    assert stats["duplicate_picks_removed"] == 14 and len(ps.freeze()) == 2

@@ -316,12 +316,13 @@ def cmd_lsv_decks(args: argparse.Namespace) -> None:
     cd = ce.canonical_card_dict(ce.load_json(exp / "simpleCardDict.json"), ce.load_json(exp / "carddict.json"))
     names = {o: v["name"] for o, v in cd.items()}
     oracles = ce.index_to_oracle(exp / "indexToOracleMap.json")
+    key = getattr(args, "cube", "lsv") or "lsv"
     all_decks = list(ce.cube_decks(sorted((exp / "decks").glob("*.json"), key=lambda p: int(p.stem)),
-                                   config.CUBE_COBRA_TARGET_IDS["lsv"], oracles, names))
+                                   config.CUBE_COBRA_TARGET_IDS[key], oracles, names))
     built = [d for d in all_decks if lanes.is_built_deck(d["maindeck"])]
-    out = config.DERIVED_DIR / "decks_lsvcube.jsonl"
+    out = config.DERIVED_DIR / ("decks_lsvcube.jsonl" if key == "lsv" else f"decks_{key}.jsonl")
     write_jsonl(built, out)
-    print(f"LSVCube: {len(all_decks)} export decks, {len(built)} look built (36-42 cards, 3+ basics) -> {out}")
+    print(f"{key}: {len(all_decks)} export decks, {len(built)} look built (36-42 cards, 3+ basics) -> {out}")
 
 
 def cmd_card_features(args: argparse.Namespace) -> None:
@@ -456,6 +457,13 @@ def cmd_forge_trial(args: argparse.Namespace) -> None:
 
     res = forge_trial.run(n_pairs=args.pairs, n_flagged=args.flagged, games=args.games, workers=args.workers)
     print(json.dumps({k: v for k, v in res.items() if k != "pairs"}, indent=1))
+
+
+def cmd_augment_test(args: argparse.Namespace) -> None:
+    from cubebot.draftmodel import augment
+
+    res = augment.run(args.cube, max_extra_picks=args.max_picks, epochs=args.epochs, d=args.dim)
+    print(json.dumps(res, indent=1))
 
 
 def cmd_card_names(args: argparse.Namespace) -> None:
@@ -672,6 +680,7 @@ def main(argv: list[str] | None = None) -> None:
         ("forge-trial", cmd_forge_trial),
         ("extract-cube", cmd_extract_cube),
         ("cube-baseline", cmd_cube_baseline),
+        ("augment-test", cmd_augment_test),
         ("card-value", cmd_card_value),
     ]:
         sp = sub.add_parser(name)
@@ -694,6 +703,11 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("--within", action="store_true",
                             help="pair decks of the same main lane (or lane class) and add attribute ratings")
             sp.add_argument("--near-share", type=float, default=0.25)
+        if name == "augment-test":
+            sp.add_argument("--cube", default="vintage")
+            sp.add_argument("--max-picks", type=int, default=600000)
+            sp.add_argument("--epochs", type=int, default=8)
+            sp.add_argument("--dim", type=int, default=128)
         if name == "cube-baseline":
             sp.add_argument("--cube", required=True)
             sp.add_argument("--finetune-epochs", type=int, default=3)
@@ -706,6 +720,8 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("--flagged", type=int, default=10)
             sp.add_argument("--games", type=int, default=10)
             sp.add_argument("--workers", type=int, default=6)
+        if name == "lsv-decks":
+            sp.add_argument("--cube", default="lsv", help="a key of CUBE_COBRA_TARGET_IDS (decks_<key>.jsonl)")
         if name == "cube-report":
             sp.add_argument("--cube", default="friend", help="a key of CUBE_COBRA_TARGETS")
         if name == "evaluate-pods":

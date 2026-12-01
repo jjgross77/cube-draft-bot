@@ -242,6 +242,12 @@ def cubecobra_drafts(picks: Iterable[dict], name_of_index, vocab: Vocab, *, test
         if p.get("pack"):
             by_draft[p["draft"]].append(p)
     for did, ps in by_draft.items():
+        # Some exports repeat a seat's picks verbatim (e.g. 8 identical copies of a
+        # 45-pick seat); keep one copy of each (pool size, pick, pack).
+        uniq = {(len(p.get("pool") or []), p["picked"], tuple(p["pack"])): p for p in ps}
+        if len(uniq) < len(ps):
+            stats["duplicate_picks_removed"] += len(ps) - len(uniq)
+            ps = list(uniq.values())
         ps.sort(key=lambda p: len(p.get("pool") or []))
         sizes = [len(p.get("pool") or []) for p in ps]
         # Older exports log the pool *after* the pick (sizes start at 1); either way

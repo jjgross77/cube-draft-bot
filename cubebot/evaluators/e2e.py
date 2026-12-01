@@ -140,8 +140,13 @@ def human_lane_shares(ctx: CardContext) -> dict[str, dict[int, float]]:
     from cubebot.decks import read_jsonl
 
     out = {}
-    for key, f in (("arena", "runs_17lands.jsonl"), ("lsv", "decks_lsvcube.jsonl")):
+    sources = [("arena", "runs_17lands.jsonl"), ("lsv", "decks_lsvcube.jsonl")]
+    sources += [(p.stem[len("decks_"):], p.name) for p in config.DERIVED_DIR.glob("decks_*.jsonl")
+                if p.stem not in ("decks_lsvcube", "decks_17lands")]
+    for key, f in sources:
         decks = read_jsonl(config.DERIVED_DIR / f)
+        if len(decks) > 40000:  # very large cubes: newest decks
+            decks = sorted(decks, key=lambda d: d.get("date") or 0)[-40000:]
         c = Counter(B._main_lane([n for n in d["maindeck"] if n not in B.BASIC_FOR.values()], ctx) for d in decks)
         tot = sum(c.values())
         out[key] = {j: c[j] / tot for j in sorted(c)}
