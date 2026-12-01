@@ -83,6 +83,10 @@
     border-radius: 8px; padding: 2px 4px; cursor: pointer; }
   .rrow.active { outline: 2px solid var(--accent); }
   .rrow .rl { font-size: 12.5px; line-height: 1.2; }
+  .rubric { margin: 2px 4px 6px; padding: 6px 8px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line);
+    font-size: 12px; line-height: 1.35; display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; }
+  .rubric b { font-variant-numeric: tabular-nums; }
+  .rubric .cur { font-weight: 650; color: var(--accent); }
   .rrow .rl small { color: var(--muted); display: block; font-size: 11px; }
   .rchip { padding: 5px 0; border-radius: 7px; text-align: center; font-weight: 600; }
   .rchip.on { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -137,6 +141,36 @@
   let draft = null;          // ratings mode: {id, choice, ratings: {a: {...}, b: {...}}} for the current item
   let cursor = { side: "a", row: 0 };
   const OVERALL = { key: "overall", label: "Overall", hint: "optional" };
+  // 3 = fine, typical for a decent cube deck. Anchors per attribute, shown under the highlighted row.
+  const RUBRIC = {
+    mana: ["Broken: can't reliably cast its spells (wrong colors, too few lands, uncastable splash)",
+           "Clear weakness: stretched colors, thin fixing, or an awkward land count",
+           "Fine: two colors or a supported splash, sensible land count",
+           "Strong: clean colors, good fixing or acceleration, splash well supported",
+           "Ideal: casts everything on time; fast mana and fixing to spare"],
+    curve: ["Unplayable: almost nothing early, clogged top end",
+            "Clear weakness: slow start or too many expensive cards",
+            "Fine: reasonable plays at 1–3 and a sensible top end",
+            "Strong: smooth curve that fits its plan (fast for aggro, enough early defense for control)",
+            "Ideal: plays on curve nearly every game, nothing wasted"],
+    interaction: ["None: can't answer an opposing threat or combo",
+                  "Clear weakness: a couple of narrow or clunky answers",
+                  "Fine: a few good answers to creatures or spells",
+                  "Strong: plenty of efficient, flexible removal, counters or disruption",
+                  "Ideal: answers almost anything, cheaply, at the right moment"],
+    plan: ["No plan: no real way to close a game",
+           "Clear weakness: few threats, or a win condition that rarely comes together",
+           "Fine: enough threats or a clear finisher package",
+           "Strong: dense, hard-to-answer threats or a reliable combo",
+           "Ideal: wins quickly and inevitably once its plan starts"],
+    cohesion: ["Pile: cards pull in different directions; payoffs without enablers (or vice versa)",
+               "Clear weakness: a few off-plan cards or a thin synergy package",
+               "Fine: mostly on-plan; good-stuff decks with solid card quality count as fine",
+               "Strong: cards reinforce each other; enablers and payoffs balanced",
+               "Ideal: every card pulls its weight in a focused, redundant engine"],
+    overall: ["Bottom tier: likely 0–1 wins", "Below average", "Average cube deck",
+              "Strong: likely a winning record", "Top tier: a trophy contender"],
+  };
   const rated = () => !!(batch && batch.ratings);
   const attrs = () => (batch.ratings || []).concat([OVERALL]);
 
@@ -298,6 +332,17 @@
       }
       r.addEventListener("click", () => { cursor = { side, row }; render(); });
       box.append(r);
+      const rub = RUBRIC[a.key];
+      if (rub) {
+        r.querySelectorAll(".rchip").forEach((b, i) => (b.title = (i + 1) + ": " + rub[i]));
+        if (cursor.side === side && cursor.row === row) {
+          const d = document.createElement("div");
+          d.className = "rubric";
+          const v = draft.ratings[side][a.key];
+          d.innerHTML = rub.map((t, i) => '<b class="' + (v === i + 1 ? "cur" : "") + '">' + (i + 1) + '</b><span class="' + (v === i + 1 ? "cur" : "") + '">' + esc(t) + "</span>").join("");
+          box.append(d);
+        }
+      }
     });
     return box;
   }
