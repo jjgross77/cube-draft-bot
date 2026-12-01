@@ -130,11 +130,32 @@ def build(game_path: Path, log=print) -> CardContext:
                        default_power=float(np.mean(list(gih_all.values()))))
 
 
+def mark_mdfc(facts: dict, log=print) -> int:
+    """Set ``mdfc_land`` on cached card facts from the local Scryfall oracle file (no API calls)."""
+    from cubebot import cardfeatures as cf
+    from cubebot import deckfeatures as dfx
+
+    oracle = cf.load_oracle(cf.download_oracle_cards(config.RAW_DIR / "scryfall"), set(facts))
+    n = 0
+    for name, f in facts.items():
+        f.mdfc_land = bool(name in oracle and dfx.is_mdfc_land(oracle[name]))
+        n += f.mdfc_land
+    log(f"card context: {n} spell // land cards flagged")
+    return n
+
+
 def load_or_build(game_path: Path, log=print) -> CardContext:
     path = CACHE / "card_context.pkl"
     if path.exists():
         with open(path, "rb") as f:
-            return pickle.load(f)
+            ctx = pickle.load(f)
+        if not getattr(ctx, "mdfc_marked", False):  # caches from before spell // land cards were flagged
+            mark_mdfc(ctx.facts, log)
+            ctx.mdfc_marked = True
+            with open(path.with_suffix(".tmp"), "wb") as f:
+                pickle.dump(ctx, f)
+            path.with_suffix(".tmp").replace(path)
+        return ctx
     ctx = build(game_path, log)
     CACHE.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")

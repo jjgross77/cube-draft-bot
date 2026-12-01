@@ -33,6 +33,11 @@ COMBO_KILLS = {
 _EVASION = ("flying", "menace", "trample", "can't be blocked", "shadow", "fear", "intimidate", "protection from")
 
 
+# A spell // land card (e.g. Witch Enchanter // Witch-Blessed Meadow) counts as this much of a land in
+# land counts and mana sources; it is left out of the curve's spell count.
+MDFC_LAND_SHARE = 0.6
+
+
 @dataclass
 class CardFacts:
     name: str
@@ -44,10 +49,16 @@ class CardFacts:
     tags: list[str] = field(default_factory=list)
     produces: str = ""          # colors of mana it can produce (W/U/B/R/G)
     fetches: str = ""           # colors a fetch/tutor land can find
+    mdfc_land: bool = False     # spell // land (modal double-faced): a spell that can be played as a land
 
     @property
     def is_land(self) -> bool:
         return "Land" in self.types and "Creature" not in self.types
+
+    @property
+    def land_share(self) -> float:
+        """How much of a land slot this card fills: 1 for lands, MDFC_LAND_SHARE for spell // land cards."""
+        return 1.0 if self.is_land else MDFC_LAND_SHARE if self.mdfc_land else 0.0
 
 
 def parse_pips(mana_cost: str) -> dict[str, float]:
@@ -97,7 +108,15 @@ def from_scryfall(name: str, card: dict, tags: list[str] | None = None) -> CardF
         tags=list(tags or []),
         produces=produced,
         fetches=fetch_colors(text) if "Land" in type_line else "",
+        mdfc_land=is_mdfc_land(card),
     )
+
+
+def is_mdfc_land(card: dict) -> bool:
+    """Spell on the front, land on a back face (modal DFCs like the Zendikar Rising pathway spells)."""
+    faces = card.get("card_faces") or []
+    return (len(faces) >= 2 and "Land" not in (faces[0].get("type_line") or "")
+            and any("Land" in (f.get("type_line") or "") for f in faces[1:]))
 
 
 def is_interaction(c: CardFacts) -> bool:
@@ -132,6 +151,10 @@ def mana_sources(c: CardFacts, deck_colors: str) -> dict[str, float]:
     if c.is_land:
         for col in set(c.produces) | set(c.fetches if c.fetches != COLORS else deck_colors):
             out[col] = 1.0
+        return out
+    if getattr(c, "mdfc_land", False):  # the land face's colors, at a partial land's weight
+        for col in c.produces:
+            out[col] = MDFC_LAND_SHARE
         return out
     if c.produces and c.cmc <= 2 and re.search(r"add \{|add one mana|add two mana|mana of any", c.text, re.I):
         for col in c.produces:
@@ -194,7 +217,7 @@ def mana_report(deck: dict[str, int], facts: dict[str, CardFacts]) -> ManaReport
         for col, v in src.items():
             sources[col] += v * n
         if len([c for c in src if c in colors]) >= 2:
-            fixers += n * (1.0 if f.is_land else 0.5)
+            fixers += n * (1.0 if f.is_land else MDFC_LAND_SHARE if getattr(f, "mdfc_land", False) else 0.5)
     needed = {c: 0.0 for c in colors}
     miss = []
     for f, n in spells:
