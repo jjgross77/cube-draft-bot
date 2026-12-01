@@ -129,13 +129,19 @@ def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext
         return None
     notes: list[str] = []
     chosen = _enforce_roles(chosen, [n for n in on if n not in chosen], values, ctx, notes)
+    # spell // land cards fill part of a land slot: play that many fewer lands and more spells
+    mdfc_slots = int(round(sum(facts[n].land_share for n in chosen if facts[n].mdfc_land)))
+    if mdfc_slots:
+        bench = [n for n in ranked if n not in chosen]
+        chosen = chosen + bench[:mdfc_slots]
+        mdfc_slots = min(mdfc_slots, len(bench))
     spell_facts = [facts[n] for n in chosen]
     deck_colors = "".join(c for c in COLORS if c in colors and any(c in f.pips for f in spell_facts))
     if splash and splash not in deck_colors:
         return None
     # lands: nonbasics that make a deck color (fixers first), then basics to source targets
     cheap_sources = sum(1 for f in spell_facts if dfx.mana_sources(f, deck_colors) and f.cmc <= 2)
-    n_lands = 17 - (1 if cheap_sources >= 3 else 0) + max(0, spells_n - len(chosen) - 0)
+    n_lands = 17 - (1 if cheap_sources >= 3 else 0) + max(0, spells_n + mdfc_slots - len(chosen)) - mdfc_slots
     useful = []
     for n in lands_pool:
         src = dfx.mana_sources(facts[n], deck_colors)
