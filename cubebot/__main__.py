@@ -17,6 +17,7 @@
     python -m cubebot card-features       # Scryfall oracle data, tags, text embeddings
     python -m cubebot lanes               # archetype lanes across both cubes + report
     python -m cubebot model-data          # pick datasets with seat history for our draft model
+    python -m cubebot expert-fetch USER   # an expert's own 17Lands cube drafts (data/<name>_17lands/, gitignored)
     python -m cubebot card-images         # CDN image URLs for labeling/viewer pages (labeling/card_images.json)
     python -m cubebot train-model         # train + evaluate our draft model vs Cube Cobra's
     python -m cubebot auto-sheets         # cube sheets for arena/lsv/vintage from the NMF lanes
@@ -525,6 +526,12 @@ def cmd_unseen_cards(args: argparse.Namespace) -> None:
     print(json.dumps({k: v for k, v in res.items() if k != "held_out_cards"}, indent=1))
 
 
+def cmd_expert_fetch(args: argparse.Namespace) -> None:
+    from cubebot import expert
+
+    print(expert.fetch(args.user, start=args.start, name=args.name))
+
+
 def cmd_card_images(args: argparse.Namespace) -> None:
     from cubebot import cardimages
 
@@ -709,6 +716,7 @@ def main(argv: list[str] | None = None) -> None:
         ("model-data", cmd_model_data),
         ("train-model", cmd_train_model),
         ("card-images", cmd_card_images),
+        ("expert-fetch", cmd_expert_fetch),
         ("retrain", cmd_retrain),
         ("guide-exp", cmd_guide_exp),
         ("auto-sheets", cmd_auto_sheets),
@@ -782,6 +790,10 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("--fresh", action="store_true", help="ignore training checkpoints")
         if name == "auto-sheets":
             sp.add_argument("cubes", nargs="*", default=["arena", "lsv", "vintage"])
+        if name == "expert-fetch":
+            sp.add_argument("user", help="17Lands user id from a shared user_history link")
+            sp.add_argument("--start", default="2019-01-01")
+            sp.add_argument("--name", default="jonathan", help="data/<name>_17lands/ (gitignored)")
         if name == "retrain":
             sp.add_argument("--rebuild", action="store_true", help="rebuild v2 picks even if they exist")
             sp.add_argument("--fresh", action="store_true", help="ignore v2 training checkpoints")
