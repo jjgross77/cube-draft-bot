@@ -237,8 +237,13 @@ def cmd_make_batch(args: argparse.Namespace) -> None:
         prior = [(b, t) for b, t in labeling.load_prior(batch_dir) if b["batch"] < args.name]
     else:
         prior = labeling.load_prior(batch_dir)
+    group_of = None
+    if args.within:
+        group_of = labeling.lane_groups(config.DERIVED_DIR / "lane_membership.npz", config.DERIVED_DIR / "lanes.json")
+        prior = []  # within-archetype batches don't repeat cross-archetype pairs
     batch, truth = labeling.make_batch(deck_list, _card_info(), name, args.n, truth=args.truth,
-                                       prior=prior, seed=args.seed if args.seed is not None else int(name.split("_")[1]))
+                                       prior=prior, seed=args.seed if args.seed is not None else int(name.split("_")[1]),
+                                       near_share=args.near_share, group_of=group_of)
     (batch_dir / f"{name}.json").write_text(json.dumps(batch, separators=(",", ":")), encoding="utf-8")
     (batch_dir / f"{name}.truth.json").write_text(json.dumps(truth, indent=1), encoding="utf-8")
     kinds = Counter(t["kind"] for t in truth["items"].values())
@@ -259,7 +264,47 @@ def cmd_score_labels(args: argparse.Namespace) -> None:
             if t.exists():
                 truth.update(json.loads(t.read_text(encoding="utf-8"))["items"])
     res = labeling.score_labels(labels, truth)
+    if any(lab.get("ratings") for lab in labels):
+        res["ratings"] = labeling.rating_correlations(labels, truth, _deck_feature_lookup())
     print(json.dumps(res, indent=2))
+
+
+def _deck_feature_lookup():
+    """deck key -> measured features used to check attribute ratings (17Lands finished runs)."""
+    import numpy as np
+
+    from cubebot import deckfeatures as dfx
+    from cubebot.decks import read_jsonl
+    from cubebot.evaluators import goldfish as GF
+    from cubebot.evaluators.context import load_or_build
+    from cubebot.evaluators.outcome import HIGH_SKILL, OutcomeModel, deck_features, feature_names
+
+    ctx = load_or_build(_raw_17l("game"))
+    om = OutcomeModel.load()
+    names = feature_names(len(ctx.lane_names))
+    runs = {r["key"]: r for r in read_jsonl(config.DERIVED_DIR / "runs_17lands.jsonl")}
+
+    def features_of(key: str) -> dict:
+        r = runs[key]
+        deck = r["maindeck"]
+        x = deck_features(deck, ctx, HIGH_SKILL)
+        g = GF.goldfish(deck, ctx.facts, 2000)
+        nonland = [(n, c) for n, c in deck.items() if n in ctx.facts and not ctx.facts[n].is_land]
+        cmc = sum(ctx.facts[n].cmc * c for n, c in nonland) / max(1, sum(c for _, c in nonland))
+        return {
+            "castability (−shortfall)": -float(x[names.index("castability_shortfall")]),
+            "goldfish: no color screw": -g.color_screw, "fixers": float(x[names.index("fixers")]),
+            "goldfish: on-curve turns": g.on_curve, "goldfish: mana by turn 4": g.mana_by_t4,
+            "low curve (−mean cmc)": -cmc,
+            "interaction count": float(x[names.index("interaction")]),
+            "finishers": float(x[names.index("finishers")]),
+            "lane focus": float(x[names.index("lane_focus")]),
+            "main-lane enabler/payoff balance": float(x[names.index("main_balance")]),
+            "outcome model (0.66 pilot)": float(om.predict(x[None, :])[0]),
+            "actual game win rate": r["wins"] / r["games"], "actual wins in run": float(r["run_wins"]),
+        }
+
+    return features_of
 
 
 def cmd_lsv_decks(args: argparse.Namespace) -> None:
@@ -419,6 +464,26 @@ def cmd_augment_test(args: argparse.Namespace) -> None:
 
     res = augment.run(args.cube, max_extra_picks=args.max_picks, epochs=args.epochs, d=args.dim)
     print(json.dumps(res, indent=1))
+
+
+def cmd_card_names(args: argparse.Namespace) -> None:
+    from cubebot import cardnames
+    from cubebot.sim.cube import Cube
+    from cubebot.sim.server import CUBES_DIR
+
+    lists = {k: cubecobra.card_names(cubecobra.fetch_cube(v)) for k, v in config.CUBE_COBRA_TARGETS.items()}
+    lists["arena"] = seventeenlands.card_names(_raw_17l("draft"))
+    for p in CUBES_DIR.glob("*.json"):
+        lists["sim_" + p.stem] = [c.name for c in Cube.load(p).cards]
+    names = cardnames.collect_names(config.ROOT, lists)
+    carddict = cubecobra_export.load_json(config.CUBE_COBRA_EXPORT_DIR / "carddict.json")
+    mapped, still = cardnames.build_map(names, carddict)
+    out = {"note": "Names Scryfall cards/named?exact= does not resolve -> Scryfall printing id. "
+                   "Built by `python -m cubebot card-names`.", "names": dict(sorted(mapped.items())),
+           "unresolved": still}
+    path = config.ROOT / "labeling" / "card_names.json"
+    path.write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
+    print(f"{len(mapped)} mapped, {len(still)} unresolved (custom cards?): {still} -> {path}")
 
 
 def cmd_cube_report(args: argparse.Namespace) -> None:
@@ -611,6 +676,7 @@ def main(argv: list[str] | None = None) -> None:
         ("train-outcome", cmd_train_outcome),
         ("evaluate-pods", cmd_evaluate_pods),
         ("cube-report", cmd_cube_report),
+        ("card-names", cmd_card_names),
         ("forge-trial", cmd_forge_trial),
         ("extract-cube", cmd_extract_cube),
         ("cube-baseline", cmd_cube_baseline),
@@ -634,6 +700,9 @@ def main(argv: list[str] | None = None) -> None:
                             help="final-record: 6-7 win vs 0-1 win finished runs (default); "
                                  "win-rate: the original 6+ game win-rate gap")
             sp.add_argument("--name", default=None, help="overwrite this batch (e.g. batch_001) instead of adding one")
+            sp.add_argument("--within", action="store_true",
+                            help="pair decks of the same main lane (or lane class) and add attribute ratings")
+            sp.add_argument("--near-share", type=float, default=0.25)
         if name == "augment-test":
             sp.add_argument("--cube", default="vintage")
             sp.add_argument("--max-picks", type=int, default=600000)

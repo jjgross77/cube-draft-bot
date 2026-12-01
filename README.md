@@ -186,3 +186,16 @@ python -m cubebot extract-cube --cube synergy   # pull one cube's picks from the
 the model scores them. Training with offset dropout (`train-model --offset-dropout 0.15`)
 makes the content-only path calibrated: the production model is trained this way, so cards
 it never saw (custom cards, new printings) get sensible scores from their rules text.
+
+### Batch 2: within-archetype pairs with attribute ratings
+
+```bash
+python -m cubebot make-batch --n 30 --within --near-share 0.2   # same main lane (or lane class)
+```
+
+Both decks of a pair share an archetype, shown at the top of the page. Rate each deck 1-5 on
+mana base, curve/speed, interaction, plan to win, cohesion and (optionally) overall; the A/B
+choice is optional. Keys: 1-5 rate the highlighted row and move on, arrows move, z/x/c pick
+A/B/too close, Enter saves. `score-labels` then also reports how each rated attribute tracks
+the matching measured features (castability/goldfish, curve, interaction, finishers, lane
+focus and balance, outcome model) and actual wins.

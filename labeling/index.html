@@ -28,7 +28,11 @@
   button:hover, .filebtn:hover { border-color: var(--muted); }
   button:disabled { opacity: .45; cursor: default; }
   .filebtn input { display: none; }
-  main { padding: 12px 16px 140px; max-width: 1500px; margin: 0 auto; }
+  main { padding: 12px 16px 140px; margin: 0 auto; }
+  .stacked .decks { grid-template-columns: 1fr; }
+  #preview { position: fixed; top: 50%; transform: translateY(-50%); width: min(30vw, 420px); border-radius: 4.75%/3.5%;
+    box-shadow: 0 8px 30px rgba(0,0,0,.45); pointer-events: none; z-index: 15; }
+  #preview.right { right: 16px; } #preview.left { left: 16px; }
   .decks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   @media (max-width: 800px) { .decks { grid-template-columns: 1fr; } main { padding-bottom: 230px; } }
   .deck { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
@@ -57,7 +61,7 @@
   .basics { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
   footer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line);
     padding: 10px 16px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 5; }
-  .actions { max-width: 1500px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .actions { margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .choice { font-weight: 650; padding: 10px 16px; }
   .choiceA { border-color: var(--a); color: var(--a); } .choiceB { border-color: var(--b); color: var(--b); }
   .choice kbd { font: 11px ui-monospace, monospace; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 6px; opacity: .7; }
@@ -71,6 +75,21 @@
   .done { text-align: center; padding: 40px 0; }
   .prev { font-size: 12.5px; }
   .warn { color: #b45309; }
+  .arch { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line);
+    font-size: 14px; }
+  .arch b { font-weight: 650; }
+  .ratings { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 4px; }
+  .rrow { display: grid; grid-template-columns: minmax(110px, 1.1fr) repeat(5, minmax(30px, 40px)); gap: 4px; align-items: center;
+    border-radius: 8px; padding: 2px 4px; cursor: pointer; }
+  .rrow.active { outline: 2px solid var(--accent); }
+  .rrow .rl { font-size: 12.5px; line-height: 1.2; }
+  .rrow .rl small { color: var(--muted); display: block; font-size: 11px; }
+  .rchip { padding: 5px 0; border-radius: 7px; text-align: center; font-weight: 600; }
+  .rchip.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .choiceA.on { background: var(--a); color: #fff; } .choiceB.on { background: var(--b); color: #fff; }
+  .choiceC.on { background: var(--close); color: #fff; }
+  #save { font-weight: 650; padding: 10px 16px; border-color: var(--accent); }
+  .keys { font-size: 12px; max-width: 1500px; margin: 6px auto 0; }
 </style>
 </head>
 <body>
@@ -80,6 +99,7 @@
   <span id="progress" class="muted"></span>
   <span class="grow"></span>
   <label class="filebtn">Open batch…<input type="file" id="file" accept=".json,application/json"></label>
+  <button id="toggleLayout" title="Show the decks one above the other, so cards are about twice as big (key: v)">Stack decks</button>
   <button id="toggleImgs" title="Switch between card images and a compact text list">Text list</button>
   <button id="export" disabled>Export labels</button>
 </header>
@@ -92,15 +112,19 @@
 </main>
 <footer id="footer" hidden>
   <div class="actions">
-    <button class="choice choiceA" data-choice="A">A is better<kbd>1</kbd></button>
-    <button class="choice choiceB" data-choice="B">B is better<kbd>2</kbd></button>
-    <button class="choice" data-choice="close">Too close to call<kbd>3</kbd></button>
-    <input id="reason" placeholder="Optional one-line reason" maxlength="200">
+    <button class="choice choiceA" data-choice="A">A is better<kbd id="kA">1</kbd></button>
+    <button class="choice choiceB" data-choice="B">B is better<kbd id="kB">2</kbd></button>
+    <button class="choice choiceC" data-choice="close">Too close to call<kbd id="kC">3</kbd></button>
+    <input id="reason" placeholder="Optional one-line note" maxlength="200">
+    <button id="save" hidden>Save &amp; next <span class="muted">(Enter)</span></button>
     <button id="undo" disabled>Undo <span class="muted">(u)</span></button>
     <span id="prev" class="prev muted"></span>
   </div>
+  <div id="keys" class="keys muted" hidden>Keys: 1-5 rate the highlighted row (then it moves on) · ↑↓ row · ←→ deck ·
+    Backspace clear · z / x / c = A better / B better / too close (optional) · Enter save &amp; next · u undo · v stack/side-by-side · hover a card to enlarge it</div>
 </footer>
 <div id="zoom" hidden><img alt=""></div>
+<img id="preview" alt="" hidden>
 
 <script>
 (() => {
@@ -110,6 +134,11 @@
   let labels = [];           // [{id, choice, reason, timestamp, ms}]
   let shownAt = 0;
   let showImgs = true;
+  let draft = null;          // ratings mode: {id, choice, ratings: {a: {...}, b: {...}}} for the current item
+  let cursor = { side: "a", row: 0 };
+  const OVERALL = { key: "overall", label: "Overall", hint: "optional" };
+  const rated = () => !!(batch && batch.ratings);
+  const attrs = () => (batch.ratings || []).concat([OVERALL]);
 
   const store = {
     get(k, d) { try { const v = localStorage.getItem(STORE + k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -117,11 +146,36 @@
   };
 
   showImgs = store.get("imgs", true);
+  let stacked = store.get("stacked", false);
+  const applyLayout = () => { document.body.classList.toggle("stacked", stacked); $("#toggleLayout").textContent = stacked ? "Side by side" : "Stack decks"; };
+  applyLayout();
+
+
+  // Names Scryfall's exact lookup can't resolve (Arena-only renames etc.) -> Scryfall printing id.
+  // Built by cubebot.cardnames into labeling/card_names.json.
+  let NAME_MAP = {};
+  function mappedId(name) { const m = NAME_MAP[name] || NAME_MAP[name.split(" // ")[0]]; return m ? m.id : null; }
+  function exactUrl(name, version) {
+    return "https://api.scryfall.com/cards/named?exact=" + encodeURIComponent(name.split(" // ")[0]) + "&format=image&version=" + version;
+  }
+  function fuzzyUrl(name, version) {
+    return "https://api.scryfall.com/cards/named?fuzzy=" + encodeURIComponent(name.split(" // ")[0]) + "&format=image&version=" + version;
+  }
+  // On a failed image: mapped id -> exact name -> fuzzy name -> give up (returns false).
+  function nextImg(img, name, version) {
+    const tried = (img.dataset.tried || "").split(",");
+    for (const [k, fn] of [["exact", exactUrl], ["fuzzy", fuzzyUrl]]) {
+      if (!tried.includes(k)) { img.dataset.tried = tried.concat(k).join(","); img.src = fn(name, version); return true; }
+    }
+    return false;
+  }
 
   function imgUrl(name, version) {
-    const front = name.split(" // ")[0];
-    return "https://api.scryfall.com/cards/named?exact=" + encodeURIComponent(front) + "&format=image&version=" + version;
+    const id = mappedId(name);
+    return id ? "https://api.scryfall.com/cards/" + id + "?format=image&version=" + version : exactUrl(name, version);
   }
+  fetch("card_names.json").then((r) => (r.ok ? r.json() : {})).then((j) => { NAME_MAP = (j && j.names) || {}; if (batch) render(); })
+    .catch(() => {});
 
   function loadBatch(data, source) {
     if (!data || !Array.isArray(data.items) || !data.batch) { alert("That file is not a batch."); return; }
@@ -130,6 +184,12 @@
     $("#batchName").textContent = batch.batch + (source ? " · " + source : "");
     $("#empty")?.remove();
     $("#footer").hidden = false;
+    $("#save").hidden = !rated();
+    $("#keys").hidden = !rated();
+    $("#kA").textContent = rated() ? "z" : "1";
+    $("#kB").textContent = rated() ? "x" : "2";
+    $("#kC").textContent = rated() ? "c" : "3";
+    draft = null;
     render();
   }
 
@@ -140,27 +200,40 @@
 
   function render() {
     const main = $("#main");
+    $("#preview").hidden = true;
     const n = batch.items.length, k = new Set(labels.map((l) => l.id)).size;
     $("#progress").textContent = k + " / " + n + " labeled";
     $("#export").disabled = labels.length === 0;
     $("#undo").disabled = labels.length === 0;
     $("#toggleImgs").textContent = showImgs ? "Text list" : "Card images";
     const last = labels[labels.length - 1];
-    $("#prev").textContent = last ? "Last: " + last.id.split("-").pop() + " → " + ({A: "A", B: "B", close: "too close"}[last.choice]) : "";
+    $("#prev").textContent = last ? "Last: " + last.id.split("-").pop() + (last.choice ? " → " + ({A: "A", B: "B", close: "too close"}[last.choice]) : " saved") : "";
     const it = current();
     document.querySelectorAll(".choice").forEach((b) => (b.disabled = !it));
     if (!it) {
       main.innerHTML = '<div class="done"><h2>Batch done</h2><p class="muted">Export your labels and send the file over.</p></div>';
       return;
     }
+    const fresh = !draft || draft.id !== it.id;
+    if (fresh) {
+      draft = store.get("draft:" + batch.batch + ":" + it.id, null) || { id: it.id, choice: null, ratings: { a: {}, b: {} } };
+      cursor = { side: "a", row: 0 };
+      shownAt = performance.now();
+      $("#reason").value = draft.reason || "";
+    }
     main.innerHTML = "";
+    if (it.archetype) {
+      const a = it.archetype;
+      main.insertAdjacentHTML("beforeend", '<div class="arch">' + (a.same === "lane"
+        ? "Both decks: <b>" + esc(a.name) + "</b> <span class=muted>(" + esc(a["class"]) + ")</span>"
+        : "Same archetype class: <b>" + esc(a["class"]) + "</b>") + "</div>");
+    }
     const wrap = document.createElement("div");
     wrap.className = "decks " + (showImgs ? "imgs" : "noimgs");
     wrap.append(deckEl("A", it.a), deckEl("B", it.b));
     main.append(wrap);
-    $("#reason").value = "";
-    shownAt = performance.now();
-    window.scrollTo(0, 0);
+    document.querySelectorAll(".choice").forEach((b) => b.classList.toggle("on", rated() && draft.choice === b.dataset.choice));
+    if (fresh) window.scrollTo(0, 0);
   }
 
   function deckEl(side, deck) {
@@ -204,7 +277,60 @@
       lw.append(b);
     }
     el.append(lw);
+    if (rated()) el.append(ratingsEl(side.toLowerCase()));
     return el;
+  }
+
+  function ratingsEl(side) {
+    const box = document.createElement("div");
+    box.className = "ratings";
+    attrs().forEach((a, row) => {
+      const r = document.createElement("div");
+      r.className = "rrow" + (cursor.side === side && cursor.row === row ? " active" : "");
+      r.innerHTML = '<div class="rl">' + esc(a.label) + "<small>" + esc(a.hint || "") + "</small></div>";
+      for (let v = 1; v <= 5; v++) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "rchip" + (draft.ratings[side][a.key] === v ? " on" : "");
+        b.textContent = v;
+        b.addEventListener("click", (e) => { e.stopPropagation(); cursor = { side, row }; setRating(v, true); });
+        r.append(b);
+      }
+      r.addEventListener("click", () => { cursor = { side, row }; render(); });
+      box.append(r);
+    });
+    return box;
+  }
+
+  function saveDraft() { if (draft) store.set("draft:" + batch.batch + ":" + draft.id, { ...draft, reason: $("#reason").value }); }
+
+  function setRating(v, advance) {
+    const a = attrs()[cursor.row];
+    const cur = draft.ratings[cursor.side];
+    if (v === null) delete cur[a.key]; else cur[a.key] = v;
+    if (advance && v !== null) {
+      if (cursor.row < attrs().length - 1) cursor.row += 1;
+      else if (cursor.side === "a") cursor = { side: "b", row: 0 };
+    }
+    saveDraft();
+    render();
+  }
+
+  function toggleChoice(c) {
+    draft.choice = draft.choice === c ? null : c;
+    saveDraft();
+    render();
+  }
+
+  function saveItem() {
+    const it = current();
+    if (!it || !draft) return;
+    labels.push({ id: it.id, choice: draft.choice, reason: $("#reason").value.trim(), ratings: draft.ratings,
+      timestamp: new Date().toISOString(), ms: Math.round(performance.now() - shownAt) });
+    store.set("labels:" + batch.batch, labels);
+    try { localStorage.removeItem(STORE + "draft:" + batch.batch + ":" + it.id); } catch {}
+    draft = null;
+    render();
   }
 
   function cardEl(c) {
@@ -218,11 +344,21 @@
       const img = document.createElement("img");
       img.loading = "lazy";
       img.alt = label;
-      img.src = imgUrl(c.name, "small");
-      img.onerror = () => { img.remove(); b.querySelector(".chip").style.display = "block"; };
+      img.src = imgUrl(c.name, "normal");
+      img.dataset.tried = mappedId(c.name) ? "" : "exact";
+      img.onerror = () => { if (!nextImg(img, c.name, "normal")) { img.remove(); b.querySelector(".chip").style.display = "block"; } };
       b.prepend(img);
     }
     b.addEventListener("click", () => zoom(c.name));
+    b.addEventListener("mouseenter", () => {
+      if (!showImgs) return;
+      const pv = $("#preview"), r = b.getBoundingClientRect();
+      pv.src = imgUrl(c.name, "normal"); pv.alt = c.name;
+      const onLeft = r.left + r.width / 2 < window.innerWidth / 2;
+      pv.className = onLeft ? "right" : "left";
+      pv.hidden = false;
+    });
+    b.addEventListener("mouseleave", () => ($("#preview").hidden = true));
     return b;
   }
 
@@ -248,6 +384,11 @@
     if (!labels.length) return;
     const l = labels.pop();
     store.set("labels:" + batch.batch, labels);
+    if (rated()) {
+      draft = { id: l.id, choice: l.choice || null, ratings: l.ratings || { a: {}, b: {} }, reason: l.reason || "" };
+      cursor = { side: "a", row: 0 };
+      shownAt = performance.now();
+    }
     render();
     $("#reason").value = l.reason || "";
   }
@@ -264,9 +405,14 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
-  document.querySelectorAll(".choice").forEach((b) => b.addEventListener("click", () => choose(b.dataset.choice)));
+  document.querySelectorAll(".choice").forEach((b) => b.addEventListener("click",
+    () => (rated() ? toggleChoice(b.dataset.choice) : choose(b.dataset.choice))));
+  $("#save").addEventListener("click", saveItem);
+  $("#reason").addEventListener("input", () => { if (rated()) saveDraft(); });
+  $("#reason").addEventListener("keydown", (e) => { if (rated() && e.key === "Enter") { e.preventDefault(); saveItem(); } });
   $("#undo").addEventListener("click", undo);
   $("#export").addEventListener("click", exportLabels);
+  $("#toggleLayout").addEventListener("click", () => { stacked = !stacked; store.set("stacked", stacked); applyLayout(); });
   $("#toggleImgs").addEventListener("click", () => { showImgs = !showImgs; store.set("imgs", showImgs); if (batch) render(); });
   $("#zoom").addEventListener("click", () => ($("#zoom").hidden = true));
   $("#file").addEventListener("change", (e) => {
@@ -277,15 +423,32 @@
   });
   document.addEventListener("keydown", (e) => {
     if (!$("#zoom").hidden && e.key === "Escape") { $("#zoom").hidden = true; return; }
+    if (e.key === "v" && e.target !== $("#reason") && !e.ctrlKey && !e.metaKey) { $("#toggleLayout").click(); return; }
     if (!batch) return;
     if (e.target === $("#reason")) {
       if (e.key === "Escape") e.target.blur();
       return;
     }
+    if ((e.key === "u" && !e.ctrlKey) || (e.key === "z" && (e.ctrlKey || e.metaKey))) { undo(); return; }
+    if (rated()) {
+      if (!current() || !draft) return;
+      if (/^[1-5]$/.test(e.key)) setRating(+e.key, true);
+      else if (e.key === "Backspace" || e.key === "Delete") setRating(null, false);
+      else if (e.key === "ArrowDown") { cursor.row = Math.min(attrs().length - 1, cursor.row + 1); render(); }
+      else if (e.key === "ArrowUp") { cursor.row = Math.max(0, cursor.row - 1); render(); }
+      else if (e.key === "ArrowLeft") { cursor.side = "a"; render(); }
+      else if (e.key === "ArrowRight") { cursor.side = "b"; render(); }
+      else if (e.key === "z") toggleChoice("A");
+      else if (e.key === "x") toggleChoice("B");
+      else if (e.key === "c") toggleChoice("close");
+      else if (e.key === "Enter") saveItem();
+      else return;
+      e.preventDefault();
+      return;
+    }
     if (e.key === "1") choose("A");
     else if (e.key === "2") choose("B");
     else if (e.key === "3") choose("close");
-    else if (e.key === "u" || (e.key === "z" && (e.ctrlKey || e.metaKey))) undo();
   });
 
   const param = new URLSearchParams(location.search).get("batch");

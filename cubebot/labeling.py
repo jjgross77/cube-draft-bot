@@ -29,6 +29,15 @@ from typing import Iterable
 
 CLEAR_GAP = 0.15      # win-rate truth
 NEAR_GAP = 0.03
+# Archetype class of each lane (lanes.json order) for within-archetype batches.
+LANE_CLASS = {1: "synergy/combo", 2: "midrange", 3: "aggro", 4: "control", 5: "aggro", 6: "synergy/combo",
+              7: "control", 8: "synergy/combo", 9: "synergy/combo", 10: "synergy/combo", 11: "control",
+              12: "synergy/combo", 13: "midrange", 14: "synergy/combo", 15: "aggro"}
+# Short readable lane names for the labeling page (lanes.json names are auto-generated).
+LANE_LABEL = {1: "Artifact mana", 2: "Black creatures + removal", 3: "White weenie", 4: "Wraths + planeswalker control",
+              5: "Burn / red aggro", 6: "Storm / rituals", 7: "Counterspell control", 8: "Reanimator",
+              9: "Sorcery combo / card draw", 10: "Big creatures / cheat into play", 11: "Card draw / planeswalkers",
+              12: "Green ramp", 13: "Discard", 14: "Artifact synergy", 15: "Evasive midrange"}
 HIGH_WINS = 6         # final-record truth: 6-7 win runs ...
 LOW_WINS = 1          # ... vs 0-1 win runs that ended at 3 losses
 COLOR_ORDER = ["White", "Blue", "Black", "Red", "Green", "Multicolored", "Colorless", "Lands"]
@@ -159,7 +168,7 @@ def sample_pairs(decks: list[dict], n_clear: int, n_near: int, rng: random.Rando
 
 
 def sample_pairs_final(runs: list[dict], n_clear: int, n_near: int, rng: random.Random,
-                       min_group_share: float = 0.01) -> list[tuple[str, dict, dict]]:
+                       min_group_share: float = 0.01, group_of: dict[str, tuple] | None = None) -> list[tuple[str, dict, dict]]:
     """Final-record truth: clear = a 6-7 win run vs a 0-1 win (x-3) run;
     near = two runs with the identical final record, cycling through records.
 
@@ -180,22 +189,39 @@ def sample_pairs_final(runs: list[dict], n_clear: int, n_near: int, rng: random.
         return a["final_record"] == slot[1]
 
     def partners(slot, a):
-        if slot[0] == "clear":
-            return low if a["run_wins"] >= HIGH_WINS else high
-        return by_rec[slot[1]]
+        cands = (low if a["run_wins"] >= HIGH_WINS else high) if slot[0] == "clear" else by_rec[slot[1]]
+        if group_of is None:
+            return cands
+        return same_archetype(a, cands, group_of)
 
+    if group_of is not None:  # only decks with a known archetype can be paired within one
+        pool = [r for r in pool if r["key"] in group_of]
     wanted = [("clear", None)] * n_clear + [("near", records[i % len(records)]) for i in range(n_near)]
     return _draw(wanted, pool, rng, a_ok, partners, min_group_share)
 
 
+def same_archetype(a: dict, cands: list[dict], group_of: dict[str, tuple], min_lane: int = 5) -> list[dict]:
+    """Partners with the same main lane (or, if fewer than ``min_lane``, the same lane class),
+    preferring ones that share a main color."""
+    lane, _, cls = group_of[a["key"]]
+    same_lane = [b for b in cands if b["key"] in group_of and group_of[b["key"]][0] == lane]
+    pool = same_lane if len(same_lane) >= min_lane else [b for b in cands if b["key"] in group_of and group_of[b["key"]][2] == cls]
+    colors = set(a["main_colors"])
+    shared = [b for b in pool if colors & set(b["main_colors"])]
+    return shared if len(shared) >= 3 else pool
+
+
 def make_batch(decks: list[dict], info: dict[str, dict], batch_name: str, n: int, *,
                prior: Iterable[tuple[dict, dict]] = (), repeat_share: float = 0.10,
-               near_share: float = 0.25, seed: int = 0, truth: str = "final-record") -> tuple[dict, dict]:
+               near_share: float = 0.25, seed: int = 0, truth: str = "final-record",
+               group_of: dict[str, tuple] | None = None) -> tuple[dict, dict]:
     """Return (batch, truth).
 
     ``truth="final-record"``: ``decks`` are finished runs from ``decks.build_runs``.
     ``truth="win-rate"``: ``decks`` are 6+ game decks from ``decks.build_decks``.
     ``prior`` is (batch, truth) pairs from earlier batches, for repeats.
+    ``group_of``: deck key -> (lane id, lane name, lane class); when given, both decks of a
+    pair share a main lane (or at least a lane class) and the item shows that archetype.
     """
     rng = random.Random(seed)
     prior_items = [(item, t["items"][item["id"]]) for batch, t in prior for item in batch["items"]
@@ -204,7 +230,7 @@ def make_batch(decks: list[dict], info: dict[str, dict], batch_name: str, n: int
     n_near = round((n - n_rep) * near_share)
     n_clear = n - n_rep - n_near
     if truth == "final-record":
-        pairs = sample_pairs_final(decks, n_clear, n_near, rng)
+        pairs = sample_pairs_final(decks, n_clear, n_near, rng, group_of=group_of)
         score = lambda d: d["run_wins"]  # noqa: E731
     elif truth == "win-rate":
         pairs = sample_pairs(decks, n_clear, n_near, rng)
@@ -215,9 +241,15 @@ def make_batch(decks: list[dict], info: dict[str, dict], batch_name: str, n: int
     for kind, a, b in pairs:
         diff = score(a) - score(b)
         better = None if kind == "near" else ("A" if diff > 0 else "B")
-        items.append(({"a": decklist(a["maindeck"], info), "b": decklist(b["maindeck"], info)},
-                      {"kind": kind, "better": better, "truth": truth, "gap": round(abs(diff), 4),
-                       "a": _truth_side(a), "b": _truth_side(b)}))
+        shown = {"a": decklist(a["maindeck"], info), "b": decklist(b["maindeck"], info)}
+        extra = {}
+        if group_of is not None:
+            la, lb = group_of[a["key"]], group_of[b["key"]]
+            same = "lane" if la[0] == lb[0] else "class"
+            shown["archetype"] = {"name": la[1] if same == "lane" else la[2], "class": la[2], "same": same}
+            extra = {"lane_a": la[1], "lane_b": lb[1], "class": la[2]}
+        items.append((shown, {"kind": kind, "better": better, "truth": truth, "gap": round(abs(diff), 4),
+                              "a": _truth_side(a), "b": _truth_side(b), **extra}))
     for item, t in rng.sample(prior_items, n_rep):
         swap = rng.random() < 0.5
         shown = {"a": item["b"], "b": item["a"]} if swap else {"a": item["a"], "b": item["b"]}
@@ -226,13 +258,36 @@ def make_batch(decks: list[dict], info: dict[str, dict], batch_name: str, n: int
                               "original_kind": t["kind"], "better": better,
                               "a": t["b"] if swap else t["a"], "b": t["a"] if swap else t["b"]}))
     rng.shuffle(items)
-    batch = {"batch": batch_name, "kind": "known-outcome", "n": len(items), "items": []}
+    batch = {"batch": batch_name, "kind": "within-archetype" if group_of is not None else "known-outcome",
+             "ratings": RATING_ATTRS if group_of is not None else None, "n": len(items), "items": []}
     tr = {"batch": batch_name, "truth": truth, "items": {}}
     for i, (shown, t) in enumerate(items, 1):
         iid = f"{batch_name}-{i:03d}"
         batch["items"].append({"id": iid, **shown})
         tr["items"][iid] = t
     return batch, tr
+
+
+RATING_ATTRS = [
+    {"key": "mana", "label": "Mana base", "hint": "colors, fixing, land count"},
+    {"key": "curve", "label": "Curve / speed", "hint": "early plays, top end"},
+    {"key": "interaction", "label": "Interaction", "hint": "removal, counters, disruption"},
+    {"key": "plan", "label": "Plan to win", "hint": "finishers, threat density"},
+    {"key": "cohesion", "label": "Cohesion", "hint": "synergy, enabler/payoff balance"},
+]
+
+
+def lane_groups(membership_npz: Path, lanes_json: Path) -> dict[str, tuple]:
+    """17Lands run key -> (main lane id, lane name, lane class)."""
+    import numpy as np
+
+    z = np.load(membership_npz)
+    names = [l["name"].replace(" (provisional)", "") for l in json.loads(lanes_json.read_text(encoding="utf-8"))["lanes"]]
+    out = {}
+    for k, m in zip(z["arena_keys"], z["arena"]):
+        j = int(np.argmax(m)) + 1
+        out[str(k)] = (j, LANE_LABEL.get(j, names[j - 1]), LANE_CLASS[j])
+    return out
 
 
 def next_batch_name(batch_dir: Path) -> str:
@@ -310,3 +365,51 @@ def score_labels(labels: list[dict], truth: dict[str, dict]) -> dict:
 def _higher(t: dict) -> str | None:
     a, b = t["a"]["win_rate"], t["b"]["win_rate"]
     return None if a == b else ("A" if a > b else "B")
+
+
+# ---------------------------------------------------------------- attribute ratings
+
+# Which measured deck features each rated attribute should track (sign: + means "higher is better").
+ATTRIBUTE_FEATURES = {
+    "mana": ["castability (−shortfall)", "goldfish: no color screw", "fixers"],
+    "curve": ["goldfish: on-curve turns", "goldfish: mana by turn 4", "low curve (−mean cmc)"],
+    "interaction": ["interaction count"],
+    "plan": ["finishers"],
+    "cohesion": ["lane focus", "main-lane enabler/payoff balance"],
+    "overall": ["outcome model (0.66 pilot)", "actual game win rate", "actual wins in run"],
+}
+
+
+def spearman(x, y) -> float | None:
+    import numpy as np
+
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    if len(x) < 5 or np.std(x) == 0 or np.std(y) == 0:
+        return None
+    rx, ry = x.argsort().argsort(), y.argsort().argsort()
+    return round(float(np.corrcoef(rx, ry)[0, 1]), 3)
+
+
+def rating_correlations(labels: list[dict], truth: dict[str, dict], features_of) -> dict:
+    """Spearman correlation of each rated attribute with the matching measured features
+    (and every attribute with actual wins). ``features_of(deck_key) -> {feature: value}``."""
+    last: dict[str, dict] = {}
+    for lab in sorted(labels, key=lambda x: x.get("timestamp") or ""):
+        last[lab["id"]] = lab
+    rows = []  # (attribute ratings, features) per rated deck
+    for i, lab in last.items():
+        t = truth.get(i)
+        if not t or not lab.get("ratings"):
+            continue
+        for side in ("a", "b"):
+            r = lab["ratings"].get(side) or {}
+            if r:
+                rows.append((r, features_of(t[side]["key"])))
+    out = {"rated_decks": len(rows), "attributes": {}}
+    for attr, feats in ATTRIBUTE_FEATURES.items():
+        pairs = [(r[attr], f) for r, f in rows if attr in r]
+        entry = {"n": len(pairs)}
+        for feat in feats + (["actual wins in run"] if attr != "overall" else []):
+            entry[feat] = spearman([a for a, _ in pairs], [f[feat] for _, f in pairs])
+        out["attributes"][attr] = entry
+    return out
