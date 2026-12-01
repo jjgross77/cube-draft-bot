@@ -1,0 +1,69 @@
+{
+ "synergy": {
+  "name": "Caleb Gannon's Powered Synergy Cube",
+  "cards": 540,
+  "guide_chars": 159149,
+  "guide_words": 28286,
+  "primer_chars": 5573,
+  "linked_pages": [
+   {
+    "url": "https://calebgannon.com/2022/03/08/introduction-to-my-powered-synergy-cube",
+    "title": "Introduction to My Powered Synergy Cube \u2013 CG",
+    "chars": 21715
+   },
+   {
+    "url": "https://calebgannon.com/2022/03/06/white-archetypes-in-my-powered-synergy-cube/",
+    "title": "White Archetypes In My Powered Synergy Cube \u2013 CG",
+    "chars": 36856
+   },
+   {
+    "url": "https://calebgannon.com/2022/03/05/green-archetypes-in-my-powered-synergy-cube/",
+    "title": "Green Archetypes In My Powered Synergy Cube \u2013 CG",
+    "chars": 22941
+   },
+   {
+    "url": "https://calebgannon.com/2022/03/08/red-archetypes-in-my-powered-synergy-cube/",
+    "title": "Red Archetypes In My Powered Synergy Cube \u2013 CG",
+    "chars": 31117
+   },
+   {
+    "url": "https://calebgannon.com/2022/04/21/black-archetypes-in-my-powered-synergy-cube/",
+    "title": "Black Archetypes in My Powered Synergy Cube \u2013 CG",
+    "chars": 22560
+   },
+   {
+    "url": "https://calebgannon.com/2022/04/22/blue-archetypes-in-my-powered-synergy-cube/",
+    "title": "Blue Archetypes in My Powered Synergy Cube \u2013 CG",
+    "chars": 17348
+   }
+  ],
+  "failed": []
+ },
+ "lsv": {
+  "name": "LSVCube",
+  "cards": 515,
+  "guide_chars": 482,
+  "guide_words": 83,
+  "primer_chars": 416,
+  "linked_pages": [],
+  "failed": []
+ },
+ "friend": {
+  "name": "JBCubeNoInitiative",
+  "cards": 496,
+  "guide_chars": 168,
+  "guide_words": 20,
+  "primer_chars": 87,
+  "linked_pages": [],
+  "failed": []
+ },
+ "vintage": {
+  "name": "MTGO Vintage Cube",
+  "cards": 540,
+  "guide_chars": 133,
+  "guide_words": 25,
+  "primer_chars": 53,
+  "linked_pages": [],
+  "failed": []
+ }
+}
