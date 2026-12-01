@@ -35,15 +35,25 @@ def out_dir(name: str = "jonathan") -> Path:
     return config.DATA_DIR / f"{name}_17lands"
 
 
-def _get(path: str, pause: float = 1.5, tries: int = 6) -> dict | list:
+PAUSE = float(__import__("os").environ.get("EXPERT_FETCH_PAUSE", "1.5"))
+_refused = [0]  # consecutive 403s: more than a few in a row means we're being refused, not one private event
+
+
+def _get(path: str, pause: float | None = None, tries: int = 6) -> dict | list:
+    pause = PAUSE if pause is None else pause
     url = BASE + path
     for i in range(tries):
         time.sleep(pause)
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
+                _refused[0] = 0
                 return json.load(r)
         except urllib.error.HTTPError as e:
+            if e.code == 403:
+                _refused[0] += 1
+                if _refused[0] >= 3:
+                    raise RuntimeError("17Lands refused 3 requests in a row (403): stopping; rerun later to resume") from e
             if e.code in (429, 502, 503):
                 wait = float(e.headers.get("Retry-After") or 0) or 10 * 2 ** i
                 print(f"  {e.code} on {path[:60]}; waiting {wait:.0f}s")
@@ -76,11 +86,22 @@ def fetch(user: str, start: str = "2019-01-01", end: str = "2026-12-31", name: s
         p = d / "drafts" / f"{e['id']}.json"
         if p.exists():
             continue
-        rec = {"event": e}
+        rec = {"event": e, "errors": {}}
+
+        def get_or_note(key, path):  # some events refuse a part (403): keep the rest, note it
+            try:
+                return _get(path)
+            except urllib.error.HTTPError as err:
+                if err.code not in (403, 404):
+                    raise
+                rec["errors"][key] = err.code
+                return None
+
         if e.get("has_picks"):
-            rec["draft"] = _get(f"/data/draft?draft_id={e['id']}")
-        rec["decks"] = [_get(f"/api/deck/draft/?draft_id={e['id']}&deck_index={i}") for i in range(e.get("deck_count") or 0)]
-        rec["details"] = _get(f"/data/event_details?draft_id={e['id']}")
+            rec["draft"] = get_or_note("draft", f"/data/draft?draft_id={e['id']}")
+        rec["decks"] = [d for i in range(e.get("deck_count") or 0)
+                        if (d := get_or_note(f"deck{i}", f"/api/deck/draft/?draft_id={e['id']}&deck_index={i}")) is not None]
+        rec["details"] = get_or_note("details", f"/data/event_details?draft_id={e['id']}")
         tmp = p.with_suffix(".tmp")
         tmp.write_text(json.dumps(rec), encoding="utf-8")
         tmp.replace(p)
