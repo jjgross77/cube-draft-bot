@@ -24,6 +24,7 @@ csv.field_size_limit(min(sys.maxsize, 2**31 - 1))
 PACK_PREFIX = "pack_card_"
 POOL_PREFIX = "pool_"
 DECK_PREFIX = "deck_"
+SIDEBOARD_PREFIX = "sideboard_"
 SKILL_COLUMN = "user_game_win_rate_bucket"
 BASIC_LANDS = frozenset({"Plains", "Island", "Swamp", "Mountain", "Forest"})
 
