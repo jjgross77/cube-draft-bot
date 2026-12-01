@@ -103,12 +103,47 @@ def from_cubecobra_json(cube_json: dict, key: str) -> Cube:
 
     out = []
     for entry in mainboard(cube_json):
+        if is_cubecobra_custom(entry):
+            out.append(card_from_cubecobra_custom(entry))
+            continue
         d = entry.get("details") or {}
         if not (d.get("name") or entry.get("name")):
             continue
         overrides = {k: entry[k] for k in ("type_line", "colors", "cmc") if entry.get(k) not in (None, "")}
         out.append(card_from_details({**d, "name": d.get("name") or entry.get("name")}, overrides))
     return Cube(key, cube_json.get("name") or key, out)
+
+
+def is_cubecobra_custom(entry: dict) -> bool:
+    """Cube Cobra custom cards (not on Scryfall) have cardID "custom-card" and the name in custom_name."""
+    return entry.get("cardID") == "custom-card" or (entry.get("details") or {}).get("oracle_id") == "custom-card"
+
+
+def card_from_cubecobra_custom(entry: dict) -> Card:
+    """A Cube Cobra custom card. Cube Cobra stores name, type line, cmc, colors and image on
+    the entry; it has no rules-text field, so the card's notes are used as its text."""
+    import re
+
+    name = (entry.get("custom_name") or (entry.get("details") or {}).get("name") or "Custom Card").strip()
+    type_line = entry.get("type_line") or ""
+    colors = entry.get("colors")
+    if isinstance(colors, str):
+        colors = re.findall(r"[WUBRG]", colors.upper())
+    text = (entry.get("notes") or "").strip() or None
+    land = "Land" in type_line
+    produces: list[str] = []
+    if land:
+        from cubebot.sim.custom import produced_from_text
+        produces = produced_from_text(text or "") or _colors(colors)
+    try:
+        cmc = float(entry.get("cmc") or 0)
+    except (TypeError, ValueError):
+        cmc = 0.0
+    image = entry.get("imgUrl") or None
+    if image and image.startswith("/"):
+        image = "https://cubecobra.com" + image
+    return Card(name=name, type=type_line, cmc=cmc, colors=[] if land else _colors(colors), produces=produces,
+                image=image, text=text, custom=True)
 
 
 def from_names(names: Iterable[str], carddict: dict[str, dict], key: str, name: str) -> tuple[Cube, list[str]]:

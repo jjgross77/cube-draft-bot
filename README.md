@@ -90,9 +90,13 @@ power/toughness, optional image). Build a cube from a list, from an existing cub
 ```bash
 python -m cubebot sim-cube --key mycube --name "My Cube" --list mycube.txt --custom mycards.json
 python -m cubebot sim-cube --key lsv_plus --base lsv --custom mycards.json --remove cut.txt
+python -m cubebot sim-cube --key friend --cubecobra 9cdba872-493c-4931-adca-6f026e4338a3 [--custom more.json]
 python -m cubebot simulate --cube mycube --bots ours
 ```
 
+Cube Cobra custom cards (`cardID` "custom-card") come in with their name, type line,
+mana value, colours and image; Cube Cobra has no rules-text field, so the card's notes
+are used as its text (a custom card file with the same name can fill in the rest).
 Custom cards replace same-named cards and are added otherwise. The `ours` bot gives
 cards it never saw in training (custom or new) a content-only vector, built from
 their text with the same pipeline as the training cards (MiniLM on CPU). The viewer

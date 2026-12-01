@@ -82,3 +82,27 @@ def test_scryfall_like_feeds_card_features():
     land = [x for x in custom.load_custom_cards(EXAMPLE) if x.name == "Thornreach Expanse"][0]
     lrow = cf.basic_features(custom.scryfall_like(land))
     assert lrow["produced_mana"] == "WG" and "{M}" in lrow["text"]
+
+
+def test_cubecobra_custom_cards():
+    from cubebot.sim.cube import from_cubecobra_json
+
+    cj = {"name": "Friend", "cards": {"mainboard": [
+        {"cardID": "abc", "details": {"name": "Lightning Bolt", "type": "Instant", "cmc": 1, "colors": ["R"]}},
+        {"cardID": "custom-card", "custom_name": "Grove Tyrant", "type_line": "Creature — Elf", "cmc": "4",
+         "colors": ["G"], "imgUrl": "https://example.com/g.png", "notes": "Trample\nWhen CARDNAME dies, draw a card.",
+         "details": {"name": "Custom Card", "oracle_id": "custom-card", "type_line": "", "cmc": 0, "colors": []}},
+        {"cardID": "custom-card", "custom_name": "Twin Falls", "type_line": "Land", "colors": "UG",
+         "notes": "{T}: Add {U} or {G}."},
+    ]}}
+    c = from_cubecobra_json(cj, "friend")
+    bolt, tyrant, falls = c.cards
+    assert not bolt.custom
+    assert (tyrant.name, tyrant.type, tyrant.cmc, tyrant.colors, tyrant.custom) == ("Grove Tyrant", "Creature — Elf", 4.0, ["G"], True)
+    assert tyrant.image == "https://example.com/g.png" and tyrant.text.startswith("Trample")
+    assert falls.is_land and falls.produces == ["U", "G"] and falls.colors == []
+    # a custom card file can then fill in or replace the Cube Cobra definition
+    better = custom.card_from_custom({"name": "Grove Tyrant", "mana_cost": "{2}{G}{G}", "type_line": "Creature — Elf",
+                                      "oracle_text": "Trample", "power": 4, "toughness": 4})
+    c2, _ = custom.build_cube("friend", "Friend", base=c, custom=[better])
+    assert c2.cards[1].mana_cost == "{2}{G}{G}" and c2.cards[1].pt == "4/4"
