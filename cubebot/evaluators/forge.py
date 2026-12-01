@@ -73,3 +73,30 @@ def play(deck_dir: Path, a: str, b: str, games: int = 10, timeout: int = 1800,
     wa, wb, turns = parse(out)
     errs = [ln for ln in out.splitlines() if re.search(r"(?i)unsupported|not found|could not|exception|TIMEOUT", ln)][:10]
     return MatchResult(wa, wb, wa + wb, round(time.time() - t0, 1), turns, errs)
+
+
+_NAMES: set[str] | None = None
+
+
+def forge_names(forge_dir: Path = FORGE_DIR) -> set[str]:
+    """Every card name in Forge's card database (res/cardsfolder/cardsfolder.zip)."""
+    global _NAMES
+    if _NAMES is None:
+        import zipfile
+
+        names = set()
+        with zipfile.ZipFile(forge_dir / "res" / "cardsfolder" / "cardsfolder.zip") as z:
+            for n in z.namelist():
+                if n.endswith(".txt"):
+                    for line in z.read(n).decode("utf-8", "replace").splitlines():
+                        if line.startswith("Name:"):
+                            names.add(line[5:].strip())
+                            break
+        _NAMES = names
+    return _NAMES
+
+
+def unsupported(deck: dict[str, int], names: set[str] | None = None) -> list[str]:
+    """Cards in the deck Forge doesn't have (front-face names compared)."""
+    names = forge_names() if names is None else names
+    return sorted(c for c in deck if FRONT.sub("", c) not in names)
