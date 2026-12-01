@@ -64,11 +64,16 @@ def _gather(flat: np.ndarray, lo: np.ndarray, n: np.ndarray, cap: int | None = N
 
 
 def collate(fp: FrozenPicks, ix: Index, sel: np.ndarray, device, lanes: np.ndarray | None = None,
-            lane_mask: np.ndarray | None = None, skill_override: int | None = None, hist_cap: int = 400) -> dict:
+            lane_mask: np.ndarray | None = None, skill_override: int | None = None, hist_cap: int = 400,
+            exclude: np.ndarray | None = None) -> dict:
     pack, pack_mask = _gather(fp.pack_cards, ix.pack_lo[sel], ix.pack_n[sel])
     pool, pool_mask = _gather(fp.pool_cards, ix.pool_lo[sel], ix.pool_n[sel])
     hist, hist_mask = _gather(fp.hist_cards, ix.hist_lo[sel], ix.hist_n[sel], cap=hist_cap, tail=True)
     hw, _ = _gather(fp.hist_w.astype(np.float32), ix.hist_lo[sel], ix.hist_n[sel], cap=hist_cap, tail=True)
+    if exclude is not None:  # vocab-level holdout: these cards don't exist in training
+        pack_mask &= ~exclude[pack]
+        pool_mask &= ~exclude[pool]
+        hist_mask &= ~exclude[hist]
     picked = fp.picked[sel]
     target = np.argmax(pack == picked[:, None], axis=1)
     skill = fp.skill[sel] if skill_override is None else np.where(fp.cube[sel] == ARENA, skill_override, fp.skill[sel])
@@ -114,12 +119,16 @@ def lane_targets(fp: FrozenPicks, membership_path: Path) -> tuple[np.ndarray, np
 def train(model, fp: FrozenPicks, ix: Index, *, lanes=None, lane_mask=None, epochs: int = 4, batch: int = 4096,
           lr: float = 2e-3, lane_weight: float = 0.2, offset_l2: float = 1e-3, device="cuda", seed: int = 0,
           ckpt_path: Path | None = None, resume: bool = False, stop_after: int | None = None,
-          log=print) -> list[dict]:
+          exclude: np.ndarray | None = None, log=print) -> list[dict]:
     """Train in place. With ``ckpt_path``, a full checkpoint (model, optimizer, schedule,
     shuffle rng, history) is written atomically after every epoch; ``resume=True``
     continues from it, so a crash or power cut loses at most one epoch."""
     rng = np.random.default_rng(seed)
     tr = np.flatnonzero((fp.split == SPLIT_TRAIN) & (np.diff(fp.pack_off) >= 2))
+    if exclude is not None:  # drop picks of held-out cards and packs left with < 2 known cards
+        keep = ~exclude[fp.picked[tr]]
+        known = np.array([(~exclude[fp.pack(i)]).sum() >= 2 for i in tr])
+        tr = tr[keep & known]
     va = np.flatnonzero((fp.split == SPLIT_VAL) & (np.diff(fp.pack_off) >= 2))
     va = rng.choice(va, min(len(va), 60000), replace=False)
     model.to(device)
@@ -142,7 +151,7 @@ def train(model, fp: FrozenPicks, ix: Index, *, lanes=None, lane_mask=None, epoc
         model.train()
         tot = n = 0.0
         for s in range(0, len(tr) - batch + 1, batch):
-            b = collate(fp, ix, tr[s:s + batch], device, lanes, lane_mask)
+            b = collate(fp, ix, tr[s:s + batch], device, lanes, lane_mask, exclude=exclude)
             logits, lane_logits = model(b)
             loss = F.cross_entropy(logits, b["target"])
             if lanes is not None and b["lane_mask"].any():
