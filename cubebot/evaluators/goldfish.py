@@ -35,6 +35,7 @@ class GCard:
     pips: dict[str, int]          # colored requirements (hybrid -> first option)
     makes: str                    # colors it can produce (lands/rocks/dorks)
     source: bool                  # nonland mana source
+    land_face: str = ""           # spell // land card: colors of its land face ("" = not one)
 
 
 def to_gcards(deck: dict[str, int], facts: dict[str, dfx.CardFacts]) -> list[GCard]:
@@ -52,8 +53,11 @@ def to_gcards(deck: dict[str, int], facts: dict[str, dfx.CardFacts]) -> list[GCa
                 g = GCard(name, True, 0, {}, "".join(c for c in COLORS if c in makes) or "C", False)
             else:
                 pips = {c: max(1, int(round(v))) for c, v in f.pips.items()}
-                src = dfx.mana_sources(f, deck_colors)
-                g = GCard(name, False, int(f.cmc), pips, "".join(src) if src else "", bool(src))
+                if f.mdfc_land:  # a spell that can be played as a land when there is no land to play
+                    g = GCard(name, False, int(f.cmc), pips, "", False, f.produces or "C")
+                else:
+                    src = dfx.mana_sources(f, deck_colors)
+                    g = GCard(name, False, int(f.cmc), pips, "".join(src) if src else "", bool(src))
         out += [g] * n
     return out
 
@@ -101,11 +105,11 @@ def play_game(cards: list[GCard], rng: random.Random, turns: int = 4) -> tuple[b
     deck = cards[:]
     rng.shuffle(deck)
     hand = deck[:7]
-    lands_in_hand = sum(c.land for c in hand)
+    lands_in_hand = sum(c.land or (0.6 if c.land_face else 0) for c in hand)
     if lands_in_hand <= 1 or lands_in_hand >= 6:  # one mulligan to 6 (bottom the worst card)
         rng.shuffle(deck)
         hand = deck[:7]
-        nl = sum(c.land for c in hand)
+        nl = sum(c.land or (0.6 if c.land_face else 0) for c in hand)
         worst = max(hand, key=lambda c: (c.land if nl > 3 else not c.land, c.cmc))
         hand.remove(worst)
         library = deck[7:] + [worst]
@@ -121,6 +125,12 @@ def play_game(cards: list[GCard], rng: random.Random, turns: int = 4) -> tuple[b
         sources += pending
         pending = []
         lands = [c for c in hand if c.land]
+        if not lands:  # no land: play a spell // land card's land face, if any (the costliest one)
+            mdfc = [c for c in hand if c.land_face]
+            if mdfc:
+                m = max(mdfc, key=lambda c: c.cmc)
+                hand.remove(m)
+                battlefield_lands.append(m.land_face)
         if lands:
             spells = [c for c in hand if not c.land]
             have = set("".join(battlefield_lands + sources))

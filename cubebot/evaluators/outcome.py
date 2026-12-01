@@ -63,11 +63,14 @@ def deck_features(deck: dict[str, int], ctx: CardContext, skill: float | None,
     fin = sum(c for n, c in deck.items() if n in facts and dfx.is_finisher(facts[n]))
     inter = sum(c for n, c in deck.items() if n in facts and dfx.is_interaction(facts[n]))
     mana = dfx.mana_report(deck, facts)
-    lands_n = sum(c for n, c in deck.items() if n in dfx.BASIC_COLOR or (n in facts and facts[n].is_land))
+    # spell // land cards count as part of a land (dfx.MDFC_LAND_SHARE) and not in the curve
+    lands_n = sum(c * (1.0 if n in dfx.BASIC_COLOR else facts[n].land_share if n in facts else 0.0) for n, c in deck.items())
     rocks = sum(c for n, c in nonland if n in facts and dfx.mana_sources(facts[n], mana.colors))
     creatures = sum(c for n, c in nonland if n in facts and "Creature" in facts[n].types)
     curve = np.zeros(len(CMC_BINS))
     for n, c in nonland:
+        if n in facts and facts[n].mdfc_land:
+            continue
         cmc = facts[n].cmc if n in facts else 3
         curve[min(int(max(cmc, 1)), 6) - 1] += c
     sk_missing = skill is None
