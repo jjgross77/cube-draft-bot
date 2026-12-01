@@ -97,6 +97,10 @@ class Handler(BaseHTTPRequestHandler):
                 p = DRAFTS_DIR / Path(urllib.parse.unquote(url.path)).name
                 if p.exists():
                     return self._send(200, p.read_bytes(), "application/json")
+            if url.path == "/card_images.json":  # CDN image URLs (see cubebot.cardimages)
+                p = config.ROOT / "labeling" / "card_images.json"
+                if p.is_file():
+                    return self._send(200, p.read_bytes(), "application/json")
             if url.path == "/card_names.json":  # shared name -> Scryfall id map (see cubebot.cardnames)
                 p = config.ROOT / "labeling" / "card_names.json"
                 if p.is_file():

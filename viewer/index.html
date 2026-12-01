@@ -238,9 +238,14 @@ function nextImg(img, name, version) {
   return false;
 }
 
+// CDN image URLs resolved offline from Scryfall bulk data (cubebot.cardimages): no rate-limited API calls.
+let IMAGES = {};
+fetch("card_images.json").then((r) => (r.ok ? r.json() : {})).then((j) => { IMAGES = (j && j.images) || {}; }).catch(() => {});
 function imgUrl(name, version = "normal") {
   const c = cardInfo(name);
   if (c.image && version === "normal") return c.image;
+  const cdn = IMAGES[name] || IMAGES[name.split(" // ")[0]];
+  if (cdn && cdn[version]) return cdn[version];
   const id = mappedId(name);
   return id ? "https://api.scryfall.com/cards/" + id + "?format=image&version=" + version : exactUrl(name, version);
 }
