@@ -71,6 +71,21 @@
   .done { text-align: center; padding: 40px 0; }
   .prev { font-size: 12.5px; }
   .warn { color: #b45309; }
+  .arch { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line);
+    font-size: 14px; }
+  .arch b { font-weight: 650; }
+  .ratings { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 4px; }
+  .rrow { display: grid; grid-template-columns: minmax(110px, 1.1fr) repeat(5, minmax(30px, 40px)); gap: 4px; align-items: center;
+    border-radius: 8px; padding: 2px 4px; cursor: pointer; }
+  .rrow.active { outline: 2px solid var(--accent); }
+  .rrow .rl { font-size: 12.5px; line-height: 1.2; }
+  .rrow .rl small { color: var(--muted); display: block; font-size: 11px; }
+  .rchip { padding: 5px 0; border-radius: 7px; text-align: center; font-weight: 600; }
+  .rchip.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .choiceA.on { background: var(--a); color: #fff; } .choiceB.on { background: var(--b); color: #fff; }
+  .choiceC.on { background: var(--close); color: #fff; }
+  #save { font-weight: 650; padding: 10px 16px; border-color: var(--accent); }
+  .keys { font-size: 12px; max-width: 1500px; margin: 6px auto 0; }
 </style>
 </head>
 <body>
@@ -92,13 +107,16 @@
 </main>
 <footer id="footer" hidden>
   <div class="actions">
-    <button class="choice choiceA" data-choice="A">A is better<kbd>1</kbd></button>
-    <button class="choice choiceB" data-choice="B">B is better<kbd>2</kbd></button>
-    <button class="choice" data-choice="close">Too close to call<kbd>3</kbd></button>
-    <input id="reason" placeholder="Optional one-line reason" maxlength="200">
+    <button class="choice choiceA" data-choice="A">A is better<kbd id="kA">1</kbd></button>
+    <button class="choice choiceB" data-choice="B">B is better<kbd id="kB">2</kbd></button>
+    <button class="choice choiceC" data-choice="close">Too close to call<kbd id="kC">3</kbd></button>
+    <input id="reason" placeholder="Optional one-line note" maxlength="200">
+    <button id="save" hidden>Save &amp; next <span class="muted">(Enter)</span></button>
     <button id="undo" disabled>Undo <span class="muted">(u)</span></button>
     <span id="prev" class="prev muted"></span>
   </div>
+  <div id="keys" class="keys muted" hidden>Keys: 1-5 rate the highlighted row (then it moves on) · ↑↓ row · ←→ deck ·
+    Backspace clear · z / x / c = A better / B better / too close (optional) · Enter save &amp; next · u undo</div>
 </footer>
 <div id="zoom" hidden><img alt=""></div>
 
@@ -110,6 +128,11 @@
   let labels = [];           // [{id, choice, reason, timestamp, ms}]
   let shownAt = 0;
   let showImgs = true;
+  let draft = null;          // ratings mode: {id, choice, ratings: {a: {...}, b: {...}}} for the current item
+  let cursor = { side: "a", row: 0 };
+  const OVERALL = { key: "overall", label: "Overall", hint: "optional" };
+  const rated = () => !!(batch && batch.ratings);
+  const attrs = () => (batch.ratings || []).concat([OVERALL]);
 
   const store = {
     get(k, d) { try { const v = localStorage.getItem(STORE + k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -130,6 +153,12 @@
     $("#batchName").textContent = batch.batch + (source ? " · " + source : "");
     $("#empty")?.remove();
     $("#footer").hidden = false;
+    $("#save").hidden = !rated();
+    $("#keys").hidden = !rated();
+    $("#kA").textContent = rated() ? "z" : "1";
+    $("#kB").textContent = rated() ? "x" : "2";
+    $("#kC").textContent = rated() ? "c" : "3";
+    draft = null;
     render();
   }
 
@@ -146,21 +175,33 @@
     $("#undo").disabled = labels.length === 0;
     $("#toggleImgs").textContent = showImgs ? "Text list" : "Card images";
     const last = labels[labels.length - 1];
-    $("#prev").textContent = last ? "Last: " + last.id.split("-").pop() + " → " + ({A: "A", B: "B", close: "too close"}[last.choice]) : "";
+    $("#prev").textContent = last ? "Last: " + last.id.split("-").pop() + (last.choice ? " → " + ({A: "A", B: "B", close: "too close"}[last.choice]) : " saved") : "";
     const it = current();
     document.querySelectorAll(".choice").forEach((b) => (b.disabled = !it));
     if (!it) {
       main.innerHTML = '<div class="done"><h2>Batch done</h2><p class="muted">Export your labels and send the file over.</p></div>';
       return;
     }
+    const fresh = !draft || draft.id !== it.id;
+    if (fresh) {
+      draft = store.get("draft:" + batch.batch + ":" + it.id, null) || { id: it.id, choice: null, ratings: { a: {}, b: {} } };
+      cursor = { side: "a", row: 0 };
+      shownAt = performance.now();
+      $("#reason").value = draft.reason || "";
+    }
     main.innerHTML = "";
+    if (it.archetype) {
+      const a = it.archetype;
+      main.insertAdjacentHTML("beforeend", '<div class="arch">' + (a.same === "lane"
+        ? "Both decks: <b>" + esc(a.name) + "</b> <span class=muted>(" + esc(a["class"]) + ")</span>"
+        : "Same archetype class: <b>" + esc(a["class"]) + "</b>") + "</div>");
+    }
     const wrap = document.createElement("div");
     wrap.className = "decks " + (showImgs ? "imgs" : "noimgs");
     wrap.append(deckEl("A", it.a), deckEl("B", it.b));
     main.append(wrap);
-    $("#reason").value = "";
-    shownAt = performance.now();
-    window.scrollTo(0, 0);
+    document.querySelectorAll(".choice").forEach((b) => b.classList.toggle("on", rated() && draft.choice === b.dataset.choice));
+    if (fresh) window.scrollTo(0, 0);
   }
 
   function deckEl(side, deck) {
@@ -204,7 +245,60 @@
       lw.append(b);
     }
     el.append(lw);
+    if (rated()) el.append(ratingsEl(side.toLowerCase()));
     return el;
+  }
+
+  function ratingsEl(side) {
+    const box = document.createElement("div");
+    box.className = "ratings";
+    attrs().forEach((a, row) => {
+      const r = document.createElement("div");
+      r.className = "rrow" + (cursor.side === side && cursor.row === row ? " active" : "");
+      r.innerHTML = '<div class="rl">' + esc(a.label) + "<small>" + esc(a.hint || "") + "</small></div>";
+      for (let v = 1; v <= 5; v++) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "rchip" + (draft.ratings[side][a.key] === v ? " on" : "");
+        b.textContent = v;
+        b.addEventListener("click", (e) => { e.stopPropagation(); cursor = { side, row }; setRating(v, true); });
+        r.append(b);
+      }
+      r.addEventListener("click", () => { cursor = { side, row }; render(); });
+      box.append(r);
+    });
+    return box;
+  }
+
+  function saveDraft() { if (draft) store.set("draft:" + batch.batch + ":" + draft.id, { ...draft, reason: $("#reason").value }); }
+
+  function setRating(v, advance) {
+    const a = attrs()[cursor.row];
+    const cur = draft.ratings[cursor.side];
+    if (v === null) delete cur[a.key]; else cur[a.key] = v;
+    if (advance && v !== null) {
+      if (cursor.row < attrs().length - 1) cursor.row += 1;
+      else if (cursor.side === "a") cursor = { side: "b", row: 0 };
+    }
+    saveDraft();
+    render();
+  }
+
+  function toggleChoice(c) {
+    draft.choice = draft.choice === c ? null : c;
+    saveDraft();
+    render();
+  }
+
+  function saveItem() {
+    const it = current();
+    if (!it || !draft) return;
+    labels.push({ id: it.id, choice: draft.choice, reason: $("#reason").value.trim(), ratings: draft.ratings,
+      timestamp: new Date().toISOString(), ms: Math.round(performance.now() - shownAt) });
+    store.set("labels:" + batch.batch, labels);
+    try { localStorage.removeItem(STORE + "draft:" + batch.batch + ":" + it.id); } catch {}
+    draft = null;
+    render();
   }
 
   function cardEl(c) {
@@ -248,6 +342,11 @@
     if (!labels.length) return;
     const l = labels.pop();
     store.set("labels:" + batch.batch, labels);
+    if (rated()) {
+      draft = { id: l.id, choice: l.choice || null, ratings: l.ratings || { a: {}, b: {} }, reason: l.reason || "" };
+      cursor = { side: "a", row: 0 };
+      shownAt = performance.now();
+    }
     render();
     $("#reason").value = l.reason || "";
   }
@@ -264,7 +363,11 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
-  document.querySelectorAll(".choice").forEach((b) => b.addEventListener("click", () => choose(b.dataset.choice)));
+  document.querySelectorAll(".choice").forEach((b) => b.addEventListener("click",
+    () => (rated() ? toggleChoice(b.dataset.choice) : choose(b.dataset.choice))));
+  $("#save").addEventListener("click", saveItem);
+  $("#reason").addEventListener("input", () => { if (rated()) saveDraft(); });
+  $("#reason").addEventListener("keydown", (e) => { if (rated() && e.key === "Enter") { e.preventDefault(); saveItem(); } });
   $("#undo").addEventListener("click", undo);
   $("#export").addEventListener("click", exportLabels);
   $("#toggleImgs").addEventListener("click", () => { showImgs = !showImgs; store.set("imgs", showImgs); if (batch) render(); });
@@ -282,10 +385,26 @@
       if (e.key === "Escape") e.target.blur();
       return;
     }
+    if ((e.key === "u" && !e.ctrlKey) || (e.key === "z" && (e.ctrlKey || e.metaKey))) { undo(); return; }
+    if (rated()) {
+      if (!current() || !draft) return;
+      if (/^[1-5]$/.test(e.key)) setRating(+e.key, true);
+      else if (e.key === "Backspace" || e.key === "Delete") setRating(null, false);
+      else if (e.key === "ArrowDown") { cursor.row = Math.min(attrs().length - 1, cursor.row + 1); render(); }
+      else if (e.key === "ArrowUp") { cursor.row = Math.max(0, cursor.row - 1); render(); }
+      else if (e.key === "ArrowLeft") { cursor.side = "a"; render(); }
+      else if (e.key === "ArrowRight") { cursor.side = "b"; render(); }
+      else if (e.key === "z") toggleChoice("A");
+      else if (e.key === "x") toggleChoice("B");
+      else if (e.key === "c") toggleChoice("close");
+      else if (e.key === "Enter") saveItem();
+      else return;
+      e.preventDefault();
+      return;
+    }
     if (e.key === "1") choose("A");
     else if (e.key === "2") choose("B");
     else if (e.key === "3") choose("close");
-    else if (e.key === "u" || (e.key === "z" && (e.ctrlKey || e.metaKey))) undo();
   });
 
   const param = new URLSearchParams(location.search).get("batch");

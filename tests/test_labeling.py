@@ -232,3 +232,34 @@ def test_make_batch_final_record():
     assert len({t["a"]["final_record"] for t in near}) >= 8  # a mix of records
     keys = [s["key"] for t in items for s in (t["a"], t["b"])]
     assert len(keys) == len(set(keys))
+
+
+def test_within_archetype_batch_and_ratings():
+    runs = _fake_runs()
+    lanes_of = {r["key"]: ((1, "Lane one", "aggro") if i % 2 else (2, "Lane two", "control")) for i, r in enumerate(runs)}
+    batch, truth = labeling.make_batch(runs, INFO, "batch_002", 20, seed=4, near_share=0.2, repeat_share=0.0,
+                                       group_of=lanes_of)
+    assert batch["kind"] == "within-archetype" and [a["key"] for a in batch["ratings"]][0] == "mana"
+    for it in batch["items"]:
+        t = truth["items"][it["id"]]
+        assert lanes_of[t["a"]["key"]][0] == lanes_of[t["b"]["key"]][0]   # same main lane
+        assert it["archetype"]["same"] == "lane" and it["archetype"]["name"] in ("Lane one", "Lane two")
+    text = json.dumps(batch)
+    for secret in ("run_wins", "final_record", "draft_id", "better"):
+        assert secret not in text
+
+    # rating correlations: ratings that follow the feature give +1
+    keys = [t[s]["key"] for t in truth["items"].values() for s in ("a", "b")]
+    feat = {k: float(i) for i, k in enumerate(keys)}
+    labels = []
+    for i, (iid, t) in enumerate(truth["items"].items()):
+        labels.append({"id": iid, "choice": None, "timestamp": f"t{i:03d}",
+                       "ratings": {s: {"interaction": 1 + feat[t[s]["key"]] / len(keys) * 4} for s in ("a", "b")}})
+
+    def features_of(k):
+        return {f: feat[k] for fs in labeling.ATTRIBUTE_FEATURES.values() for f in fs}
+
+    res = labeling.rating_correlations(labels, truth["items"], features_of)
+    assert res["rated_decks"] == 40
+    assert res["attributes"]["interaction"]["interaction count"] == 1.0
+    assert res["attributes"]["mana"]["n"] == 0
