@@ -414,6 +414,13 @@ def cmd_forge_trial(args: argparse.Namespace) -> None:
     print(json.dumps({k: v for k, v in res.items() if k != "pairs"}, indent=1))
 
 
+def cmd_augment_test(args: argparse.Namespace) -> None:
+    from cubebot.draftmodel import augment
+
+    res = augment.run(args.cube, max_extra_picks=args.max_picks, epochs=args.epochs, d=args.dim)
+    print(json.dumps(res, indent=1))
+
+
 def cmd_cube_report(args: argparse.Namespace) -> None:
     from cubebot import cube_report
 
@@ -607,6 +614,7 @@ def main(argv: list[str] | None = None) -> None:
         ("forge-trial", cmd_forge_trial),
         ("extract-cube", cmd_extract_cube),
         ("cube-baseline", cmd_cube_baseline),
+        ("augment-test", cmd_augment_test),
         ("card-value", cmd_card_value),
     ]:
         sp = sub.add_parser(name)
@@ -626,6 +634,11 @@ def main(argv: list[str] | None = None) -> None:
                             help="final-record: 6-7 win vs 0-1 win finished runs (default); "
                                  "win-rate: the original 6+ game win-rate gap")
             sp.add_argument("--name", default=None, help="overwrite this batch (e.g. batch_001) instead of adding one")
+        if name == "augment-test":
+            sp.add_argument("--cube", default="vintage")
+            sp.add_argument("--max-picks", type=int, default=600000)
+            sp.add_argument("--epochs", type=int, default=8)
+            sp.add_argument("--dim", type=int, default=128)
         if name == "cube-baseline":
             sp.add_argument("--cube", required=True)
             sp.add_argument("--finetune-epochs", type=int, default=3)

@@ -95,7 +95,7 @@ def cards_overlap(a: list[str], b: list[str]) -> dict:
     return cards.overlap(a, b)
 
 
-def deck_archetypes(key: str, ctx, k: int = 12, min_decks: int = 30, log=print) -> list[dict]:
+def deck_archetypes(key: str, ctx, k: int = 12, min_decks: int = 30, max_decks: int = 40000, log=print) -> list[dict]:
     """Cluster the cube's built decks by their cards (NMF on TF-IDF of card counts) and match
     each cluster to our lanes; clusters whose key cards are mostly absent from Arena/LSVCube
     are archetypes our lanes miss."""
@@ -108,6 +108,8 @@ def deck_archetypes(key: str, ctx, k: int = 12, min_decks: int = 30, log=print) 
     from cubebot.decks import read_jsonl
 
     decks = read_jsonl(config.DERIVED_DIR / f"decks_{key}.jsonl")
+    if len(decks) > max_decks:  # very large cubes (MTGO Vintage): newest decks only
+        decks = sorted(decks, key=lambda d: d.get("date") or 0)[-max_decks:]
     cnt = Counter(n for d in decks for n in d["maindeck"] if n not in L.BASICS)
     cards = sorted(n for n, c in cnt.items() if c >= min_decks)
     idx = {c: i for i, c in enumerate(cards)}
