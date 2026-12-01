@@ -25,7 +25,9 @@ def load_model(model_dir: Path, device: str | None = None):
 
     ckpt = torch.load(model_dir / "model_full.pt", map_location="cpu")
     names = ckpt["names"]
-    content, _ = content_matrix(names, pd.read_parquet(config.DERIVED_DIR / "card_features.parquet"))
+    feats = pd.read_parquet(config.DERIVED_DIR / "card_features.parquet")
+    _cache["feats"] = feats
+    content, _ = content_matrix(names, feats)
     model = DraftNet(content, n_lanes=ckpt["n_lanes"], d=ckpt.get("d", 128))
     model.load_state_dict(ckpt["state"])
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
@@ -97,6 +99,73 @@ class OurBot:
         return Pick(best, _scores(view.pack, probs), note=note, info=info)
 
 
+# ---------------------------------------------------------------- cards outside the vocabulary
+
+def feature_rows(cards, device: str = "cpu") -> list[dict]:
+    """card_features rows for sim Cards (custom or new cards), built exactly like the
+    training rows: Scryfall-shaped dict -> basic_features (neutral_text) -> MiniLM."""
+    from cubebot import cardfeatures as cf
+    from cubebot.sim.custom import scryfall_like
+
+    rows = [cf.basic_features(scryfall_like(c)) | {"name": c.name, "tags": []} for c in cards]
+    if rows:
+        emb = cf.embed_texts([r["text"] for r in rows], device=device)
+        for r, e in zip(rows, emb):
+            r["embedding"] = np.asarray(e, dtype=np.float32)
+    return rows
+
+
+def extend_vocab(model, content_rows: np.ndarray) -> range:
+    """Append content rows to the model's vocabulary; returns the new ids.
+
+    The learned per-card offsets of new cards are zero, so they score from content alone.
+    """
+    import torch
+    import torch.nn as nn
+
+    n = int(content_rows.shape[0])
+    dev = model.content.device
+    start = model.content.shape[0]
+    if n == 0:
+        return range(start, start)
+    model.content = torch.cat([model.content, torch.as_tensor(content_rows, dtype=model.content.dtype, device=dev)])
+    for attr in ("offset", "qoffset"):
+        old = getattr(model, attr)
+        new = nn.Embedding(old.num_embeddings + n, old.embedding_dim).to(dev)
+        with torch.no_grad():
+            new.weight.zero_()
+            new.weight[:old.num_embeddings] = old.weight
+        setattr(model, attr, new)
+    return range(start, start + n)
+
+
+def add_cube_cards(model, ids: dict[str, int], cube, log=print) -> list[str]:
+    """Give cube cards the model has never seen (custom cards, newer cards) content-only vectors."""
+    import pandas as pd
+
+    from cubebot import cards as cn
+    from cubebot.cardfeatures import BASICS
+    from cubebot.draftmodel.model import content_matrix
+
+    todo, seen = [], set()
+    for c in cube.cards:
+        k = cn.normalize(c.name)
+        if k in ids or k in seen or c.name in BASICS or not (c.text or c.custom):
+            continue
+        seen.add(k)
+        todo.append(c)
+    if not todo:
+        return []
+    rows = feature_rows(todo)
+    new_names = [r["name"] for r in rows]
+    X, _ = content_matrix(new_names, pd.concat([_cache["feats"], pd.DataFrame(rows)], ignore_index=True))
+    for k, i in zip(new_names, extend_vocab(model, X)):
+        ids[cn.normalize(k)] = i
+    log(f"ours: added {len(new_names)} card(s) the model hasn't seen: {', '.join(new_names[:10])}"
+        + (" ..." if len(new_names) > 10 else ""))
+    return new_names
+
+
 def factory(cube, rng):
     from cubebot import config
     from cubebot.draftmodel.run import HIGH_SKILL_BIN, OUT
@@ -104,5 +173,6 @@ def factory(cube, rng):
     if not (OUT / "model_full.pt").exists():
         raise RuntimeError(f"our draft model not found in {OUT}; run `python -m cubebot train-model` first")
     model, ids, lane_names, device = load_model(OUT)
+    add_cube_cards(model, ids, cube)
     is_lsv = cube.key.lower().startswith("lsv")
     return OurBot(model, ids, lane_names, device, cube_id=1 if is_lsv else 0, skill_bin=0 if is_lsv else HIGH_SKILL_BIN)

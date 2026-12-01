@@ -70,6 +70,12 @@ def run_pods(cube_key: str, bots: str, seeds: range, ctx: CardContext, om: Outco
 
     cube = Cube.load(CUBES_DIR / f"{cube_key}.json")
     cube_id = 1 if cube_key.startswith("lsv") else 0
+    # cards our model has never seen get content-only vectors before any bot or the builder scores them
+    from cubebot.draftmodel.bot import add_cube_cards, load_model
+    from cubebot.draftmodel.run import OUT as MODEL_DIR
+
+    model, ids, _, _ = load_model(MODEL_DIR)
+    add_cube_cards(model, ids, cube, log)
     value_fn = lambda names, _cube: B.card_values(names, ctx, cube_id)  # noqa: E731
     build = B.sim_builder(ctx, value_fn)
     OUT.mkdir(parents=True, exist_ok=True)

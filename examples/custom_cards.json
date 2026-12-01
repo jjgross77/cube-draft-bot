@@ -1,0 +1,18 @@
+[
+  {"name": "Archivist of Glass Tides", "mana_cost": "{2}{U}", "type_line": "Creature — Merfolk Wizard",
+   "oracle_text": "Flash\nWhen CARDNAME enters, look at the top three cards of your library. Put one into your hand and the rest into your graveyard.",
+   "power": 2, "toughness": 2},
+  {"name": "Cinderwake Duelist", "mana_cost": "{R}", "type_line": "Creature — Human Warrior",
+   "oracle_text": "Haste\nWhenever you cast an instant or sorcery spell, CARDNAME gets +2/+0 until end of turn.",
+   "power": 1, "toughness": 1},
+  {"name": "Gravebloom Rite", "mana_cost": "{1}{B}{G}", "type_line": "Sorcery",
+   "oracle_text": "Return up to two target creature cards from your graveyard to your hand. You gain 2 life for each card returned this way."},
+  {"name": "Oathbound Sentinel", "mana_cost": "{1}{W}{W}", "type_line": "Creature — Spirit Knight",
+   "oracle_text": "Flying, vigilance\nOther creatures you control get +1/+1.", "power": 2, "toughness": 3},
+  {"name": "Thornreach Expanse", "type_line": "Land",
+   "oracle_text": "CARDNAME enters tapped.\n{T}: Add {G} or {W}.\n{2}, {T}, Sacrifice CARDNAME: Draw a card."},
+  {"name": "Prism Engine", "mana_cost": "{3}", "type_line": "Artifact",
+   "oracle_text": "{T}: Add one mana of any color.\n{4}, {T}: Draw a card."},
+  {"name": "Vexing Hybrid", "mana_cost": "{2}{U/R}{U/R}", "type_line": "Creature — Elemental",
+   "oracle_text": "Ward {2}\nWhen CARDNAME enters, it deals 2 damage to any target and you scry 2.", "power": 3, "toughness": 3}
+]
