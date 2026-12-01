@@ -25,12 +25,47 @@ def _kind(expansion: str) -> str:
     return "planar" if "planar" in e else "powered" if "powered" in e else "arena_cube"
 
 
-def score_picks(drafts: list[dict], log=print) -> dict:
+def extend_with_new_cards(model, ids: dict, names: set[str], log=print) -> list[str]:
+    """Content-only vectors for cards the model never saw, built from the local Scryfall oracle file
+    exactly like training card features (rules text -> MiniLM, types, cost, colors; no tags)."""
+    import pandas as pd
+
+    from cubebot import cardfeatures as cf
+    from cubebot.draftmodel.bot import _cache as bot_cache
+    from cubebot.draftmodel.bot import extend_vocab
+    from cubebot.draftmodel.model import content_matrix
+
+    new = sorted(n for n in names if cn.normalize(n) not in ids and n not in cf.BASICS)
+    oracle = cf.load_oracle(cf.download_oracle_cards(config.RAW_DIR / "scryfall"), set(new))
+    rows = [cf.basic_features(oracle[n]) | {"name": n, "tags": []} for n in new if n in oracle]
+    if not rows:
+        return []
+    emb = cf.embed_texts([r["text"] for r in rows])
+    for r, e in zip(rows, emb):
+        r["embedding"] = np.asarray(e, dtype=np.float32)
+    feats = pd.concat([bot_cache["feats"], pd.DataFrame(rows)], ignore_index=True)
+    X, _ = content_matrix([r["name"] for r in rows], feats)
+    for r, i in zip(rows, extend_vocab(model, X)):
+        ids[cn.normalize(r["name"])] = i
+    log(f"content-only vectors for {len(rows)} new cards ({len(new) - len(rows)} not in the oracle file)")
+    return [r["name"] for r in rows]
+
+
+def score_picks(drafts: list[dict], log=print, extend_new: bool = False) -> dict:
+    import copy
+
     from cubebot.draftmodel.bot import load_model
     from cubebot.draftmodel.run import HIGH_SKILL_BIN, OUT
 
     model, ids, _, device = load_model(OUT)
+    new_ids: set[int] = set()
+    if extend_new:
+        model, ids = copy.deepcopy(model), dict(ids)
+        before = set(ids.values())
+        extend_with_new_cards(model, ids, {n for d in drafts for pk in d["picks"] for n in pk["pack"]}, log)
+        new_ids = set(ids.values()) - before
     pop = np.load(OUT / "popularity.npz")["arena_pick_rate"]
+    pop = np.concatenate([pop, np.zeros(max(0, max(ids.values(), default=0) + 1 - len(pop)))])  # new cards: no 17Lands rate
     rows = []  # (draft, pick dict, scores, known_mask)
     for d in drafts:
         hist, hw = [], []
@@ -50,7 +85,7 @@ def score_picks(drafts: list[dict], log=print) -> dict:
             with torch.no_grad():
                 lg, ll = model(b)
             s = lg[0].float().cpu().numpy()
-            known = np.array([i != 0 for i in pack])
+            known = np.array([i != 0 and i not in new_ids for i in pack])
             rows.append((d, pk, s, known, pack, torch.softmax(ll[0], 0).cpu().numpy()))
             late = (pk["pick_no"] - 1) / (size - 1)
             for n, i in zip(pk["pack"], pack):
