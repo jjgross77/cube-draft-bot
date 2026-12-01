@@ -320,3 +320,44 @@ def cube_decks(deck_files: Iterable[Path], cube_id: str, export_oracles: list[st
                     unknown += 1
             yield {"key": d.get("id"), "draft_id": d.get("id"), "cube": cube_id, "owner": d.get("owner"),
                    "date": d.get("date"), "maindeck": main, "unknown_cards": unknown}
+
+
+def extract_cube_picks(out_dir: Path, key: str, cube_id: str, *, workers: int = 12,
+                       max_drafts: int | None = None, log=print) -> Path:
+    """Re-stream only the pick batches that contain ``cube_id`` (per pick_batches.jsonl) and keep
+    that cube's picks in ``picks_<key>.jsonl``. Resumable: finished batches go to picks_<key>.done.
+
+    ``max_drafts``: for very large cubes, take the batches with the newest picks until they
+    hold about that many of the cube's drafts."""
+    summ = out_dir / "pick_batches.jsonl"
+    rows = [b for b in iter_jsonl(summ) if cube_id in b["picks_by_cube"]]
+    if max_drafts:
+        rows.sort(key=lambda b: -(b.get("max_date") or 0))
+        acc, keep = 0, []
+        for b in rows:
+            keep.append(b)
+            acc += b["drafts_by_cube"].get(cube_id, 0)
+            if acc >= max_drafts:
+                break
+        rows = keep
+    batches = sorted(b["batch"] for b in rows)
+    out = out_dir / f"picks_{key}.jsonl"
+    done_path = out_dir / f"picks_{key}.done"
+    done = {int(x) for x in done_path.read_text().split()} if done_path.exists() else set()
+    if out.exists():  # drop picks of batches that never got marked done
+        kept = [ln for ln in out.read_text(encoding="utf-8").splitlines() if ln and json.loads(ln)["batch"] in done]
+        out.write_text("".join(ln + "\n" for ln in kept), encoding="utf-8")
+    todo = [b for b in batches if b not in done]
+    log(f"{key}: {len(batches)} batches contain the cube, {len(todo)} to scan")
+    with ProcessPoolExecutor(workers) as ex, open(out, "a", encoding="utf-8") as f, open(done_path, "a") as dfile:
+        futs = {ex.submit(_scan_one, b, (cube_id,)): b for b in todo}
+        for i, fut in enumerate(as_completed(futs), 1):
+            _, keep = fut.result()
+            for p in keep:
+                f.write(json.dumps(p) + "\n")
+            f.flush()
+            dfile.write(f"{futs[fut]}\n")
+            dfile.flush()
+            if i % 100 == 0 or i == len(todo):
+                log(f"  {key}: {i}/{len(todo)} batches")
+    return out

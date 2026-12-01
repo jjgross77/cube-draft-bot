@@ -1,0 +1,270 @@
+"""Deckbuilder: 45-card pool -> 40-card deck (about 23 spells + 17 lands).
+
+Card values come from a scorer (our draft model, with the whole pool as context);
+the builder then applies the phase 3b deck requirements:
+
+- prefer two colors; consider one-color decks and a light splash (<= 3 cards)
+  only when the splash color can have 4+ sources;
+- castability: allocate basics to Karsten-style source targets; reject color
+  sets whose castability shortfall stays above 10%;
+- synergy lanes: keep the enabler share near what winning decks run (+/- 0.2);
+- control lanes: run 4+ finishers when the pool has them;
+- 16 lands with 3+ cheap mana sources, else 17.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from itertools import combinations
+from typing import Callable
+
+import numpy as np
+
+from cubebot import deckfeatures as dfx
+from cubebot.evaluators.context import CardContext
+
+COLORS = "WUBRG"
+BASIC_FOR = {"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain", "G": "Forest"}
+CONTROL_LANES = {4, 7, 11}
+MAX_SHORTFALL = 0.10
+SPLASH_MIN_SOURCES = 4
+
+
+@dataclass
+class Built:
+    colors: str
+    spells: list[str]
+    lands: list[str]                 # nonbasic lands
+    basics: dict[str, int]
+    value: float
+    shortfall: float
+    main_lane: int
+    notes: list[str]
+
+    def maindeck(self) -> dict[str, int]:
+        d: dict[str, int] = {}
+        for n in self.spells + self.lands:
+            d[n] = d.get(n, 0) + 1
+        for n, k in self.basics.items():
+            d[n] = d.get(n, 0) + k
+        return d
+
+
+def needs(f: dfx.CardFacts) -> tuple[set[str], list[set[str]]]:
+    """(colors strictly required, groups where any one color is enough) for a spell."""
+    hard = {c for c, v in f.pips.items() if v >= 0.75}
+    soft = [{c for c, v in f.pips.items() if 0 < v < 0.75}] if any(0 < v < 0.75 for v in f.pips.values()) else []
+    return hard, soft
+
+
+def castable_in(f: dfx.CardFacts, colors: set[str]) -> bool:
+    hard, soft = needs(f)
+    return hard <= colors and all(g & colors for g in soft)
+
+
+def allocate_basics(n: int, colors: str, spells: list[dfx.CardFacts], nonbasic_sources: dict[str, float]) -> dict[str, int]:
+    """Give each basic to the color furthest (relatively) from its source target.
+
+    Targets are the Karsten-style requirement of each color's hardest spell, scaled
+    down for colors with fewer than five spells (a one-card splash doesn't get 9 sources)."""
+    if not colors:
+        return {}
+    target = {c: 0.0 for c in colors}
+    for f in spells:
+        for c, p in f.pips.items():
+            if c in target:
+                target[c] = max(target[c], dfx.source_target(p, f.cmc))
+    # a color used by only a few cards needs fewer sources than its hardest card says
+    count = {c: sum(1 for f in spells if c in f.pips) for c in colors}
+    for c in colors:
+        target[c] = max(target[c] * min(1.0, (count[c] + 1) / 6.0), 1.0)
+    have = {c: nonbasic_sources.get(c, 0.0) for c in colors}
+    alloc = {c: 0 for c in colors}
+    for _ in range(n):
+        c = min(colors, key=lambda c: (have[c] / target[c], -target[c]))
+        alloc[c] += 1
+        have[c] += 1
+    return {BASIC_FOR[c]: k for c, k in alloc.items() if k}
+
+
+def build(pool: list[str], values: dict[str, float], ctx: CardContext, spells_n: int = 23) -> Built:
+    facts = ctx.facts
+    known = [n for n in pool if n in facts]
+    spells_pool = [n for n in known if not facts[n].is_land]
+    lands_pool = [n for n in known if facts[n].is_land and n not in dfx.BASIC_COLOR]
+    best: Built | None = None
+    candidates = [set(c) for k in (2, 1) for c in combinations(COLORS, k)]
+    for base in candidates:
+        cand = _build_for(base, spells_pool, lands_pool, values, ctx, spells_n)
+        if cand is None:
+            continue
+        # light splash: up to 3 strong cards of one more color if it can get 4+ sources
+        for extra in (c for c in COLORS if c not in base and len(base) == 2):
+            sp = _build_for(base, spells_pool, lands_pool, values, ctx, spells_n, splash=extra)
+            if sp is not None and sp.value > cand.value + 0.5:
+                cand = sp
+        score = cand.value - (100 if cand.shortfall > MAX_SHORTFALL else 0) - 0.3 * (len(base) == 1)
+        if best is None or score > best.value - (100 if best.shortfall > MAX_SHORTFALL else 0) - 0.3 * (len(best.colors) == 1):
+            best = cand
+    if best is None:  # degenerate pool: best cards regardless of color
+        top = sorted(spells_pool, key=lambda n: -values.get(n, 0))[:spells_n]
+        best = Built("", top, [], {"Wastes": 40 - len(top)}, 0.0, 1.0, 0, ["no castable color set"])
+    return best
+
+
+def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext, spells_n: int,
+               splash: str | None = None) -> Built | None:
+    facts = ctx.facts
+    colors = set(base) | ({splash} if splash else set())
+    on = [n for n in spells_pool if castable_in(facts[n], base)]
+    splash_cards: list[str] = []
+    if splash:
+        extra = [n for n in spells_pool if n not in on and castable_in(facts[n], colors)]
+        splash_cards = sorted(extra, key=lambda n: -values.get(n, 0))[:3]
+        if not splash_cards:
+            return None
+    ranked = sorted(on, key=lambda n: -values.get(n, 0))
+    chosen = ranked[: spells_n - len(splash_cards)] + splash_cards
+    if len(chosen) < spells_n - 3:  # too thin for this color set
+        return None
+    notes: list[str] = []
+    chosen = _enforce_roles(chosen, [n for n in on if n not in chosen], values, ctx, notes)
+    spell_facts = [facts[n] for n in chosen]
+    deck_colors = "".join(c for c in COLORS if c in colors and any(c in f.pips for f in spell_facts))
+    if splash and splash not in deck_colors:
+        return None
+    # lands: nonbasics that make a deck color (fixers first), then basics to source targets
+    cheap_sources = sum(1 for f in spell_facts if dfx.mana_sources(f, deck_colors) and f.cmc <= 2)
+    n_lands = 17 - (1 if cheap_sources >= 3 else 0) + max(0, spells_n - len(chosen) - 0)
+    useful = []
+    for n in lands_pool:
+        src = dfx.mana_sources(facts[n], deck_colors)
+        k = len([c for c in src if c in deck_colors])
+        if k:
+            useful.append((k, values.get(n, 0.0), n))
+    useful.sort(reverse=True)
+    nonbasics = [n for k, v, n in useful if k >= 2][:8] + [n for k, v, n in useful if k == 1][:2]
+    nonbasics = nonbasics[:n_lands]
+    nb_sources: dict[str, float] = {}
+    for n in nonbasics + chosen:
+        for c, v in dfx.mana_sources(facts[n], deck_colors).items():
+            nb_sources[c] = nb_sources.get(c, 0.0) + v
+    basics = allocate_basics(n_lands - len(nonbasics), deck_colors, spell_facts, nb_sources)
+    b = Built(deck_colors, chosen, nonbasics, basics, 0.0, 0.0, 0, notes)
+    rep = dfx.mana_report(b.maindeck(), facts)
+    if splash and rep.sources.get(splash, 0.0) < SPLASH_MIN_SOURCES:
+        return None
+    b.shortfall = rep.shortfall
+    b.value = float(sum(values.get(n, 0.0) for n in chosen) + 0.3 * sum(values.get(n, 0.0) for n in nonbasics))
+    b.main_lane = _main_lane(chosen, ctx)
+    return b
+
+
+def _main_lane(cards: list[str], ctx: CardContext) -> int:
+    v = sum((ctx.lane_profile[n] for n in cards if n in ctx.lane_profile), np.zeros(len(ctx.lane_names)))
+    return int(np.argmax(v)) + 1 if np.any(v) else 0
+
+
+def _enforce_roles(chosen: list[str], bench: list[str], values: dict[str, float], ctx: CardContext,
+                   notes: list[str]) -> list[str]:
+    facts = ctx.facts
+    chosen = list(chosen)
+    bench = sorted(bench, key=lambda n: -values.get(n, 0))
+    lane = _main_lane(chosen, ctx)
+    # synergy lanes: keep the enabler share within 0.2 of winning decks'
+    roles = ctx.roles.get(lane)
+    target = ctx.enabler_target.get(lane)
+    if roles and target is not None:
+        for _ in range(4):
+            e = [n for n in chosen if roles.get(n) == "enabler"]
+            p = [n for n in chosen if roles.get(n) == "payoff"]
+            if len(e) + len(p) < 3:
+                break
+            share = len(e) / (len(e) + len(p))
+            if abs(share - target) <= 0.2:
+                break
+            want, have = ("payoff", e) if share > target else ("enabler", p)
+            add = next((n for n in bench if roles.get(n) == want), None)
+            if add is None:
+                break
+            drop = min((n for n in chosen if roles.get(n) not in (want, "enabler" if want == "payoff" else "payoff")),
+                       key=lambda n: values.get(n, 0), default=None) or min(have, key=lambda n: values.get(n, 0))
+            chosen[chosen.index(drop)] = add
+            bench.remove(add)
+            notes.append(f"lane {lane}: swapped {drop} for {want} {add}")
+    # control lanes: 4+ finishers
+    if lane in CONTROL_LANES:
+        for _ in range(4):
+            fin = [n for n in chosen if dfx.is_finisher(facts[n])]
+            if len(fin) >= 4:
+                break
+            add = next((n for n in bench if dfx.is_finisher(facts[n])), None)
+            if add is None:
+                break
+            drop = min((n for n in chosen if not dfx.is_finisher(facts[n])), key=lambda n: values.get(n, 0))
+            chosen[chosen.index(drop)] = add
+            bench.remove(add)
+            notes.append(f"control: swapped {drop} for finisher {add}")
+    return chosen
+
+
+# ---------------------------------------------------------------- card values from our draft model
+
+
+def model_values(pool: list[str], cube_id: int, skill_bin: int = 6) -> dict[str, float]:
+    """Our draft model's scores for every pool card, with the whole pool as context
+    (as if choosing the last card of the draft from all of them)."""
+    import torch
+
+    from cubebot import cards as cn
+    from cubebot.draftmodel.bot import load_model
+    from cubebot.draftmodel.run import OUT
+
+    model, ids, _, device = load_model(OUT)
+    pid = [ids.get(cn.normalize(n), 0) for n in pool]
+    t = lambda a, dt=torch.long: torch.as_tensor([a], dtype=dt, device=device)  # noqa: E731
+    b = {"pack": t(pid), "pack_mask": t([True] * len(pid), torch.bool),
+         "pool": t(pid), "pool_mask": t([True] * len(pid), torch.bool),
+         "hist": t([0]), "hist_mask": t([False], torch.bool), "hist_w": t([0.0], torch.float32),
+         "skill": t(skill_bin), "cube": t(cube_id), "pick_frac": t(1.0, torch.float32),
+         "pack_frac": t(1.0, torch.float32), "pack_no": t(2)}
+    with torch.no_grad():
+        logits, _ = model(b)
+    s = logits[0].float().cpu().numpy()
+    s = (s - s.mean()) / (s.std() or 1.0)
+    out: dict[str, float] = {}
+    for n, v in zip(pool, s):
+        out[n] = max(out.get(n, -9.0), float(v))
+    return out
+
+
+def card_values(pool: list[str], ctx: CardContext, cube_id: int, model_weight: float = 0.5) -> dict[str, float]:
+    """Deckbuilding value: z-scored card power (17Lands GIH, model-based fallback) plus
+    ``model_weight`` x our draft model's in-context score. Model alone builds worse decks
+    (by the outcome model) than power + 0.5 x model, which edges out the human builds."""
+    m = model_values(pool, cube_id)
+    p = np.array([ctx.power(n) for n in pool])
+    pz = (p - p.mean()) / (p.std() or 1.0)
+    out: dict[str, float] = {}
+    for n, v in zip(pool, pz):
+        out[n] = float(v + model_weight * m[n])
+    return out
+
+
+def sim_builder(ctx: CardContext, value_fn: Callable[[list[str], object], dict[str, float]]):
+    """A ``build_deck(pool, cube)`` for cubebot.sim using this builder."""
+    from cubebot.sim.deckbuild import Deck
+
+    def build_deck(pool, cube):
+        names = [c.name for c in pool]
+        b = build(names, value_fn(names, cube), ctx)
+        main = b.spells + b.lands
+        side = list(names)
+        for n in main:
+            side.remove(n)
+        note = f"main lane {ctx.lane_names[b.main_lane - 1] if b.main_lane else '-'}; shortfall {b.shortfall:.0%}"
+        if b.notes:
+            note += "; " + "; ".join(b.notes)
+        return Deck(colors=b.colors, main=main, side=side, basics=b.basics, note=note)
+
+    return build_deck

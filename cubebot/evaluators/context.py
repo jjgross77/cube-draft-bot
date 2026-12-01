@@ -1,0 +1,144 @@
+"""Shared per-card knowledge used by every evaluator: rules facts, card power,
+lane profiles and lane roles. Built once and cached to data/derived/evaluators/."""
+
+from __future__ import annotations
+
+import json
+import pickle
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from cubebot import config
+from cubebot import deckfeatures as dfx
+
+CACHE = config.DERIVED_DIR / "evaluators"
+
+
+@dataclass
+class CardContext:
+    facts: dict[str, dfx.CardFacts]
+    lane_profile: dict[str, np.ndarray]          # card -> mean lane mixture of decks that play it
+    lane_names: list[str]
+    lane_class: dict[int, str]                   # 1-based lane -> synergy / good-stuff
+    roles: dict[int, dict[str, str]]             # lane -> card -> enabler/payoff/glue
+    enabler_target: dict[int, float]             # lane -> winning decks' enabler share
+    gih: dict[str, float] = field(default_factory=dict)       # card -> 17Lands GIH win rate (all data)
+    model_power: dict[str, float] = field(default_factory=dict)  # card -> model quality mapped to GIH scale
+    default_power: float = 0.55
+
+    def power(self, name: str, rates: dict[str, float] | None = None) -> float:
+        """Card power on the GIH win-rate scale: 17Lands GIH where known, else our model's quality."""
+        r = self.gih if rates is None else rates
+        if name in r:
+            return r[name]
+        return self.model_power.get(name, self.default_power)
+
+
+def lane_profiles(n_lanes: int) -> dict[str, np.ndarray]:
+    from cubebot.decks import read_jsonl
+
+    z = np.load(config.DERIVED_DIR / "lane_membership.npz")
+    runs = {r["key"]: r for r in read_jsonl(config.DERIVED_DIR / "runs_17lands.jsonl")}
+    lsv = {d["key"]: d for d in read_jsonl(config.DERIVED_DIR / "decks_lsvcube.jsonl")}
+    acc: dict[str, np.ndarray] = {}
+    cnt: dict[str, float] = {}
+    for keys, M, src in ((z["arena_keys"], z["arena"], runs), (z["lsv_keys"], z["lsv"], lsv)):
+        w = 0.5 / len(keys)  # both cubes count equally
+        for k, m in zip(keys, M):
+            for n in src[k]["maindeck"]:
+                if n in dfx.BASIC_COLOR:
+                    continue
+                acc[n] = acc.get(n, np.zeros(n_lanes)) + w * m
+                cnt[n] = cnt.get(n, 0.0) + w
+    return {n: (v / cnt[n]).astype(np.float32) for n, v in acc.items()}
+
+
+def model_quality(names: list[str]) -> dict[str, float]:
+    """Context-free quality from our draft model's quality head (+ per-card offset)."""
+    import torch
+
+    from cubebot.draftmodel.bot import load_model
+    from cubebot.draftmodel.run import OUT
+
+    model, ids, _, device = load_model(OUT)
+    from cubebot import cards as cn
+
+    out = {}
+    with torch.no_grad():
+        cv = model.all_card_vecs()
+        q = model.quality(cv).squeeze(-1) + model.qoffset.weight.squeeze(-1)
+        q = q.cpu().numpy()
+    for n in names:
+        i = ids.get(cn.normalize(n))
+        if i is not None:
+            out[n] = float(q[i])
+    return out
+
+
+def fallback_power(names: list[str], gih: dict[str, float]) -> tuple[dict[str, float], float]:
+    """Predict GIH win rate for every card from content features, Cube Cobra ELO and our
+    model's quality, fit on the cards that have GIH (used where GIH is missing)."""
+    import pandas as pd
+    from sklearn.linear_model import RidgeCV
+    from sklearn.model_selection import cross_val_predict
+
+    from cubebot.draftmodel.model import content_matrix
+
+    feats = pd.read_parquet(config.DERIVED_DIR / "card_features.parquet")
+    vocab = json.loads((config.DERIVED_DIR / "draftmodel" / "vocab.json").read_text(encoding="utf-8"))
+    elo_arr = np.load(config.DERIVED_DIR / "draftmodel" / "popularity.npz")["cubecobra_elo"]
+    elo = {n: float(elo_arr[i]) for i, n in enumerate(vocab)}
+    mq = model_quality(names)
+    X, _ = content_matrix(names, feats)
+    X = np.hstack([X, np.array([[mq.get(n, 0.0), elo.get(n, 1200.0) / 100.0] for n in names], dtype=np.float32)])
+    have = np.array([n in gih for n in names])
+    y = np.array([gih[n] for n in np.array(names)[have]])
+    reg = RidgeCV(alphas=np.logspace(-1, 3, 9))
+    fit_r = float(np.corrcoef(cross_val_predict(reg, X[have], y, cv=5), y)[0, 1])
+    reg.fit(X[have], y)
+    return {n: float(v) for n, v in zip(names, reg.predict(X))}, fit_r
+
+
+def build(game_path: Path, log=print) -> CardContext:
+    from cubebot import lanes
+    from cubebot.decks import read_jsonl
+    from cubebot.lane_roles_run import load_facts
+    from cubebot.resources import roles_source as RS
+
+    lj = json.loads((config.DERIVED_DIR / "lanes.json").read_text(encoding="utf-8"))
+    lane_names = [l["name"].replace(" (provisional)", "") for l in lj["lanes"]]
+    roles_json = json.loads((Path(__file__).resolve().parent.parent / "resources" / "card_roles.json").read_text(encoding="utf-8"))
+    roles = {int(j): {n: v["role"] for n, v in l["roles"].items()} for j, l in roles_json["lanes"].items()}
+    lr = json.loads((config.DERIVED_DIR / "lane_roles.json").read_text(encoding="utf-8"))
+    target = {lane_names.index(n) + 1: t for n, t in lr["winning_enabler_share"].items()}
+    profiles = lane_profiles(len(lane_names))
+    names = set(profiles)
+    for f in ("runs_17lands.jsonl", "decks_lsvcube.jsonl"):
+        names |= {n for d in read_jsonl(config.DERIVED_DIR / f) for n in d["maindeck"]}
+    import pandas as pd
+
+    names |= set(pd.read_parquet(config.DERIVED_DIR / "card_features.parquet").name)
+    facts = load_facts(names, log)
+    gih_all = {n: wr for n, (g, wr) in lanes.gih_win_rates(game_path)[None].items()}
+    model_power, fit_r = fallback_power(sorted(names), gih_all)
+    log(f"context: {len(facts)} cards with facts, {len(gih_all)} with GIH; fallback power for the rest "
+        f"(ridge on content + Cube Cobra ELO + model quality, 5-fold r={fit_r:.2f})")
+    return CardContext(facts=facts, lane_profile=profiles, lane_names=lane_names, lane_class=dict(RS.LANE_CLASS),
+                       roles=roles, enabler_target=target, gih=gih_all, model_power=model_power,
+                       default_power=float(np.mean(list(gih_all.values()))))
+
+
+def load_or_build(game_path: Path, log=print) -> CardContext:
+    path = CACHE / "card_context.pkl"
+    if path.exists():
+        with open(path, "rb") as f:
+            return pickle.load(f)
+    ctx = build(game_path, log)
+    CACHE.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    with open(tmp, "wb") as f:
+        pickle.dump(ctx, f)
+    tmp.replace(path)
+    return ctx
