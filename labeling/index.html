@@ -58,6 +58,9 @@
   .lands { margin-top: 8px; }
   .lands h3 { margin: 0 0 4px; font-size: 11.5px; color: var(--muted); font-weight: 600; }
   .landrow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .sb { margin-top: 8px; }
+  .sb summary { cursor: pointer; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+  .sb .landrow { margin-top: 4px; }
   .basics { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
   footer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line);
     padding: 10px 16px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 5; }
@@ -125,7 +128,7 @@
     <span id="prev" class="prev muted"></span>
   </div>
   <div id="keys" class="keys muted" hidden>Keys: 1-5 rate the highlighted row (then it moves on) · ↑↓ row · ←→ deck ·
-    Backspace clear · z / x / c = A better / B better / too close (optional) · Enter save &amp; next · u undo · v stack/side-by-side · hover a card to enlarge it</div>
+    Backspace clear · z / x / c = A better / B better / too close (optional) · Enter save &amp; next · u undo · v stack/side-by-side · s sideboards · hover a card to enlarge it</div>
 </footer>
 <div id="zoom" hidden><img alt=""></div>
 <img id="preview" alt="" hidden>
@@ -181,6 +184,7 @@
 
   showImgs = store.get("imgs", true);
   let stacked = store.get("stacked", false);
+  let showSb = store.get("sideboard", false);
   const applyLayout = () => { document.body.classList.toggle("stacked", stacked); $("#toggleLayout").textContent = stacked ? "Side by side" : "Stack decks"; };
   applyLayout();
 
@@ -311,6 +315,19 @@
       lw.append(b);
     }
     el.append(lw);
+    if (deck.sideboard && deck.sideboard.length) {
+      const sb = document.createElement("details");
+      sb.className = "sb";
+      sb.open = showSb;
+      const n = deck.sideboard.reduce((t, c) => t + c.count, 0);
+      sb.innerHTML = "<summary>Sideboard · " + n + " (s to show/hide)</summary>";
+      const srow = document.createElement("div");
+      srow.className = "landrow";
+      deck.sideboard.forEach((c) => srow.append(cardEl(c)));
+      sb.append(srow);
+      sb.addEventListener("toggle", () => { if (sb.open !== showSb) { showSb = sb.open; store.set("sideboard", showSb); render(); } });
+      el.append(sb);
+    }
     if (rated()) el.append(ratingsEl(side.toLowerCase()));
     return el;
   }
@@ -469,6 +486,7 @@
   document.addEventListener("keydown", (e) => {
     if (!$("#zoom").hidden && e.key === "Escape") { $("#zoom").hidden = true; return; }
     if (e.key === "v" && e.target !== $("#reason") && !e.ctrlKey && !e.metaKey) { $("#toggleLayout").click(); return; }
+    if (e.key === "s" && batch && e.target !== $("#reason") && !e.ctrlKey && !e.metaKey) { showSb = !showSb; store.set("sideboard", showSb); render(); return; }
     if (!batch) return;
     if (e.target === $("#reason")) {
       if (e.key === "Escape") e.target.blur();
