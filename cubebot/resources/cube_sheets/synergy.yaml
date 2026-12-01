@@ -1,0 +1,219 @@
+# Cube sheet: Caleb Gannon's Powered Synergy Cube.
+# Written by Claude from the cube's Cube Cobra primer and the designer's archetype posts
+# (cubebot/resources/cube_guides/synergy/guide.md), checked against the current list (cards.json).
+# Cards named here are the archetype's anchors; the drafting model assigns every other card
+# to archetypes from its rules text, so this sheet does not need to list every card.
+# role: enabler = turns the engine on / provides the resource; payoff = converts the engine into a win or
+# big advantage; support = good in the deck but not the engine. Interaction and fixing are cube-wide.
+cube: synergy
+source: guide
+notes: >
+  Synergy over power: few cards win alone, so engines (3+ card combos, value loops) decide games.
+  Very low curve (12-16 lands incl. moxen), >80% of creatures have toughness <= 2, so cheap burn and
+  -X/-X removal are premium and 4-toughness bodies are hard to answer. Few wraths: going wide is safe.
+  Fixing is abundant (3x fetches, 2x duals/shocks) and the first on-color dual is a high pick.
+  Power is less automatic: Sol Ring is weak in 1-2 drop decks; pass power for a deck's only key enabler.
+  Narrow synergy pieces wheel more often than removal/discard/counters, so take interaction first
+  unless the synergy card is a hallmark enabler. Watch narrow pieces (e.g. Ingenious Infiltrator)
+  going missing as the clearest signal that a lane is taken.
+archetypes:
+  - id: artifact_aggro
+    name: Artifact aggro (affinity)
+    colors: [W]
+    class: aggro
+    description: >
+      Cheap artifact creatures dumped onto the battlefield by turn two with fast mana, then pumped by
+      artifact-count payoffs and equipment. White is the main support color; colorless cards are white
+      cards in disguise. Risk: running out of gas or drawing enablers without payoffs.
+    enablers: ["Mishra's Workshop", "Tolarian Academy", "Mox Opal", "Sol Ring", "Mana Crypt", "Black Lotus", "Mox Pearl", "Mox Sapphire", "Mox Ruby", "Mox Jet", "Mox Emerald", "Memnite", "Ornithopter", "Signal Pest", "Vault Skirge", "Bomat Courier", "Gingerbrute", "Esper Sentinel", "Thraben Inspector", "Hope of Ghirapur", "Zabaz, the Glimmerwasp"]
+    payoffs: ["Cranial Plating", "Michiko's Reign of Truth", "Patchwork Automaton", "Arcbound Ravager", "Steel Overseer", "Master of Etherium", "Nettlecyst", "Porcelain Legionnaire", "Stonecoil Serpent", "Walking Ballista", "Smuggler's Copter", "Metallic Mimic", "Lodestone Golem", "Ethersworn Canonist"]
+    support: ["Losheel, Clockwork Scholar", "Retrofitter Foundry", "Ingenious Smith", "Digsite Engineer", "Stoneforge Mystic", "Oswald Fiddlebender", "Thopter Foundry", "Urza, Lord High Artificer"]
+  - id: artifact_combo
+    name: Artifact combo (KCI / Scrap Trawler)
+    colors: [U, W, R]
+    class: combo
+    description: >
+      Recur artifacts from the graveyard in loops: Scrap Trawler plus Myr Retriever-style creatures and an
+      artifact sacrifice outlet (Krark-Clan Ironworks above all) for infinite mana and value, finishing with
+      an artifact win condition. Tinker is a tutor for the pieces, not a win button.
+    enablers: ["Krark-Clan Ironworks", "Scrap Trawler", "Myr Retriever", "Junk Diver", "Workshop Assistant", "Scrapyard Recombiner", "Teshar, Ancestor's Apostle", "Ashnod's Altar", "Tinker", "Oswald Fiddlebender", "Thopter Foundry", "Goblin Welder", "Goblin Engineer"]
+    payoffs: ["Sword of the Meek", "Walking Ballista", "Pyrite Spellbomb", "Blasting Station", "Altar of Dementia", "Aetherflux Reservoir", "Thought Monitor"]
+    support: ["Ichor Wellspring", "Experimental Synthesizer", "Conjurer's Bauble", "Mishra's Bauble", "Urza's Bauble", "Chromatic Star", "Chromatic Sphere", "Lotus Bloom", "Black Lotus", "Lion's Eye Diamond", "Mana Vault", "Hangarback Walker", "Perilous Myr", "Monoskelion"]
+  - id: second_sunrise
+    name: Second Sunrise loops
+    colors: [W]
+    class: combo
+    description: >
+      Sacrifice fetchlands, self-sacrificing artifacts and creatures, then return everything that left the
+      battlefield this turn with Second Sunrise, Faith's Reward or Brought Back for mana and value; go infinite
+      with Dualcaster Mage or Eternal Witness plus a sacrifice outlet.
+    enablers: ["Second Sunrise", "Faith's Reward", "Brought Back", "Sevinne's Reclamation", "Rally the Ancestors"]
+    payoffs: ["Dualcaster Mage", "Eternal Witness", "Goblin Bombardment", "Blood Artist", "Pyrite Spellbomb", "Valakut Exploration", "Greater Gargadon"]
+    support: ["Zuran Orb", "Squandered Resources", "Lotus Bloom", "Conjurer's Bauble", "Chromatic Star", "Chromatic Sphere", "Mishra's Bauble", "Crop Rotation", "Sylvan Safekeeper", "Tinker", "Mons's Goblin Waiters", "Krark-Clan Ironworks"]
+  - id: persist
+    name: Persist combo
+    colors: [W, B, G]
+    class: combo
+    description: >
+      A persist creature plus something that cancels its -1/-1 counter (Anafenza, Vizier of Remedies, Metallic
+      Mimic, Melira) and a sacrifice outlet that wins (Goblin Bombardment, Altar of Dementia, Blasting Station,
+      Blood Artist). Usually a sub-theme of a sacrifice or creature-toolbox deck, not all-in; protect enablers.
+    enablers: ["Anafenza, Kin-Tree Spirit", "Vizier of Remedies", "Metallic Mimic", "Kitchen Finks", "Putrid Goblin", "Safehold Elite", "Devoted Druid", "Swift Reconfiguration"]
+    payoffs: ["Goblin Bombardment", "Altar of Dementia", "Blasting Station", "Phyrexian Altar", "Ashnod's Altar", "Viscera Seer", "Blood Artist", "Zulaport Cutthroat", "Cruel Celebrant", "Walking Ballista"]
+    support: ["Spellskite", "Sylvan Safekeeper", "Rally the Ancestors", "Survival of the Fittest", "Giver of Runes", "Recruiter of the Guard", "Ranger-Captain of Eos", "Collected Company"]
+  - id: blink
+    name: Blink and ETB value
+    colors: [W, U, G]
+    class: value
+    description: >
+      Value sub-archetype: re-trigger enter-the-battlefield creatures with Ephemerate, Soulherder, bounce
+      creatures and Aluren to out-card the opponent; needs a separate win condition and lots of interaction.
+    enablers: ["Ephemerate", "Soulherder", "Whitemane Lion", "Stonecloaker", "Kor Skyfisher", "Paradoxical Outcome", "Aluren", "Collected Company"]
+    payoffs: ["Spirited Companion", "Wall of Omens", "Skyclave Apparition", "Blade Splicer", "Reflector Mage", "Thieving Skydiver", "Elvish Visionary", "Coiling Oracle", "Ice-Fang Coatl", "Watcher for Tomorrow", "Shardless Agent", "Recruiter of the Guard", "Ranger-Captain of Eos", "Phelia, Exuberant Shepherd"]
+    support: ["Swords to Plowshares", "Path to Exile", "Birds of Paradise", "Noble Hierarch", "Spell Queller"]
+  - id: enduring_renewal
+    name: Enduring Renewal loops
+    colors: [W, B]
+    class: combo
+    description: >
+      Enduring Renewal returns dying creatures to hand: loop zero-cost or X artifact creatures and mana
+      sacrifice outlets for infinite death and enter triggers, ending with Blood Artist effects.
+    enablers: ["Enduring Renewal", "Phyrexian Altar", "Ashnod's Altar", "Pitiless Plunderer"]
+    payoffs: ["Blood Artist", "Zulaport Cutthroat", "Cauldron Familiar", "Walking Ballista", "Hangarback Walker", "Memnite", "Ornithopter"]
+    support: ["Krark-Clan Ironworks", "Demonic Tutor", "Enlightened Tutor", "Vampiric Tutor"]
+  - id: glimpse_elves
+    name: Glimpse of Nature combo and elves
+    colors: [G]
+    class: combo
+    description: >
+      Storm-like creature deck: cast many cheap creatures, draw a card for each with Glimpse of Nature, Beck
+      or Rite of Harmony, make mana with Aluren, Earthcraft, Intruder Alarm, Gaea's Cradle and elf lords;
+      self-bouncing creatures (Shrieking Drake, Wirewood Symbiote) go infinite. Fair elves beats down fast.
+    enablers: ["Glimpse of Nature", "Rite of Harmony", "Aluren", "Earthcraft", "Intruder Alarm", "Gaea's Cradle", "Heritage Druid", "Birchlore Rangers", "Elvish Archdruid", "Circle of Dreams Druid", "Priest of Titania", "Nettle Sentinel", "Quirion Ranger", "Wirewood Symbiote", "Shrieking Drake", "Ineffable Blessing", "Fecundity", "Paradise Mantle"]
+    payoffs: ["Craterhoof Behemoth", "Allosaurus Shepherd", "Elvish Warmaster", "Mirror Entity", "Finale of Devastation", "Thassa's Oracle", "Aetherflux Reservoir", "Brain Freeze", "Paradoxical Outcome"]
+    support: ["Llanowar Elves", "Fyndhorn Elves", "Elvish Mystic", "Arbor Elf", "Boreal Druid", "Joraga Treespeaker", "Elves of Deep Shadow", "Elvish Visionary", "Leaf-Crowned Visionary", "Llanowar Visionary", "Formidable Speaker", "Green Sun's Zenith", "Collected Company", "Eternal Witness", "Coiling Oracle", "Whitemane Lion", "Sylvan Safekeeper", "Pest Infestation"]
+  - id: lands
+    name: Lands (Loam / Crucible / Field of the Dead)
+    colors: [G, R]
+    class: value
+    description: >
+      Extra land drops (Fastbond, Exploration) plus land recursion (Crucible, Ramunap, Life from the Loam)
+      and fetchlands as card draw; win with Field of the Dead, Titania-style payoffs, Molten Vortex, Valakut
+      or a big Banefire; land destruction loops (Strip Mine, Wasteland) lock opponents out.
+    enablers: ["Fastbond", "Exploration", "Crucible of Worlds", "Ramunap Excavator", "Life from the Loam", "Slogurk, the Overslime", "Elvish Reclaimer", "Crop Rotation", "Squandered Resources", "Zuran Orb", "Knight of the Reliquary", "Six", "Nissa, Resurgent Animist", "Augur of Autumn"]
+    payoffs: ["Field of the Dead", "Molten Vortex", "Living Twister", "Valakut Exploration", "The Gitrog Monster", "Korvold, Fae-Cursed King", "Banefire", "Strip Mine", "Wasteland", "Punishing Fire"]
+    support: ["Grove of the Burnwillows", "Ratchet Bomb", "Engineered Explosives", "Second Sunrise", "Faith's Reward", "Brought Back", "Wight of the Reliquary", "Deathrite Shaman"]
+  - id: red_storm
+    name: Red storm (Bonus Round copies)
+    colors: [R]
+    class: combo
+    description: >
+      Copy spells out of control: Bonus Round, Increasing Vengeance, Krark and Dualcaster Mage stack copies,
+      Past in Flames and Yawgmoth's Will recast burn and rituals from the graveyard, finishing with copied
+      Lightning Bolts, Banefire or Conflagrate. Plays controlling with burn until it goes off.
+    enablers: ["Bonus Round", "Increasing Vengeance", "Krark, the Thumbless", "Finale of Promise", "Past in Flames", "Birgi, God of Storytelling", "Dualcaster Mage", "Sea Gate Stormcaller", "Flare of Duplication", "Seething Song", "Desperate Ritual", "Rite of Flame", "Manamorphose", "Snapcaster Mage"]
+    payoffs: ["Lightning Bolt", "Chain Lightning", "Burst Lightning", "Banefire", "Conflagrate", "Empty the Warrens", "Magmatic Insight", "Cathartic Reunion"]
+    support: ["Frantic Search", "Snap", "High Tide", "Time Spiral", "Lion's Eye Diamond", "Expressive Iteration"]
+  - id: storm
+    name: Storm (rituals, Yawgmoth's Will, Tendrils)
+    colors: [B, U, R]
+    class: combo
+    description: >
+      Classic storm: fast mana, rituals and cantrips build a storm count, Yawgmoth's Will or Past in Flames
+      re-casts them, Tendrils, Brain Freeze, Empty the Warrens or Aetherflux finish. Pivots into token storm,
+      Glimpse or KCI loops.
+    enablers: ["Dark Ritual", "Cabal Ritual", "Lion's Eye Diamond", "Lotus Petal", "High Tide", "Yawgmoth's Will", "Past in Flames", "Mind's Desire", "Frantic Search", "Snap", "Time Spiral", "Timetwister", "Echo of Eons", "Wheel of Fortune"]
+    payoffs: ["Tendrils of Agony", "Brain Freeze", "Empty the Warrens", "Aetherflux Reservoir", "Hard Evidence", "Thassa's Oracle"]
+    support: ["Brainstorm", "Ponder", "Preordain", "Consider", "Opt", "Gitaxian Probe", "Manamorphose", "Demonic Tutor", "Vampiric Tutor", "Mystical Tutor", "Black Lotus", "Mana Vault", "Mana Crypt", "Sol Ring"]
+  - id: madness
+    name: Discard and madness (Bazaar, Vengevine, Hogaak)
+    colors: [R, B, G]
+    class: aggro
+    description: >
+      Repeatable discard outlets (Bazaar of Baghdad, Lion's Eye Diamond, Survival of the Fittest) power madness
+      creatures, Vengevine, Anger, Hogaak and Scourge of Nel Toth from the graveyard; payoffs turn discards into
+      cards or damage. Aggressive or inevitable (Survival plus recursive threats).
+    enablers: ["Bazaar of Baghdad", "Lion's Eye Diamond", "Survival of the Fittest", "The Underworld Cookbook", "Putrid Imp", "Cryptbreaker", "Faithless Looting", "Cathartic Reunion", "Burning Inquiry", "Wheel of Fortune", "Magmatic Insight", "Voldaren Bloodcaster", "Stitcher's Supplier", "Satyr Wayfinder", "Gamble", "Jeskai Ascendancy"]
+    payoffs: ["Vengevine", "Anger", "Hogaak, Arisen Necropolis", "Scourge of Nel Toth", "Basking Rootwalla", "Blazing Rootwalla", "Anje's Ravager", "Containment Construct", "Conspiracy Theorist", "Rielle, the Everwise", "Glint-Horn Buccaneer", "Ox of Agonas", "Squee, Goblin Nabob", "Master of Death", "Bridge from Below", "Bloodghast", "Darklight Phoenix", "Detective's Phoenix", "Fatestitcher", "Dragon's Rage Channeler"]
+    support: ["Life from the Loam", "Darkblast", "Deep Analysis", "Lingering Souls", "Echo of Eons", "Treasure Cruise", "Crop Rotation", "Elvish Reclaimer"]
+  - id: zombies
+    name: Zombies (Gravecrawler engine)
+    colors: [B]
+    class: value
+    description: >
+      Mono-black-centered recursive zombies: Gravecrawler, Cryptbreaker, Headless Rider and Undead Augur with
+      sacrifice outlets, Skullclamp and Blood Artist; leans into sacrifice or discard/dredge depending on what
+      is open. Gravecrawler going late is the signal.
+    enablers: ["Gravecrawler", "Cryptbreaker", "Headless Rider", "Undead Augur", "Stitcher's Supplier", "Putrid Imp", "Carrion Feeder", "Nested Shambler", "Shambling Ghast", "Rotting Rats", "Poxwalkers", "Relentless Dead", "Undead Butler", "Warren Soultrader", "Zombie Infestation", "Jadar, Ghoulcaller of Nephalia"]
+    payoffs: ["Midnight Reaper", "Liliana's Standard Bearer", "Blood Artist", "Zulaport Cutthroat", "Skullclamp", "Phyrexian Altar", "Pitiless Plunderer", "Scourge of Nel Toth"]
+    support: ["Deathrite Shaman", "Cabal Therapy", "Darkblast", "Thoughtseize", "Duress", "Inquisition of Kozilek", "Dread Fugue", "Fatal Push", "Bitter Triumph", "Diabolic Intent", "Master of Death"]
+  - id: sacrifice
+    name: Sacrifice (aristocrats)
+    colors: [B, R]
+    class: value
+    description: >
+      Cheap fodder plus 3+ reliable sacrifice outlets that add value (Goblin Bombardment, Altar of Dementia,
+      Phyrexian Altar, Greater Gargadon) and death payoffs (Mayhem Devil, Blood Artist, Juri). Rakdos cards
+      anchor it; artifacts and fetchlands count as fodder too. Keep the fodder cheap.
+    enablers: ["Goblin Bombardment", "Altar of Dementia", "Phyrexian Altar", "Ashnod's Altar", "Greater Gargadon", "Viscera Seer", "Carrion Feeder", "Priest of Forgotten Gods", "Makeshift Munitions", "Witch's Oven", "Arcbound Ravager", "Chatterfang, Squirrel General", "Phyrexian Tower"]
+    payoffs: ["Mayhem Devil", "Juri, Master of the Revue", "Blood Artist", "Zulaport Cutthroat", "Cruel Celebrant", "Midnight Reaper", "Skullclamp", "Korvold, Fae-Cursed King", "Anax, Hardened in the Forge", "Chandra, Acolyte of Flame"]
+    support: ["Bloodghast", "Gravecrawler", "Nether Traitor", "Kitchen Finks", "Putrid Goblin", "Young Pyromancer", "Voldaren Bloodcaster", "Bloodsoaked Champion", "Cauldron Familiar", "Hidden Stockpile", "Lingering Souls", "Bitterbloom Bearer"]
+  - id: token_sac_combo
+    name: Combo sacrifice (token storm)
+    colors: [B, G, R]
+    class: combo
+    description: >
+      Go big rather than grind: mana from sacrificing (Phyrexian Altar, Pitiless Plunderer, Earthcraft), mass
+      token makers (Empty the Warrens, Chatterstorm, Pest Infestation, Chatterfang), death-draw engines
+      (Skullclamp, Fecundity, Standard Bearer) and tutors, finishing with Blood Artist or Bombardment.
+    enablers: ["Phyrexian Altar", "Pitiless Plunderer", "Earthcraft", "Chatterfang, Squirrel General", "Empty the Warrens", "Chatterstorm", "Pest Infestation", "Genesis Chamber", "Gaea's Cradle", "Spawning Pit"]
+    payoffs: ["Skullclamp", "Fecundity", "Liliana's Standard Bearer", "Undead Augur", "Blood Artist", "Zulaport Cutthroat", "Goblin Bombardment", "Mayhem Devil"]
+    support: ["Diabolic Intent", "Demonic Tutor", "Vampiric Tutor", "Gravecrawler", "Nether Traitor", "Relentless Dead", "Undead Butler", "Lion's Eye Diamond", "Stitcher's Supplier", "Ravenous Squirrel"]
+  - id: ninjas
+    name: Ninjas tempo
+    colors: [U, B]
+    class: tempo
+    description: >
+      Tempo-control shell: cheap evasive or value enter-the-battlefield creatures re-bought by ninjutsu, backed
+      by free counterspells, discard and removal (the interaction is what makes it work). Esper or Grixis.
+    enablers: ["Changeling Outcast", "Faerie Seer", "Spellstutter Sprite", "Oona's Prowler", "Sneaky Snacker", "Thieving Skydiver", "Baleful Strix", "Ice-Fang Coatl", "Watcher for Tomorrow", "Spirited Companion", "Moon-Circuit Hacker"]
+    payoffs: ["Yuriko, the Tiger's Shadow", "Ingenious Infiltrator", "Ninja of the Deep Hours", "Thousand-Faced Shadow", "Kaito Shizuki"]
+    support: ["Force of Will", "Force of Negation", "Daze", "Mana Drain", "Counterspell", "Spell Snare", "Spell Pierce", "Stern Scolding", "Memory Lapse", "Remand", "Snap", "Thoughtseize", "Dread Fugue", "Duress", "Fatal Push", "Bitter Triumph", "Vendilion Clique", "Brazen Borrower"]
+  - id: ascendancy_alarm
+    name: Jeskai Ascendancy and Intruder Alarm untaps
+    colors: [U, R, W]
+    class: combo
+    description: >
+      Untap engines: Jeskai Ascendancy triggers on noncreature spells and Intruder Alarm on creatures entering;
+      Emry, Lurker of the Loch and mana creatures untap for infinite mana with zero-cost artifacts; Fatestitcher,
+      Anger and tokens turn the loops into lethal attacks.
+    enablers: ["Jeskai Ascendancy", "Intruder Alarm", "Emry, Lurker of the Loch", "Sai, Master Thopterist", "Urza, Lord High Artificer", "Saheeli, Sublime Artificer"]
+    payoffs: ["Fatestitcher", "Anger", "Glint-Horn Buccaneer", "Hard Evidence", "Conflagrate", "Thassa's Oracle"]
+    support: ["Black Lotus", "Lotus Petal", "Hangarback Walker", "Marketback Walker", "Goblin Welder", "Junk Diver", "Myr Retriever", "Paradise Mantle", "Ponder", "Preordain", "Brainstorm", "Empty the Warrens"]
+  - id: spells
+    name: Cheap spells (Krark, prowess-style)
+    colors: [U, R, B]
+    class: tempo
+    description: >
+      A core of eight or more 1-2 mana removal, discard and counters with creatures that reward casting them
+      (Krark, Young Pyromancer, Dreadhorde Arcanist, Thing in the Ice). Take the spells first; payoffs wheel.
+    enablers: ["Lightning Bolt", "Chain Lightning", "Burst Lightning", "Unholy Heat", "Lava Dart", "Thoughtseize", "Spell Pierce", "Brainstorm", "Ponder", "Preordain"]
+    payoffs: ["Krark, the Thumbless", "Young Pyromancer", "Dreadhorde Arcanist", "Thing in the Ice", "Dragon's Rage Channeler", "Ledger Shredder", "Birgi, God of Storytelling"]
+    support: ["Snapcaster Mage", "Expressive Iteration", "Izzet Charm", "Prismari Command", "Kolaghan's Command", "Grim Lavamancer"]
+  - id: survival_toolbox
+    name: Survival and creature toolbox
+    colors: [G, R]
+    class: value
+    description: >
+      Survival of the Fittest, Fauna Shaman and creature tutors fetch the right creature each turn; recursive
+      creatures and Anger in the graveyard make it a grindy engine that slots into madness, persist and elves.
+    enablers: ["Survival of the Fittest", "Fauna Shaman", "Green Sun's Zenith", "Finale of Devastation", "Recruiter of the Guard", "Imperial Recruiter", "Ranger-Captain of Eos", "Collected Company"]
+    payoffs: ["Anger", "Squee, Goblin Nabob", "Vengevine", "Eternal Witness", "Endurance", "Masked Vandal", "Reclamation Sage", "Sylvan Safekeeper"]
+    support: ["Noble Hierarch", "Birds of Paradise", "Ignoble Hierarch", "Avacyn's Pilgrim"]
+lane_rules:
+  - Synergy lanes need both enablers and payoffs; count them separately and stop taking enablers once
+    payoffs are missing (and vice versa).
+  - Hallmark enablers (Aluren, Bonus Round, Krark-Clan Ironworks, Scrap Trawler, Gravecrawler, Goblin
+    Bombardment, Second Sunrise, Bazaar of Baghdad, Jeskai Ascendancy, Enduring Renewal) are first-pick
+    worthy once you are in the lane, above Power.
+  - Every deck still needs 2+ removal and 2+ disruption; combo pieces that also interact rank higher.
