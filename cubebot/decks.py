@@ -27,6 +27,7 @@ class Deck:
     splash_colors: str
     skill: str
     maindeck: dict[str, int]
+    sideboard: dict[str, int] = field(default_factory=dict)  # the rest of the pool (17Lands sideboard_ columns)
     games: int = 0
     wins: int = 0
     matches: dict[str, list[int]] = field(default_factory=dict)  # match_number -> [wins, losses]
@@ -56,22 +57,24 @@ class Deck:
 
 
 def iter_decks(path: Path) -> Iterator[Deck]:
-    """Group game rows into decks. The maindeck is taken from the deck's first game."""
+    """Group game rows into decks. The maindeck and sideboard are taken from the deck's first game."""
     decks: dict[tuple[str, str], Deck] = {}
     with sl.open_text(path) as f:
         rd = csv.reader(f)
         header = next(rd)
         col = {c: i for i, c in enumerate(header)}
         deck_cols = [(i, c[len(sl.DECK_PREFIX):]) for i, c in enumerate(header) if c.startswith(sl.DECK_PREFIX)]
+        side_cols = [(i, c[len(sl.SIDEBOARD_PREFIX):]) for i, c in enumerate(header) if c.startswith(sl.SIDEBOARD_PREFIX)]
         for row in rd:
             k = (row[col["draft_id"]], row[col["build_index"]])
             d = decks.get(k)
             if d is None:
                 main = {n: int(row[i]) for i, n in deck_cols if row[i] not in ("", "0")}
+                side = {n: int(row[i]) for i, n in side_cols if row[i] not in ("", "0")}
                 d = decks[k] = Deck(
                     draft_id=k[0], build_index=k[1],
                     main_colors=row[col["main_colors"]], splash_colors=row[col["splash_colors"]],
-                    skill=sl.skill_bucket(row[col[sl.SKILL_COLUMN]]), maindeck=main,
+                    skill=sl.skill_bucket(row[col[sl.SKILL_COLUMN]]), maindeck=main, sideboard=side,
                 )
             won = row[col["won"]].strip().lower() in ("true", "1")
             d.games += 1
