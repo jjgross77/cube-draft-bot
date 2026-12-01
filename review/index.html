@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deck Review</title>
+<style>
+  :root {
+    --bg: #f4f3ef; --panel: #fff; --panel2: #faf9f6; --ink: #1d1d1f; --muted: #6b6b70; --line: #e2e0db;
+    --accent: #2f5fd0; --good: #2e8b57; --bad: #c0392b; --warn: #b7791f; --bar: #2f5fd0; --ghost: #c9c6be;
+    --pW: #e9dfb3; --pU: #3d7fc4; --pB: #4a4340; --pR: #d2553b; --pG: #3c9a52; --pC: #b9b9bd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #131316; --panel: #1d1d21; --panel2: #18181b; --ink: #ececef; --muted: #9a9aa2;
+      --line: #33333a; --accent: #7aa2ff; --bar: #7aa2ff; --good: #5cc98a; --bad: #ff7b6b; --warn: #e6b450; --ghost: #4a4a52; }
+  }
+  :root[data-theme="dark"] { --bg: #131316; --panel: #1d1d21; --panel2: #18181b; --ink: #ececef; --muted: #9a9aa2;
+      --line: #33333a; --accent: #7aa2ff; --bar: #7aa2ff; --good: #5cc98a; --bad: #ff7b6b; --warn: #e6b450; --ghost: #4a4a52; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap;
+    gap: 8px 14px; align-items: center; }
+  h1 { font-size: 17px; margin: 0; font-weight: 700; }
+  h2 { font-size: 15px; margin: 0 0 10px; font-weight: 650; }
+  .muted { color: var(--muted); } .small { font-size: 12px; } .grow { flex: 1; }
+  button, select, .filebtn { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+    border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button:hover, .filebtn:hover { border-color: var(--muted); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  .filebtn input { display: none; }
+  main { padding: 14px 16px 60px; max-width: 1280px; margin: 0 auto; display: grid; gap: 14px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+  @media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+  textarea { width: 100%; min-height: 230px; font: 13px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--ink);
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px; resize: vertical; }
+  .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 18px; text-align: center; color: var(--muted); min-height: 150px;
+    display: grid; place-items: center; gap: 8px; }
+  .drop.over { border-color: var(--accent); color: var(--ink); }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .thumbs img { max-height: 90px; border-radius: 6px; border: 1px solid var(--line); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .status { min-height: 20px; }
+  .err { color: var(--bad); }
+  .tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+  .tabs button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .overall { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 18px; align-items: center; }
+  .grade { font-size: 46px; font-weight: 800; line-height: 1; width: 86px; height: 86px; border-radius: 14px; display: grid;
+    place-items: center; background: var(--panel2); border: 1px solid var(--line); grid-row: span 2; }
+  .big { font-size: 20px; font-weight: 700; }
+  .meter { position: relative; height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; }
+  .meter span { position: absolute; inset: 0 auto 0 0; background: var(--bar); border-radius: 5px; }
+  .dims { display: grid; gap: 10px; }
+  .dim { display: grid; grid-template-columns: 170px 44px minmax(0, 1fr); gap: 4px 10px; align-items: center; }
+  .dim .lab { font-weight: 600; }
+  .dim .sc { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .dim .note { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+  @media (max-width: 560px) { .dim { grid-template-columns: 1fr 40px; } .dim .meter { grid-column: 1 / -1; } }
+  .s-good span { background: var(--good); } .s-mid span { background: var(--warn); } .s-bad span { background: var(--bad); }
+
+  .warn { background: color-mix(in srgb, var(--warn) 14%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+  ul.plain { margin: 0; padding-left: 18px; }
+
+  .swaps { display: grid; gap: 8px; }
+  .swap { display: grid; grid-template-columns: 54px 54px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); }
+  .swap .mini { width: 54px; aspect-ratio: 488/680; border-radius: 4px; background: var(--line) center/cover; position: relative; }
+  .swap .mini.none { display: grid; place-items: center; font-size: 10px; color: var(--muted); text-align: center; padding: 2px; }
+  .swap .mini::after { position: absolute; top: -6px; left: -6px; font-weight: 800; font-size: 13px; width: 18px; height: 18px;
+    border-radius: 50%; display: grid; place-items: center; color: #fff; }
+  .swap .mini.out::after { content: "−"; background: var(--bad); } .swap .mini.in::after { content: "+"; background: var(--good); }
+  .swap .gain { font-weight: 700; color: var(--good); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+  .chip { font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); }
+  .chip.up { color: var(--good); border-color: color-mix(in srgb, var(--good) 50%, transparent); }
+  .chip.down { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, transparent); }
+
+  .curve { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; align-items: end; height: 130px; margin-top: 6px; }
+  .curve .col { display: grid; grid-template-rows: 1fr auto; height: 100%; text-align: center; font-size: 12px; }
+  .curve .bars { position: relative; display: flex; align-items: end; justify-content: center; gap: 3px; }
+  .curve .b { width: 40%; background: var(--bar); border-radius: 4px 4px 0 0; position: relative; }
+  .curve .b.w { background: var(--ghost); }
+  .curve .b i { position: absolute; top: -17px; left: 0; right: 0; font-style: normal; font-size: 11px; }
+  .legend { display: flex; gap: 12px; font-size: 12px; color: var(--muted); }
+  .legend b { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+
+  .deckcols { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 760px) { .deckcols { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .stack { display: grid; }
+  .stack .card { margin-top: -118%; } .stack .card:first-child { margin-top: 0; }
+  .stack h3 { font-size: 12px; margin: 0 0 4px; color: var(--muted); font-weight: 600; }
+  .card { position: relative; border-radius: 6px; overflow: hidden; background: var(--panel2); border: 1px solid var(--line);
+    aspect-ratio: 488/680; }
+  .card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .card .t { position: absolute; inset: 0; padding: 4px 5px; font-size: 11px; font-weight: 600; }
+  .card img + .t { display: none; }
+  .card .n { position: absolute; bottom: 4px; right: 4px; background: rgba(0,0,0,.7); color: #fff; font-size: 11px; font-weight: 700;
+    padding: 0 5px; border-radius: 4px; }
+  .lands { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .pill { border: 1px solid var(--line); border-radius: 12px; padding: 2px 9px; font-size: 12px; background: var(--panel2); }
+  .pip { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0,0,0,.25); margin-right: 3px; vertical-align: -1px; }
+  .pip.W { background: var(--pW); } .pip.U { background: var(--pU); } .pip.B { background: var(--pB); } .pip.R { background: var(--pR); }
+  .pip.G { background: var(--pG); } .pip.C { background: var(--pC); }
+  details summary { cursor: pointer; font-weight: 600; }
+  .hidden { display: none !important; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Deck Review</h1>
+  <span class="muted small">Arena Powered Cube · ratings from 17Lands data</span>
+  <span class="grow"></span>
+  <label class="small muted">Cube <select id="cube"></select></label>
+  <span id="engine" class="small muted"></span>
+</header>
+<main>
+  <section class="two">
+    <div class="panel">
+      <div class="tabs">
+        <button id="tabText" class="on">Paste deck list</button>
+        <button id="tabShot">Screenshot</button>
+      </div>
+      <div id="paneText">
+        <p class="small muted" style="margin:0 0 8px">In Arena, use <b>Export</b> on the deck (it copies the deck and sideboard) and
+          paste it here. A plain list of "1 Card Name" lines works too; a blank line or "Sideboard" starts the sideboard.</p>
+        <textarea id="text" spellcheck="false" placeholder="Deck&#10;1 Lightning Bolt (STA) 42&#10;...&#10;&#10;Sideboard&#10;1 Counterspell (STA) 15"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button id="go" class="primary">Review deck</button>
+          <span id="status" class="status small muted"></span>
+        </div>
+      </div>
+      <div id="paneShot" class="hidden">
+        <div id="drop" class="drop">
+          <div>Drop an Arena deck-builder screenshot here, paste it (Ctrl+V), or
+            <label class="filebtn">choose a file<input id="file" type="file" accept="image/*" multiple></label></div>
+          <div id="thumbs" class="thumbs"></div>
+          <div class="small">Up to 4 images, for example one of the deck and one of the sideboard.</div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="read" class="primary" disabled>Read screenshot</button>
+          <button id="clearShots">Clear</button>
+          <span id="shotStatus" class="status small muted"></span>
+        </div>
+        <p id="shotNote" class="small muted"></p>
+      </div>
+    </div>
+    <div class="panel" id="overallPanel">
+      <h2>Overall</h2>
+      <div id="overall" class="muted">Paste a deck and press Review.</div>
+      <div id="warnings" style="margin-top:12px; display:grid; gap:8px"></div>
+    </div>
+  </section>
+
+  <section id="results" class="hidden" style="display:grid; gap:14px">
+    <div class="two">
+      <div class="panel">
+        <h2>Ratings</h2>
+        <div id="dims" class="dims"></div>
+        <p class="small muted" style="margin:12px 0 0">10 means the deck matches what 6-7 win 17Lands decks do on that dimension.</p>
+      </div>
+      <div class="panel">
+        <h2>Suggested changes</h2>
+        <div id="build"></div>
+        <div id="swaps" class="swaps"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">Deck</h2>
+        <div class="legend"><span><b style="background:var(--bar)"></b>This deck</span><span><b style="background:var(--ghost)"></b>6-7 win decks (same spell count)</span></div>
+      </div>
+      <div id="curve" class="curve"></div>
+      <div id="deck" class="deckcols" style="margin-top:22px"></div>
+      <div id="lands" class="lands"></div>
+      <details style="margin-top:14px"><summary>Sideboard</summary><div id="side" class="deckcols" style="margin-top:10px"></div></details>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pct = (x, d = 1) => (x * 100).toFixed(d) + "%";
+let engine = null, last = null, shots = [], info = {}, config = {};
+
+// ------------------------------------------------------------------ engines
+// Local server (python -m cubebot deck-review) answers /api; a static host has no /api, so the page
+// loads the same Python reviewer into the browser with Pyodide.
+const ServerEngine = {
+  name: "server",
+  async review(body) { return post("api/review", body); },
+  async read(body) { return post("api/read", body); },
+};
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({ error: r.statusText }));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
+async function pyodideEngine(progress) {
+  progress("Loading the reviewer in your browser (first time takes a few seconds)…");
+  await new Promise((ok, fail) => { const s = document.createElement("script"); s.src = PYODIDE + "pyodide.js"; s.onload = ok; s.onerror = fail; document.head.appendChild(s); });
+  const py = await loadPyodide({ indexURL: PYODIDE });
+  await py.loadPackage("numpy");
+  const man = await (await fetch("py/manifest.json")).json();
+  for (const f of man.files) {
+    const txt = await (await fetch("py/" + f)).text();
+    const path = "/home/pyodide/cubebot/" + f;
+    py.FS.mkdirTree(path.slice(0, path.lastIndexOf("/")));
+    py.FS.writeFile(path, txt);
+  }
+  progress("Loading card data…");
+  const [cards, model, meta, images] = await Promise.all(["cards", "model", "meta", "images"].map((n) =>
+    fetch("data/" + n + ".json").then((r) => (r.ok ? r.text() : null))));
+  py.globals.set("_cards", cards); py.globals.set("_model", model); py.globals.set("_meta", meta); py.globals.set("_images", images);
+  py.runPython(`
+import sys, json
+sys.path.insert(0, "/home/pyodide")
+from cubebot.review.core import Reviewer, parse_decklist
+RV = Reviewer.from_json(_cards, _model, _meta, _images)
+def review_json(body):
+    b = json.loads(body)
+    if b.get("text"):
+        main, side, bad = parse_decklist(b["text"])
+    else:
+        main, side, bad = b.get("main") or {}, b.get("side") or {}, []
+    if not main:
+        return json.dumps({"error": "no deck cards found"})
+    r = RV.review(main, side, cube=b.get("cube") or None)
+    r["unparsed_lines"] = bad
+    return json.dumps(r)
+`);
+  const metaJ = JSON.parse(meta);
+  info.cubes = Object.fromEntries(Object.entries(metaJ.cubes || {}).map(([k, v]) => [k, v.name]));
+  info.vision = !!config.vision_url;
+  return {
+    name: "browser",
+    async review(body) {
+      const j = JSON.parse(py.globals.get("review_json")(JSON.stringify(body)));
+      if (j.error) throw new Error(j.error);
+      return j;
+    },
+    async read(body) { return post(config.vision_url, body); },
+  };
+}
+
+async function init() {
+  try { config = await (await fetch("config.json")).json(); } catch { config = {}; }
+  try {
+    const r = await fetch("api/info");
+    if (!r.ok) throw new Error();
+    info = await r.json();
+    engine = ServerEngine;
+  } catch {
+    try { engine = await pyodideEngine((m) => setStatus(m, true)); }
+    catch (e) { setStatus("Couldn't load the reviewer: " + e.message, false, true); return; }
+  }
+  const sel = $("cube");
+  const cubes = info.cubes || {};
+  const keys = Object.keys(cubes);
+  sel.innerHTML = keys.length ? keys.map((k) => `<option value="${esc(k)}">${esc(cubes[k])}</option>`).join("") : `<option value="">(any)</option>`;
+  if (keys.includes("arena")) sel.value = "arena";
+  try { const c = localStorage.getItem("review.cube"); if (c && keys.includes(c)) sel.value = c; } catch {}
+  sel.onchange = () => { try { localStorage.setItem("review.cube", sel.value); } catch {} };
+  $("engine").textContent = engine.name === "server" ? "local server" : "runs in your browser";
+  $("read").title = info.vision ? "" : "Screenshot reading isn't set up on this site; paste Arena's Export text instead.";
+  $("shotNote").textContent = info.vision ? "Screenshots are read by Claude; check the card list it fills in before trusting the review."
+    : "Screenshot reading isn't set up here. Paste Arena's Export text instead (it's exact and free).";
+  setStatus("");
+  try { const t = localStorage.getItem("review.text"); if (t && !$("text").value) $("text").value = t; } catch {}
+}
+
+function setStatus(msg, busy = false, err = false) {
+  $("status").innerHTML = (busy ? '<span class="spinner"></span>' : "") + `<span class="${err ? "err" : ""}">${esc(msg)}</span>`;
+}
+
+// ------------------------------------------------------------------ input
+$("tabText").onclick = () => tab("text");
+$("tabShot").onclick = () => tab("shot");
+function tab(t) {
+  $("tabText").classList.toggle("on", t === "text"); $("tabShot").classList.toggle("on", t === "shot");
+  $("paneText").classList.toggle("hidden", t !== "text"); $("paneShot").classList.toggle("hidden", t !== "shot");
+}
+$("go").onclick = () => run();
+$("text").addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") run(); });
+
+async function run() {
+  if (!engine) return;
+  const text = $("text").value.trim();
+  if (!text) { setStatus("Paste a deck list first.", false, true); return; }
+  try { localStorage.setItem("review.text", text); } catch {}
+  setStatus("Reviewing…", true);
+  $("go").disabled = true;
+  await new Promise((r) => setTimeout(r, 20));
+  try {
+    last = await engine.review({ text, cube: $("cube").value });
+    render(last);
+    setStatus("");
+  } catch (e) { setStatus(e.message, false, true); }
+  finally { $("go").disabled = false; }
+}
+
+function addShots(files) {
+  for (const f of files) {
+    if (!f.type.startsWith("image/") || shots.length >= 4) continue;
+    const rd = new FileReader();
+    rd.onload = () => {
+      shots.push({ media_type: f.type, data: rd.result.split(",")[1], url: rd.result });
+      $("thumbs").innerHTML = shots.map((s) => `<img src="${s.url}" alt="">`).join("");
+      $("read").disabled = !info.vision;
+    };
+    rd.readAsDataURL(f);
+  }
+  tab("shot");
+}
+$("file").onchange = (e) => addShots(e.target.files);
+$("clearShots").onclick = () => { shots = []; $("thumbs").innerHTML = ""; $("read").disabled = true; };
+const drop = $("drop");
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); addShots(e.dataTransfer.files); });
+document.addEventListener("paste", (e) => {
+  const files = [...(e.clipboardData?.items || [])].filter((i) => i.kind === "file").map((i) => i.getAsFile());
+  if (files.length) { e.preventDefault(); addShots(files); }
+});
+$("read").onclick = async () => {
+  $("shotStatus").innerHTML = '<span class="spinner"></span>Reading the screenshot (about 10-30 seconds)…';
+  $("read").disabled = true;
+  try {
+    const r = await engine.read({ images: shots.map(({ media_type, data }) => ({ media_type, data })), cube: $("cube").value });
+    $("text").value = r.text;
+    const unsure = (r.uncertain || []).length ? " Unsure about: " + r.uncertain.join(", ") + "." : "";
+    $("shotStatus").textContent = "";
+    $("shotNote").textContent = `Read ${Object.values(r.main).reduce((a, b) => a + b, 0)} deck cards and ` +
+      `${Object.values(r.side).reduce((a, b) => a + b, 0)} sideboard cards. Check the list.${unsure} ${r.notes || ""}`;
+    tab("text");
+    await run();
+  } catch (e) { $("shotStatus").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  finally { $("read").disabled = !info.vision || !shots.length; }
+};
+
+// ------------------------------------------------------------------ results
+function render(r) {
+  $("results").classList.remove("hidden");
+  const o = r.overall;
+  $("overall").innerHTML = `
+    <div class="overall">
+      <div class="grade">${esc(o.grade)}</div>
+      <div><span class="big">${pct(o.win_rate)}</span> <span class="muted">predicted game win rate</span>
+        <div class="small muted">for a strong drafter piloting it (17Lands skill bucket ${Math.round(o.skill * 100)}%+).
+          ${o.winner_median ? `6-7 win decks average ${pct(o.winner_median)}.` : ""}</div></div>
+      <div><div class="meter"><span style="width:${o.percentile}%"></span></div>
+        <div class="small muted" style="margin-top:3px">Better than ${o.percentile.toFixed(0)}% of 17Lands Arena Powered Cube decks</div></div>
+    </div>`;
+  const warns = [...(r.warnings || [])];
+  const d = r.deck;
+  if (d.fixed_names?.length) warns.push("Read " + d.fixed_names.map((f) => `"${f.from}" as ${f.to}`).join(", ") + ".");
+  if (r.unparsed_lines?.length) warns.push("Skipped lines: " + r.unparsed_lines.slice(0, 5).join(" · "));
+  $("warnings").innerHTML = warns.map((w) => `<div class="warn">${esc(w)}</div>`).join("");
+
+  $("dims").innerHTML = r.dimensions.map((x) => {
+    const cls = x.score >= 7 ? "s-good" : x.score >= 4 ? "s-mid" : "s-bad";
+    return `<div class="dim"><span class="lab">${esc(x.label)}</span><span class="sc">${x.score.toFixed(1)}</span>
+      <div class="meter ${cls}"><span style="width:${x.score * 10}%"></span></div><div class="note">${esc(x.note)}</div></div>`;
+  }).join("");
+
+  renderSwaps(r);
+  renderDeck(r);
+}
+
+function mini(name, cls, r) {
+  if (!name) return `<div class="mini ${cls} none">—</div>`;
+  const im = r.cards[name]?.image;
+  return im ? `<div class="mini ${cls}" title="${esc(name)}" style="background-image:url('${esc(im)}')"></div>`
+            : `<div class="mini ${cls} none" title="${esc(name)}">${esc(name)}</div>`;
+}
+const KIND = { swap: "", "land+": " (one more land)", "land-": " (one fewer land)", basics: " (basics)" };
+function renderSwaps(r) {
+  const s = r.suggestions || { singles: [], build: { steps: [] } };
+  const b = s.build;
+  $("build").innerHTML = b.steps.length > 1 ? `
+    <div class="row" style="margin-bottom:10px; justify-content:space-between">
+      <span>All ${b.steps.length} changes together: <b style="color:var(--good)">+${(b.gain * 100).toFixed(1)} pts</b>
+        <span class="muted">(${pct(b.score)})</span></span>
+      <button id="applyAll">Apply all</button></div>` : "";
+  if (!s.singles.length) {
+    $("swaps").innerHTML = `<p class="muted" style="margin:0">No sideboard swap improves the predicted win rate by 0.2 points or more. Nice build.</p>`;
+    return;
+  }
+  $("swaps").innerHTML = s.singles.map((x, i) => `
+    <div class="swap">
+      ${mini(x.out, "out", r)}${mini(x.in, "in", r)}
+      <div><div><b>${esc(x.in)}</b> for <b>${esc(x.out)}</b><span class="muted">${KIND[x.kind] || ""}</span></div>
+        <div class="chips">${x.why.slice(0, 4).map((w) => `<span class="chip ${w.change > 0 ? "up" : "down"}">${esc(w.label)} ${w.change > 0 ? "+" : ""}${w.change}</span>`).join("")}</div></div>
+      <div style="text-align:right"><div class="gain">+${(x.gain * 100).toFixed(1)} pts</div>
+        <button class="small" data-i="${i}" style="margin-top:4px; padding:2px 8px">Apply</button></div>
+    </div>`).join("") +
+    `<p class="small muted" style="margin:4px 0 0">Points are predicted game win rate. Changes under about 1 point are within the model's noise; treat them as hints.</p>`;
+  $("swaps").querySelectorAll("button[data-i]").forEach((btn) => btn.onclick = () => apply([s.singles[+btn.dataset.i]]));
+  if ($("applyAll")) $("applyAll").onclick = () => apply(b.steps);
+}
+
+function apply(steps) {
+  const main = { ...last.deck.main }, side = { ...last.deck.side };
+  const BASIC = new Set(["Plains", "Island", "Swamp", "Mountain", "Forest"]);
+  for (const x of steps) {
+    if (x.out) { main[x.out]--; if (main[x.out] <= 0) delete main[x.out]; if (!BASIC.has(x.out)) side[x.out] = (side[x.out] || 0) + 1; }
+    if (x.in) { main[x.in] = (main[x.in] || 0) + 1; if (!BASIC.has(x.in) && side[x.in]) { side[x.in]--; if (!side[x.in]) delete side[x.in]; } }
+  }
+  const lines = ["Deck", ...Object.entries(main).map(([n, c]) => `${c} ${n}`)];
+  if (Object.keys(side).length) lines.push("", "Sideboard", ...Object.entries(side).map(([n, c]) => `${c} ${n}`));
+  $("text").value = lines.join("\n");
+  run();
+}
+
+function cardDiv(name, n, r) {
+  const c = r.cards[name] || {};
+  const img = c.image ? `<img src="${esc(c.image)}" alt="${esc(name)}" loading="lazy" onerror="this.remove()">` : "";
+  return `<div class="card" title="${esc(name)}">${img}<div class="t">${esc(name)}</div>${n > 1 ? `<span class="n">×${n}</span>` : ""}</div>`;
+}
+function columns(cards, r) {
+  const cols = [[], [], [], [], [], [], []];
+  for (const [name, n] of Object.entries(cards)) {
+    const c = r.cards[name] || {};
+    if (c.land) continue;
+    const i = c.cmc == null ? 6 : Math.min(6, Math.max(0, Math.round(c.cmc)));
+    cols[i].push([name, n]);
+  }
+  const labels = ["0", "1", "2", "3", "4", "5", "6+"];
+  return cols.map((col, i) => `<div class="stack"><h3>${labels[i]}${col.length ? ` · ${col.reduce((a, [, n]) => a + n, 0)}` : ""}</h3>
+    ${col.map(([n, k]) => cardDiv(n, k, r)).join("")}</div>`).join("");
+}
+function renderDeck(r) {
+  const m = r.metrics;
+  const spells = m.curve.reduce((a, b) => a + b, 0) || 1;
+  const win = r.curve_win_share.map((x) => x * spells);
+  const max = Math.max(...m.curve, ...win, 1);
+  $("curve").innerHTML = ["1", "2", "3", "4", "5", "6+"].map((lab, i) => `
+    <div class="col"><div class="bars">
+      <div class="b" style="height:${(m.curve[i] / max) * 100}%"><i>${m.curve[i]}</i></div>
+      <div class="b w" style="height:${(win[i] / max) * 100}%"><i class="muted">${win[i].toFixed(1)}</i></div>
+    </div><div class="muted">${lab}</div></div>`).join("");
+  $("deck").innerHTML = columns(r.deck.main, r);
+  const lands = Object.entries(r.deck.main).filter(([n]) => (r.cards[n] || {}).land);
+  $("lands").innerHTML = lands.map(([n, k]) => {
+    const col = { Plains: "W", Island: "U", Swamp: "B", Mountain: "R", Forest: "G" }[n] || "C";
+    return `<span class="pill"><span class="pip ${col}"></span>${k} ${esc(n)}</span>`;
+  }).join("") + `<span class="pill muted">${m.lands} lands · ${m.spells} spells · colors ${esc(m.colors || "-")}${m.splash_colors ? " (splash " + esc(m.splash_colors) + ")" : ""}</span>`;
+  $("side").innerHTML = columns(r.deck.side, r);
+}
+
+init();
+</script>
+</body>
+</html>

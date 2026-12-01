@@ -1,0 +1,150 @@
+import json
+import random
+
+import numpy as np
+import pytest
+
+from cubebot import deckfeatures as dfx
+from cubebot.evaluators import outcome as OC
+from cubebot.review import trees
+from cubebot.review.core import Reviewer, format_decklist, parse_decklist
+
+ARENA_EXPORT = """Deck
+1 Lightning Bolt (STA) 42
+1 Goblin Guide (ZEN) 126
+8 Mountain (ZNR) 381
+
+Sideboard
+1 Counterspell (STA) 15
+2 Island (ZNR) 375
+"""
+
+
+def test_parse_arena_export():
+    main, side, bad = parse_decklist(ARENA_EXPORT)
+    assert main == {"Lightning Bolt": 1, "Goblin Guide": 1, "Mountain": 8}
+    assert side == {"Counterspell": 1, "Island": 2}
+    assert bad == []
+
+
+def test_parse_plain_list_blank_line_starts_sideboard():
+    main, side, _ = parse_decklist("2 Shock\n1x Opt\n\n1 Giant Growth\nFireblast")
+    assert main == {"Shock": 2, "Opt": 1}
+    assert side == {"Giant Growth": 1, "Fireblast": 1}
+
+
+def test_format_roundtrip():
+    main, side, _ = parse_decklist(ARENA_EXPORT)
+    assert parse_decklist(format_decklist(main, side))[:2] == (main, side)
+
+
+def test_tree_export_matches_sklearn():
+    pytest.importorskip("sklearn")
+    from sklearn.ensemble import HistGradientBoostingRegressor
+
+    rng = np.random.default_rng(0)
+    X = rng.random((1500, 6))
+    X[::9, 3] = np.nan
+    y = X[:, 0] * 2 + np.nan_to_num(X[:, 3]) + rng.random(1500) * 0.1
+    m = HistGradientBoostingRegressor(max_iter=60).fit(X, y)
+    Xt = rng.random((300, 6))
+    Xt[::4, 3] = np.nan
+    f = trees.Forest(json.loads(json.dumps(trees.export(m))))
+    assert np.abs(f.predict(Xt) - m.predict(Xt)).max() < 1e-9
+
+
+# ---------------------------------------------------------------- a tiny synthetic bundle
+
+K = 3
+SPELLS = {
+    # name: (mana cost, type, text, power, gih)
+    "Bolt": ("{R}", "Instant", "Bolt deals 3 damage to any target.", None, 0.60),
+    "Guide": ("{R}", "Creature", "Haste", 2, 0.57),
+    "Ogre": ("{3}{R}", "Creature", "", 4, 0.53),
+    "Dragon": ("{4}{R}{R}", "Creature", "Flying", 5, 0.62),
+    "Bear": ("{1}{G}", "Creature", "", 2, 0.52),
+    "Giant": ("{4}{G}", "Creature", "Trample", 6, 0.55),
+    "Counter": ("{U}{U}", "Instant", "Counter target spell.", None, 0.56),
+    "Filler": ("{2}{R}", "Sorcery", "Draw a card.", None, 0.48),
+    "Shock": ("{R}", "Instant", "Shock deals 2 damage to any target.", None, 0.56),
+}
+
+
+def _cards():
+    cards = {}
+    for n, (cost, t, text, p, g) in SPELLS.items():
+        cards[n] = {"types": [t], "cmc": float(sum(int(x) if x.isdigit() else 1 for x in cost.strip("{}").split("}{"))),
+                    "pips": dfx.parse_pips(cost), "text": text, "gih": g, "lane": [0.6, 0.3, 0.1]}
+        if p is not None:
+            cards[n]["power"] = p
+    for b, c in dfx.BASIC_COLOR.items():
+        cards[b] = {"types": ["Land"], "cmc": 0, "produces": c}
+    cards["Taiga"] = {"types": ["Land"], "cmc": 0, "produces": "RG"}
+    return cards
+
+
+def _deck(rng):
+    spells = list(SPELLS)
+    d = {}
+    for _ in range(23):
+        n = rng.choice(spells)
+        d[n] = d.get(n, 0) + 1
+    d["Mountain"] = 13
+    d["Forest"] = 4
+    return d
+
+
+@pytest.fixture(scope="module")
+def reviewer():
+    pytest.importorskip("sklearn")
+    from sklearn.ensemble import HistGradientBoostingRegressor
+
+    from cubebot.review import bundle
+
+    cards = {"cards": _cards()}
+    meta = {"lane_names": ["Aggro", "Ramp", "Control"], "lane_class": {"1": "good-stuff", "2": "synergy", "3": "good-stuff"},
+            "roles": {"2": {"Bear": "enabler", "Giant": "payoff"}}, "enabler_target": {"2": 0.5},
+            "default_power": 0.54, "cubes": {"test": {"name": "Test", "cards": list(SPELLS)}}, "reference": {}}
+    names = OC.feature_names(K)
+    # train on decks whose "win rate" is their mean GIH, so the model learns card power matters
+    rng = random.Random(1)
+    proto = Reviewer.from_json(json.dumps(cards), json.dumps({"baseline": 0.5, "trees": [], "feature_names": names}),
+                               json.dumps(meta))
+    decks = [_deck(rng) for _ in range(600)]
+    X = np.stack([proto.features(d) for d in decks])
+    y = X[:, names.index("power_mean")] - 0.02 * X[:, names.index("castability_shortfall")]
+    m = HistGradientBoostingRegressor(max_iter=50, min_samples_leaf=10).fit(X, y)
+    model = {**trees.export(m), "feature_names": names}
+    rv = Reviewer.from_json(json.dumps(cards), json.dumps(model), json.dumps(meta))
+    runs = [{"maindeck": d, "run_wins": int(7 * rng.random()), "wins": 5, "games": 9} for d in decks[:400]]
+    meta["reference"] = bundle.reference(rv, runs, n=400, log=lambda *a: None)
+    return Reviewer.from_json(json.dumps(cards), json.dumps(model), json.dumps(meta))
+
+
+def test_review_shape(reviewer):
+    main = {"Bolt": 2, "Guide": 4, "Ogre": 4, "Filler": 6, "Dragon": 2, "Shock": 5, "Mountain": 17}
+    side = {"Counter": 2, "Giant": 1, "Bear": 3}
+    r = reviewer.review(main, side, cube="test")
+    assert 0 <= r["overall"]["percentile"] <= 100
+    assert [d["key"] for d in r["dimensions"]] == ["quality", "curve", "mana", "interaction", "threats", "colors", "synergy"]
+    assert all(0 <= d["score"] <= 10 and d["note"] for d in r["dimensions"])
+    assert r["metrics"]["colors"] == "R"
+    json.dumps(r)  # the page gets this as JSON
+
+
+def test_swaps_replace_weak_cards(reviewer):
+    main = {"Bolt": 2, "Guide": 4, "Ogre": 4, "Filler": 6, "Dragon": 2, "Shock": 5, "Mountain": 17}
+    side = {"Dragon": 3, "Counter": 2}
+    s = reviewer.suggest(main, side)
+    assert s["singles"], "a better sideboard card should be suggested"
+    best = s["singles"][0]
+    assert best["in"] == "Dragon" and best["gain"] > 0
+    assert s["build"]["gain"] >= best["gain"] - 1e-9
+    assert sum(s["build"]["main"].values()) == 40
+
+
+def test_resolve_fixes_ocr_typos(reviewer):
+    res = reviewer.resolve_deck({"Draqon": 1, "Mountian": 16, "Zzzzzz": 1}, {}, cube="test")
+    assert res["main"].get("Dragon") == 1
+    assert res["main"].get("Mountain") == 16
+    assert [u["name"] for u in res["unknown"]] == ["Zzzzzz"]
