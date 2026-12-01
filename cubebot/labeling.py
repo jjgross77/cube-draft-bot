@@ -427,3 +427,45 @@ def rating_correlations(labels: list[dict], truth: dict[str, dict], features_of)
             entry[feat] = spearman([a for a, _ in pairs], [f[feat] for _, f in pairs])
         out["attributes"][attr] = entry
     return out
+
+
+# ---------------------------------------------------------------- critique of the deck judge
+
+
+def critique_stats(labels: list[dict], judged: dict[str, dict]) -> dict:
+    """How the labeler's choices and ✓/✗ marks line up with the deck judge's take.
+
+    ``judged``: item id -> the item's ``judge`` block. Reports: his A/B/close choice vs the judge's call;
+    explicit agree/disagree on the call; and agree/disagree counts per flag id, per score attribute and
+    for key cards."""
+    from collections import defaultdict
+
+    last: dict[str, dict] = {}
+    for lab in sorted(labels, key=lambda x: x.get("timestamp") or ""):
+        last[lab["id"]] = lab
+    same = n_choice = 0
+    call_votes = {"agree": 0, "disagree": 0}
+    by: dict[str, dict[str, int]] = defaultdict(lambda: {"agree": 0, "disagree": 0})
+    for i, lab in last.items():
+        j = judged.get(i)
+        if not j:
+            continue
+        ch = lab.get("choice")
+        if ch:
+            n_choice += 1
+            same += (ch == "C" and j["call"] == "close") or ch == j["call"]
+        crit = lab.get("critique") or {}
+        if crit.get("call") in call_votes:
+            call_votes[crit["call"]] += 1
+        for key, v in (crit.get("marks") or {}).items():
+            if v not in ("agree", "disagree"):
+                continue
+            parts = key.split(":", 2)  # side:kind:name
+            if len(parts) == 3:
+                group = {"score": f"score:{parts[2]}", "flag": f"flag:{parts[2]}", "card": "key_card"}.get(parts[1], parts[1])
+                by[group][v] += 1
+    rate = lambda d: round(d["agree"] / (d["agree"] + d["disagree"]), 3) if d["agree"] + d["disagree"] else None  # noqa: E731
+    return {"items_judged_and_labeled": sum(1 for i in last if i in judged),
+            "choice_matches_call": {"n": n_choice, "rate": round(same / n_choice, 3) if n_choice else None},
+            "explicit_call_votes": {**call_votes, "agree_rate": rate(call_votes)},
+            "marks": {k: {**v, "agree_rate": rate(v)} for k, v in sorted(by.items())}}
