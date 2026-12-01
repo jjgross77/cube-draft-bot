@@ -19,6 +19,7 @@
     python -m cubebot model-data          # pick datasets with seat history for our draft model
     python -m cubebot expert-fetch USER   # an expert's own 17Lands cube drafts (data/<name>_17lands/, gitignored)
     python -m cubebot theme-checks        # expert's deck-building themes tested against 17Lands win rates
+    python -m cubebot judge-batch FILE    # add the deck judge's take (call, scores, flags, key cards) to a batch
     python -m cubebot card-images         # CDN image URLs for labeling/viewer pages (labeling/card_images.json)
     python -m cubebot train-model         # train + evaluate our draft model vs Cube Cobra's
     python -m cubebot auto-sheets         # cube sheets for arena/lsv/vintage from the NMF lanes
@@ -253,6 +254,13 @@ def cmd_make_batch(args: argparse.Namespace) -> None:
                                        prior=prior, seed=args.seed if args.seed is not None else int(name.split("_")[1]),
                                        near_share=args.near_share, group_of=group_of,
                                        low_wins=tuple(int(x) for x in args.low_wins.split("-")))
+    if args.judge:
+        from cubebot import judge as J
+
+        j = J.Judge()
+        if j.ref is None:
+            J.build_ref(j)
+        J.judge_batch(batch, truth, j)
     (batch_dir / f"{name}.json").write_text(json.dumps(batch, separators=(",", ":")), encoding="utf-8")
     (batch_dir / f"{name}.truth.json").write_text(json.dumps(truth, indent=1), encoding="utf-8")
     kinds = Counter(t["kind"] for t in truth["items"].values())
@@ -298,6 +306,13 @@ def cmd_score_labels(args: argparse.Namespace) -> None:
             if t.exists():
                 truth.update(json.loads(t.read_text(encoding="utf-8"))["items"])
     res = labeling.score_labels(labels, truth)
+    judged = {}
+    for b in {lab["id"].rsplit("-", 1)[0] for lab in labels}:
+        bp = batch_dir / f"{b}.json"
+        if bp.exists():
+            judged.update({it["id"]: it["judge"] for it in json.loads(bp.read_text(encoding="utf-8"))["items"] if it.get("judge")})
+    if judged:
+        res["critique"] = labeling.critique_stats(labels, judged)
     if any(lab.get("ratings") for lab in labels):
         res["ratings"] = labeling.rating_correlations(labels, truth, _deck_feature_lookup())
     print(json.dumps(res, indent=2))
@@ -568,6 +583,24 @@ def cmd_theme_checks(args: argparse.Namespace) -> None:
     print(json.dumps(res, indent=1))
 
 
+def cmd_judge_batch(args: argparse.Namespace) -> None:
+    from cubebot import judge as J
+
+    j = J.Judge()
+    if j.ref is None or args.rebuild_ref:
+        J.build_ref(j)
+    for path in args.batches:
+        p = Path(path)
+        batch = json.loads(p.read_text(encoding="utf-8"))
+        truth = json.loads(p.with_name(p.stem + ".truth.json").read_text(encoding="utf-8"))
+        ids = [it["id"] for it in batch["items"]]
+        J.judge_batch(batch, truth, j)
+        assert [it["id"] for it in batch["items"]] == ids
+        p.write_text(json.dumps(batch, separators=(",", ":")), encoding="utf-8")
+        calls = Counter(it["judge"]["call"] for it in batch["items"])
+        print(f"judged {len(ids)} items in {p}: calls {dict(calls)}")
+
+
 def cmd_card_images(args: argparse.Namespace) -> None:
     from cubebot import cardimages
 
@@ -753,6 +786,7 @@ def main(argv: list[str] | None = None) -> None:
         ("model-data", cmd_model_data),
         ("train-model", cmd_train_model),
         ("card-images", cmd_card_images),
+        ("judge-batch", cmd_judge_batch),
         ("theme-checks", cmd_theme_checks),
         ("expert-fetch", cmd_expert_fetch),
         ("retrain", cmd_retrain),
@@ -780,6 +814,9 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("--no-picks", action="store_true", help="skip the picks scan")
         if name == "build-decks":
             sp.add_argument("--min-games", type=int, default=6)
+        if name == "judge-batch":
+            sp.add_argument("batches", nargs="+", help="labeling batch files to add judge blocks to (in place)")
+            sp.add_argument("--rebuild-ref", action="store_true", help="rebuild the 60%%+ deck percentile reference")
         if name == "make-batch":
             sp.add_argument("--kind", choices=["known-outcome"], default="known-outcome")
             sp.add_argument("--n", type=int, default=60)
@@ -791,6 +828,7 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("--within", action="store_true",
                             help="pair decks of the same main lane (or lane class) and add attribute ratings")
             sp.add_argument("--near-share", type=float, default=0.25)
+            sp.add_argument("--judge", action="store_true", help="add the deck judge's take to every item")
             sp.add_argument("--low-wins", default="0-1", help="win range of the weaker run in clear pairs, e.g. 2-4")
             sp.add_argument("--min-skill", type=float, default=0.0, help="17Lands skill bucket floor, e.g. 0.60")
             sp.add_argument("--min-lands", type=float, default=0.0, help="lands + spell//land shares, e.g. 15")

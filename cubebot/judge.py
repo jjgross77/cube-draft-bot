@@ -1,0 +1,234 @@
+"""Deck judge: the bot's take on a deck or a pair of decks (``python -m cubebot judge-batch``).
+
+Reusable on any plain decklist (main incl. basics; sideboard optional). For one deck:
+
+- ``win_rate``: the outcome model's predicted game win rate at a 0.66 pilot;
+- ``scores`` 1-5 for mana, curve, interaction, plan and cohesion: each attribute's features (the same
+  groups as ``labeling.ATTRIBUTE_FEATURES``) as percentiles among 17Lands decks of 60%+ drafters in
+  the same archetype class, averaged and cut into fifths;
+- ``flags``: rule checks, bad and good (4+ colors is the one theme that predicts losses beyond the
+  outcome model; the rest explain what the scores already price in);
+- ``key_cards``: the three best and three worst cards by their ridge win-rate contribution
+  (``card_value.json``), with a reason where a rule explains it.
+
+For a pair, ``p_a`` = P(A is the better deck) from the difference in predicted win rate, and the call is
+"close" when that is within 0.4-0.6.
+
+Percentile references are built once from finished 17Lands runs (``data/derived/judge_ref.json``).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from collections import Counter
+
+import numpy as np
+
+from cubebot import config
+from cubebot import deckfeatures as dfx
+
+REF_PATH = config.DERIVED_DIR / "judge_ref.json"
+ATTRS = {
+    "mana": ["castability", "fixers", "no_color_screw"],
+    "curve": ["on_curve", "mana_by_t4"],
+    "interaction": ["interaction"],
+    "plan": ["finishers", "threats"],
+    "cohesion": ["balance", "lane_focus"],
+}
+PAIR_SCALE = 0.03  # win-rate difference giving ~73% P(better): clear-pair AUC of the outcome model
+CLOSE = (0.4, 0.6)
+GOLDFISH_GAMES = 600
+
+
+class Judge:
+    def __init__(self, ctx=None, om=None):
+        from cubebot.__main__ import _raw_17l
+        from cubebot.evaluators.context import load_or_build
+        from cubebot.evaluators.outcome import OutcomeModel
+
+        self.ctx = ctx or load_or_build(_raw_17l("game"))
+        self.om = om or OutcomeModel.load()
+        cv = json.loads((config.DERIVED_DIR / "card_value.json").read_text(encoding="utf-8"))
+        self.value = {c["card"]: c["contribution_pts"] for c in cv["all_cards"]}
+        self.needs = json.loads((config.DERIVED_DIR / "needs.json").read_text(encoding="utf-8"))
+        self.ref = json.loads(REF_PATH.read_text(encoding="utf-8")) if REF_PATH.exists() else None
+
+    # ------------------------------------------------------------ measurements
+
+    def raw(self, deck: dict[str, int]) -> dict:
+        from cubebot.evaluators import goldfish as GF
+        from cubebot.evaluators.outcome import HIGH_SKILL, deck_features, feature_names
+        from cubebot.needs import _main_lane, deck_counts, lane_class
+
+        ctx = self.ctx
+        names = feature_names(len(ctx.lane_names))
+        x = deck_features(deck, ctx, HIGH_SKILL)
+        f = lambda k: float(x[names.index(k)])  # noqa: E731
+        g = GF.goldfish(deck, ctx.facts, GOLDFISH_GAMES)
+        mana = dfx.mana_report(deck, ctx.facts)
+        lane = _main_lane(deck, ctx)
+        cnt = deck_counts(deck, ctx.facts, mana.colors or None, ctx.roles.get(lane, {}))
+        threats = sum(k for n, k in deck.items() if n in ctx.facts and not ctx.facts[n].is_land
+                      and ("Creature" in ctx.facts[n].types or "Planeswalker" in ctx.facts[n].types))
+        lands = sum(k * (1.0 if n in dfx.BASIC_COLOR else ctx.facts[n].land_share if n in ctx.facts else 0.0) for n, k in deck.items())
+        return {
+            "castability": -f("castability_shortfall"), "fixers": f("fixers"), "no_color_screw": -g.color_screw,
+            "on_curve": g.on_curve, "mana_by_t4": g.mana_by_t4, "interaction": f("interaction"),
+            "finishers": f("finishers"), "threats": float(threats), "balance": f("main_balance"),
+            "lane_focus": f("lane_focus"),
+            # context, not scored
+            "shortfall": mana.shortfall, "colors": mana.colors, "splash": mana.splash_colors, "lands": lands,
+            "lane": lane, "cls": lane_class(lane), "synergy": ctx.lane_class.get(lane) == "synergy",
+            "counts": dict(cnt), "win_rate": float(self.om.predict(x[None, :])[0]),
+        }
+
+    def _pct(self, cls: str, feat: str, v: float) -> float:
+        ref = (self.ref or {}).get(cls) or {}
+        if len(ref.get(feat) or []) < 100:  # thin class: compare with every skilled deck
+            ref = (self.ref or {}).get("all") or {}
+        arr = ref.get(feat)
+        if not arr:
+            return 0.5
+        return float(np.searchsorted(np.asarray(arr), v, side="right") / len(arr))
+
+    def scores(self, r: dict) -> dict[str, int]:
+        out = {}
+        for attr, feats in ATTRS.items():
+            p = np.mean([self._pct(r["cls"], ft, r[ft]) for ft in feats])
+            out[attr] = int(min(5, max(1, math.ceil(p * 5)))) if p > 0 else 1
+        return out
+
+    # ------------------------------------------------------------ the take
+
+    def judge_deck(self, deck: dict[str, int], sideboard: dict[str, int] | None = None) -> dict:
+        """``deck``: maindeck name -> count, basics included. ``sideboard`` is accepted for callers that
+        have it; the judgment is about the maindeck."""
+        from cubebot.theme_checks import checks
+
+        r = self.raw(deck)
+        sc = self.scores(r)
+        c = r["counts"]
+        notes = {
+            "mana": f"{r['lands']:.0f} lands, {r['fixers']:.0f} fixers, {len(r['colors'])} colors"
+                    + (f", splash {r['splash']}" if r["splash"] else "") + f", shortfall {r['shortfall']:.2f}",
+            "curve": f"{c.get('drop1', 0)}/{c.get('drop2', 0)}/{c.get('drop3', 0)} one/two/three-drops, "
+                     f"on curve {r['on_curve']:.0%} of turns",
+            "interaction": f"{r['interaction']:.0f} interaction",
+            "plan": f"{r['finishers']:.0f} finishers, {r['threats']:.0f} creatures/planeswalkers",
+            "cohesion": f"{r['cls']} deck, lane focus {r['lane_focus']:.2f}"
+                        + (f", enabler/payoff balance {r['balance']:.2f}" if r["synergy"] else ""),
+        }
+        flags = self._flags(deck, r, checks(deck, self.ctx.facts))
+        return {"win_rate": round(r["win_rate"], 4), "scores": sc, "score_notes": notes, "flags": flags,
+                "key_cards": self._key_cards(deck)}
+
+    def _flags(self, deck, r, chk) -> list[dict]:
+        tgt = self.needs["targets"].get(r["cls"], {})
+        c = r["counts"]
+        fl = []
+        if len(r["colors"]) >= 4:
+            fl.append({"id": "four_plus_colors", "sev": "bad",
+                       "text": f"{len(r['colors'])}-color mana base ({r['colors']}): ~2.5 pts worse than its cards suggest"})
+        if r["shortfall"] > 0.15:
+            fl.append({"id": "castability", "sev": "bad", "text": f"castability shortfall {r['shortfall']:.2f} (too few sources)"})
+        for k, label in (("drop1", "one-drops"), ("drop2", "two-drops"), ("drop3", "three-drops")):
+            t = tgt.get(k)
+            if t and c.get(k, 0) <= t - 3:
+                fl.append({"id": f"curve_gap_{k[-1]}", "sev": "bad",
+                           "text": f"only {c.get(k, 0)} {label} (winning {r['cls']} decks: ~{t:.0f})"})
+        if chk["draw7_unsupported"]:
+            fl.append({"id": "draw7_unsupported", "sev": "bad", "text": "draw-sevens without enough cheap cards to empty the hand"})
+        if chk["reanimation_without_targets"]:
+            fl.append({"id": "reanimation_no_targets", "sev": "bad", "text": "reanimation with fewer than 2 targets"})
+        if r["cls"] == "control" and r["finishers"] == 0:
+            fl.append({"id": "control_no_finisher", "sev": "bad", "text": "control deck with no finisher"})
+        if r["shortfall"] <= 0.02 and len(r["colors"]) <= 3 and r["no_color_screw"] >= -0.01:
+            fl.append({"id": "strong_mana", "sev": "good", "text": "clean mana: every spell castable on curve"})
+        if r["synergy"] and c.get("enabler", 0) >= 2 and c.get("payoff", 0) >= 2:
+            fl.append({"id": "on_plan_payoffs", "sev": "good",
+                       "text": f"on-plan: {c.get('enabler', 0)} enablers and {c.get('payoff', 0)} payoffs"})
+        if self._pct(r["cls"], "interaction", r["interaction"]) >= 0.8:
+            fl.append({"id": "deep_interaction", "sev": "good", "text": f"lots of interaction ({r['interaction']:.0f})"})
+        return fl
+
+    def _key_cards(self, deck: dict[str, int]) -> list[dict]:
+        from cubebot.theme_checks import DRAW7
+
+        vals = [(n, self.value[n]) for n in deck if n in self.value and n not in dfx.BASIC_COLOR]
+        vals.sort(key=lambda x: -x[1])
+        pick = [v for v in vals[:3] if v[1] > 0] + [v for v in vals[::-1][:3] if v[1] < 0]
+        out = []
+        for n, pts in pick:
+            f = self.ctx.facts.get(n)
+            why = ""
+            if n in DRAW7:
+                why = "draw-7s lose in this cube unless the deck empties its hand"
+            elif "Talisman" in n or (f and not f.is_land and f.produces and f.cmc == 2 and "Artifact" in f.types):
+                why = "2-mana rocks underperform here"
+            elif f and f.is_land and pts < 0:
+                why = "drafted early, adds little"
+            elif pts >= 0.5:
+                why = "one of the cube's strongest cards"
+            out.append({"name": n, "pts": round(pts, 2), "why": why})
+        return out
+
+    def judge_pair(self, a: dict[str, int], b: dict[str, int], sb_a=None, sb_b=None) -> dict:
+        ja, jb = self.judge_deck(a, sb_a), self.judge_deck(b, sb_b)
+        d = ja["win_rate"] - jb["win_rate"]
+        p_a = 1.0 / (1.0 + math.exp(-d / PAIR_SCALE * 1.0))
+        call = "close" if CLOSE[0] <= p_a <= CLOSE[1] else ("A" if p_a > 0.5 else "B")
+        better, worse = (ja, jb) if d >= 0 else (jb, ja)
+        diffs = sorted(((better["scores"][k] - worse["scores"][k], k) for k in ATTRS), reverse=True)
+        reason = ", ".join(k for v, k in diffs if v > 0)[:60]
+        bad = [f["text"].split(":")[0].split(" (")[0] for f in worse["flags"] if f["sev"] == "bad"][:1]
+        side = "A" if d >= 0 else "B"
+        summary = (f"{side} predicted {abs(d) * 100:.1f} pts better" + (f"; better {reason}" if reason else "")
+                   + (f"; other deck: {bad[0]}" if bad else ""))
+        if call == "close":
+            summary = f"within {abs(d) * 100:.1f} pts: " + summary
+        return {"call": call, "p_a": round(p_a, 3), "summary": summary, "a": ja, "b": jb}
+
+
+def build_ref(judge: Judge | None = None, min_skill: float = 0.60, log=print) -> dict:
+    """Feature distributions (sorted) per archetype class over 17Lands runs of 60%+ drafters."""
+    from cubebot.decks import read_jsonl
+
+    judge = judge or Judge()
+    runs = []
+    for r in read_jsonl(config.DERIVED_DIR / "runs_17lands.jsonl"):
+        try:
+            if float(r.get("skill") or 0) >= min_skill:
+                runs.append(r)
+        except ValueError:
+            continue
+    feats = [f for fs in ATTRS.values() for f in fs]
+    by_cls: dict[str, dict[str, list]] = {}
+    for i, r in enumerate(runs):
+        x = judge.raw(r["maindeck"])
+        for key in (x["cls"], "all"):
+            d = by_cls.setdefault(key, {f: [] for f in feats})
+            for f in feats:
+                d[f].append(round(float(x[f]), 4))
+        if i % 500 == 0:
+            log(f"  judge reference: {i}/{len(runs)} decks")
+    ref = {k: {f: sorted(v) for f, v in d.items()} for k, d in by_cls.items()}
+    ref["_meta"] = {"decks": len(runs), "min_skill": min_skill,
+                    "per_class": {k: len(next(iter(d.values()))) for k, d in by_cls.items()}}
+    REF_PATH.write_text(json.dumps(ref), encoding="utf-8")
+    judge.ref = ref
+    return ref
+
+
+def judge_batch(batch: dict, truth: dict, judge: Judge | None = None) -> dict:
+    """Add a ``judge`` block to every item of a labeling batch in place (ids and order unchanged).
+    Decks come from the truth file's run keys (17Lands finished runs)."""
+    from cubebot.decks import read_jsonl
+
+    judge = judge or Judge()
+    runs = {r["key"]: r for r in read_jsonl(config.DERIVED_DIR / "runs_17lands.jsonl")}
+    for it in batch["items"]:
+        t = truth["items"][it["id"]]
+        a, b = runs[t["a"]["key"]], runs[t["b"]["key"]]
+        it["judge"] = judge.judge_pair(a["maindeck"], b["maindeck"], a.get("sideboard"), b.get("sideboard"))
+    return batch
