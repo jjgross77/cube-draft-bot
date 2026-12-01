@@ -307,7 +307,8 @@ class Reviewer:
         out["colors"] = {"score": cv, "note": (
             f"{label}{' with a ' + m['splash_colors'] + ' splash' if m['splash_colors'] else ''} ({m['colors'] or '-'}). "
             f"17Lands {bucket.replace('+splash', ' + splash')}-color decks win {wr.get(bucket, 0) * 100:.1f}% of games"
-            f" (best: {best.replace('+splash', ' + splash')}, {wr.get(best, 0) * 100:.1f}%)." if bucket in wr
+            + (f" (best: {best.replace('+splash', ' + splash')}, {wr.get(best, 0) * 100:.1f}%)." if best != bucket else ".")
+            if bucket in wr
             else f"{label}{' with a ' + m['splash_colors'] + ' splash' if m['splash_colors'] else ''}. Few 17Lands decks look like this.")}
 
         # focus and synergy
@@ -327,26 +328,39 @@ class Reviewer:
     # -- swaps
 
     def swap_candidates(self, main: dict[str, int], side: dict[str, int]) -> list[tuple[str, str | None, str | None]]:
-        """(label, card out, card in): one-for-one swaps, land-count changes and basic changes."""
+        """(label, card out, card in): one-for-one swaps, land-count changes and basic changes.
+
+        Kept only when the land count stays within what 6-7 win decks play and an incoming spell is castable
+        (each of its colors has at least 75% of the Karsten source target after the swap)."""
         facts = self.ctx.facts
+        share = lambda n: 1.0 if n in BASICS else facts[n].land_share if n in facts else 0.0  # noqa: E731
         outs = [n for n in main if main[n] > 0]
         ins = [n for n in side if side[n] > 0 and n not in BASICS]
         colors = dfx.mana_report(main, facts).colors or "WUBRG"
         basics_in = [BASIC_FOR[c] for c in colors]
-        lands = sum(c * (1.0 if n in BASICS else facts[n].land_share if n in facts else 0.0) for n, c in main.items())
+        lands = sum(c * share(n) for n, c in main.items())
         lo, hi = self._win("lands", "win_p10") or 15.5, self._win("lands", "win_p90") or 17.5
-        more_ok, fewer_ok = lands + 1 <= hi + 0.01, lands - 1 >= lo - 0.01
+
+        def ok(o, i):
+            after = lands - share(o) + share(i)
+            if after != lands and not (lo - 0.01 <= after <= hi + 0.01):
+                return False
+            f = facts.get(i)
+            if f is None or f.is_land or not f.pips:
+                return True
+            src = dfx.mana_report(self._apply(main, o, i), facts).sources
+            return all(src.get(c, 0.0) >= 0.75 * dfx.source_target(p, f.cmc) for c, p in f.pips.items())
+
         cands = []
         for o in outs:
             for i in ins:
-                cands.append(("swap", o, i))
-            if o not in BASICS and more_ok and not (o in facts and facts[o].is_land):
+                if ok(o, i):
+                    cands.append(("land-" if o in BASICS and share(i) < 1 else "swap", o, i))
+            if o not in BASICS and share(o) < 1:
                 for b in basics_in:  # one more land
-                    cands.append(("land+", o, b))
+                    if ok(o, b):
+                        cands.append(("land+", o, b))
         for b in [n for n in outs if n in BASICS]:
-            for i in ins:  # one fewer land (a land for a land keeps the count)
-                if fewer_ok or (i in facts and facts[i].land_share >= 1):
-                    cands.append(("land-", b, i))
             for b2 in basics_in:
                 if b2 != b:
                     cands.append(("basics", b, b2))

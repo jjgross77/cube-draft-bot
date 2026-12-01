@@ -154,3 +154,11 @@ def test_incomplete_deck_gets_no_grade(reviewer):
     r = reviewer.review({"Bolt": 1, "Guide": 2, "Mountain": 16}, {})
     assert r["overall"]["grade"] == "?"
     assert any("19 cards" in w for w in r["warnings"])
+
+
+def test_off_color_cards_are_not_suggested(reviewer):
+    main = {"Bolt": 2, "Guide": 4, "Ogre": 4, "Filler": 6, "Dragon": 2, "Shock": 5, "Mountain": 17}
+    cands = reviewer.swap_candidates(main, {"Counter": 3, "Taiga": 1})
+    assert not any(i == "Counter" for _, _, i in cands)
+    assert all(15 <= sum(c for n, c in reviewer._apply(main, o, i).items() if n in ("Mountain", "Forest", "Island", "Taiga")) <= 18
+               for _, o, i in cands)

@@ -62,8 +62,9 @@ def card_entries(ctx, extra_facts: dict) -> dict:
     return out
 
 
-def arena_facts(oracle_path: Path, known: set[str]) -> dict:
-    """Facts for Arena cards the context doesn't have (newer cards), from the oracle bulk file."""
+def arena_facts(oracle_path: Path, known: set[str], also: set[str] = frozenset()) -> dict:
+    """Facts for Arena cards the context doesn't have (newer cards), plus the paper cards named in ``also``
+    (the target cubes' lists), from the oracle bulk file."""
     import gzip
 
     with gzip.open(oracle_path, "rt", encoding="utf-8") as f:
@@ -71,9 +72,11 @@ def arena_facts(oracle_path: Path, known: set[str]) -> dict:
     cards = json.loads(text) if text.lstrip().startswith("[") else [json.loads(x) for x in text.splitlines() if x.strip()]
     out = {}
     for c in cards:
-        if c.get("layout") in ("art_series", "token", "double_faced_token", "emblem") or "arena" not in (c.get("games") or []):
+        if c.get("layout") in ("art_series", "token", "double_faced_token", "emblem"):
             continue
         name = c["name"].split(" // ")[0] if " // " in c["name"] else c["name"]
+        if "arena" not in (c.get("games") or []) and name not in also and c["name"] not in also:
+            continue
         if name in known or name in out:
             continue
         out[name] = dfx.from_scryfall(name, c)
@@ -154,7 +157,8 @@ def export(out_dir: Path = OUT, game_path: Path | None = None, log=print) -> Pat
     ctx = context.load_or_build(game_path, log)
     om = OutcomeModel.load()
     oracle = cf.download_oracle_cards(config.RAW_DIR / "scryfall")
-    extra = arena_facts(oracle, set(ctx.facts))
+    cubes = cube_lists()
+    extra = arena_facts(oracle, set(ctx.facts), {n.split(" // ")[0] for c in cubes.values() for n in c["cards"]})
     log(f"review bundle: {len(ctx.facts)} context cards + {len(extra)} other Arena cards")
     cards = {"cards": card_entries(ctx, extra)}
     model = {**trees.export(om.model), "feature_names": om.names}
@@ -165,7 +169,7 @@ def export(out_dir: Path = OUT, game_path: Path | None = None, log=print) -> Pat
         "roles": {str(k): v for k, v in ctx.roles.items()},
         "enabler_target": {str(k): v for k, v in ctx.enabler_target.items()},
         "default_power": ctx.default_power,
-        "cubes": cube_lists(),
+        "cubes": cubes,
         "reference": {},
     }
     rv = Reviewer.from_json(json.dumps(cards), json.dumps(model), json.dumps(meta))
