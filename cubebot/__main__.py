@@ -17,6 +17,7 @@
     python -m cubebot card-features       # Scryfall oracle data, tags, text embeddings
     python -m cubebot lanes               # archetype lanes across both cubes + report
     python -m cubebot model-data          # pick datasets with seat history for our draft model
+    python -m cubebot card-images         # CDN image URLs for labeling/viewer pages (labeling/card_images.json)
     python -m cubebot train-model         # train + evaluate our draft model vs Cube Cobra's
     python -m cubebot lane-roles          # enabler/payoff balance, interaction, finishers, mana, fixing
     python -m cubebot train-outcome       # deck -> win rate model + held-out evaluation
@@ -520,6 +521,12 @@ def cmd_unseen_cards(args: argparse.Namespace) -> None:
     print(json.dumps({k: v for k, v in res.items() if k != "held_out_cards"}, indent=1))
 
 
+def cmd_card_images(args: argparse.Namespace) -> None:
+    from cubebot import cardimages
+
+    cardimages.run()
+
+
 def cmd_train_model(args: argparse.Namespace) -> None:
     from cubebot.draftmodel.run import OUT, run
 
@@ -670,6 +677,7 @@ def main(argv: list[str] | None = None) -> None:
         ("lanes", cmd_lanes),
         ("model-data", cmd_model_data),
         ("train-model", cmd_train_model),
+        ("card-images", cmd_card_images),
         ("unseen-cards", cmd_unseen_cards),
         ("model-report", cmd_model_report),
         ("lane-roles", cmd_lane_roles),
