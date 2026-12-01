@@ -69,3 +69,16 @@ def test_skill_bucket_rounding():
 def test_field_size_limit_fits_c_long():
     import csv
     assert csv.field_size_limit() <= 2**31 - 1
+
+
+def test_omenpaths_alias_shares_key_with_paper_card():
+    from cubebot import cards
+    from cubebot.draftmodel.data import Vocab
+
+    assert cards.normalize("Goben, Gene-Splice Savant") == cards.normalize("Norman Osborn")
+    assert cards.normalize("Ademi of the Silkchutes") == cards.normalize("Spectacular Spider-Man")
+    assert cards.overlap(["Goben, Gene-Splice Savant"], ["Norman Osborn // Green Goblin"])["shared"] == 1
+    v = Vocab(["Goben, Gene-Splice Savant", "Norman Osborn // Green Goblin", "Black Lotus"])
+    assert v.names == ["<pad>", "Black Lotus", "Norman Osborn // Green Goblin"]
+    a = v.get("Norman Osborn // Green Goblin")
+    assert v.get("Goben, Gene-Splice Savant") == a and v.add("Goben, Gene-Splice Savant") == a
