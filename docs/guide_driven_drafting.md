@@ -60,3 +60,23 @@ so everything over archetypes is permutation-invariant (shared weights, sum or a
 
 Success means guide-sheet contested on Synergy clearly above 0.378, ideally approaching the fine-tuned 0.504,
 with Arena and LSV within noise.
+
+## Results (2026-12-01)
+
+Three attempts to put the cube sheet inside the pick model all came out null on held-out Synergy, where neither model saw Synergy picks in training:
+
+| Run | Contested, no sheet | Contested, guide sheet |
+|---|---|---|
+| Sheet synergy term (PR #34) | .408 | .408 |
+| Plus offset dropout 0.5 and an auxiliary archetype loss | .406 | .406 |
+| Sheet anchors as enabler/payoff needs in pods (PR #42) | no pod effect (+0.05 ± 0.04) | |
+
+The term's within-pack spread collapsed to about 0.01 logits against about 2.2 for the full score. Pool, history, content and the pair scorer already explain picks, so an archetype layer read from text added nothing the model could use.
+
+What actually closed the Synergy gap:
+- training on Synergy picks: .567 / .520 (v2);
+- drafting Synergy with the Cube Cobra cube context (PR #45).
+
+For a new cube with no picks, the baseline is the base model plus content-only card vectors.
+
+Sheets remain useful for people: archetype definitions in the deck judge and the review tool, plus guide notes. A future model attempt should replace the learned lane head with the sheet's archetypes, rather than add a side term next to it, and only once picks from a second guided cube exist.
