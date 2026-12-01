@@ -383,52 +383,52 @@ By drafter skill bucket (contested top1, Cube Cobra → ours):
 
 ## Card value vs. pick priority (Arena)
 
-**Contribution** is a card's effect on its deck's game win rate, in points. It comes from one ridge regression of game win rate on every card in the maindeck at once, plus drafter skill and number of colors (29,260 finished runs, 539 cards in 30+ decks, weighted by games). Because all cards are fitted together, each number is what the card adds over the rest of the deck. The ridge penalty (alpha 3000, chosen by held-out fit) shrinks cards with little data toward 0. Brackets are 90% bootstrap intervals (40 resamples of decks). **Take rate** = how often 0.60+ drafters took the card when it was in their pack. **ATA** = its average pick number when taken (1-45 over the draft). Caveat: contribution measures win rate in the decks it ended up in. A card that pulls drafters into a weak deck, or that only gets played in bad decks, looks worse than it is in a good deck.
+**Contribution** is a card's effect on its deck's game win rate, in points. It comes from one ridge regression of game win rate on every card in the maindeck at once, plus drafter skill and number of colors (29,260 finished runs, 539 cards in 30+ decks, weighted by games). Because all cards are fitted together, each number is what the card adds over the rest of the deck. The ridge penalty (alpha 3000, chosen by held-out fit) shrinks cards with little data toward 0. Brackets are 90% bootstrap intervals (40 resamples of decks). **Take rate** = how often 0.60+ drafters took the card when it was in their pack. **ATA** = its average pick number within the pack when taken (1-15). Caveat: contribution measures win rate in the decks it ended up in. A card that pulls drafters into a weak deck, or that only gets played in bad decks, looks worse than it is in a good deck.
 
 ### First-pick tier list by contribution (top 40)
 
 | # | Card | Contribution, pts [90% CI] | Take rate (0.60+) | ATA | Decks |
 |---|---|---|---|---|---|
-| 1 | Black Lotus ★ | +1.46 [+1.25, +1.72] | 99% | 22.18 | 2,523 |
-| 2 | Time Walk ★ | +1.44 [+1.18, +1.78] | 86% | 22.63 | 2,375 |
-| 3 | Ancestral Recall ★ | +1.40 [+1.10, +1.60] | 84% | 22.2 | 2,447 |
-| 4 | Ajani, Nacatl Pariah | +1.19 [+0.97, +1.44] | 53% | 19.93 | 3,142 |
-| 5 | Broadside Bombardiers | +1.04 [+0.76, +1.31] | 59% | 19.29 | 3,533 |
-| 6 | Mox Ruby ★ | +1.02 [+0.80, +1.27] | 98% | 21.27 | 2,621 |
-| 7 | Ocelot Pride | +0.87 [+0.66, +1.14] | 46% | 20.01 | 2,990 |
-| 8 | Parallax Wave | +0.85 [+0.60, +1.13] | 39% | 18.93 | 3,479 |
-| 9 | Phelia, Exuberant Shepherd | +0.80 [+0.56, +1.00] | 41% | 19.38 | 3,365 |
-| 10 | Phlage, Titan of Fire's Fury | +0.79 [+0.52, +1.05] | 35% | 20.21 | 3,060 |
-| 11 | Oko, Thief of Crowns ★ | +0.78 [+0.59, +1.05] | 26% | 20.09 | 2,003 |
-| 12 | Mox Pearl ★ | +0.76 [+0.47, +0.97] | 96% | 21.49 | 2,618 |
-| 13 | Karakas | +0.75 [+0.56, +1.01] | 54% | 18.43 | 3,347 |
-| 14 | Sol Ring ★ | +0.75 [+0.48, +1.08] | 96% | 21.39 | 2,498 |
-| 15 | Lightning Bolt | +0.71 [+0.48, +1.01] | 39% | 19.45 | 3,112 |
-| 16 | Mox Emerald ★ | +0.69 [+0.46, +0.97] | 92% | 21.11 | 2,687 |
-| 17 | Ragavan, Nimble Pilferer ★ | +0.67 [+0.40, +0.91] | 50% | 20.6 | 2,884 |
-| 18 | Luminarch Aspirant | +0.66 [+0.38, +0.83] | 27% | 19.73 | 3,078 |
-| 19 | Fable of the Mirror-Breaker | +0.63 [+0.38, +1.07] | 46% | 18.42 | 3,174 |
-| 20 | Guide of Souls | +0.62 [+0.40, +0.85] | 40% | 19.4 | 3,344 |
-| 21 | Comet, Stellar Pup | +0.60 [+0.39, +0.87] | 51% | 19.63 | 3,332 |
-| 22 | Mother of Runes | +0.59 [+0.21, +0.90] | 31% | 20.3 | 3,163 |
-| 23 | Mox Jet ★ | +0.57 [+0.36, +0.86] | 94% | 21.92 | 2,550 |
-| 24 | Mox Sapphire ★ | +0.57 [+0.22, +0.83] | 95% | 21.93 | 2,537 |
-| 25 | Laelia, the Blade Reforged | +0.56 [+0.28, +0.84] | 35% | 19.59 | 3,156 |
-| 26 | Screaming Nemesis | +0.56 [+0.34, +0.81] | 20% | 20.52 | 2,287 |
-| 27 | Swords to Plowshares | +0.55 [+0.24, +0.73] | 51% | 18.63 | 3,064 |
-| 28 | Fury | +0.54 [+0.25, +0.80] | 41% | 19.1 | 2,986 |
-| 29 | Barrowgoyf | +0.52 [+0.26, +0.66] | 26% | 17.95 | 2,313 |
-| 30 | Gut, True Soul Zealot | +0.50 [+0.21, +0.84] | 43% | 19.73 | 3,483 |
-| 31 | Inti, Seneschal of the Sun | +0.50 [+0.27, +0.78] | 23% | 20.48 | 2,927 |
-| 32 | Sanguine Evangelist | +0.50 [+0.20, +0.71] | 25% | 20.62 | 3,090 |
-| 33 | Remand | +0.48 [+0.34, +0.74] | 25% | 18.46 | 2,485 |
-| 34 | Fractured Identity | +0.47 [+0.22, +0.69] | 26% | 19.44 | 2,329 |
-| 35 | Pyrogoyf | +0.47 [+0.19, +0.61] | 51% | 18.24 | 3,535 |
-| 36 | Sunbillow Verge | +0.47 [+0.23, +0.70] | 19% | 21.85 | 2,883 |
-| 37 | Adeline, Resplendent Cathar | +0.46 [+0.17, +0.66] | 24% | 20.73 | 2,770 |
-| 38 | Emperor of Bones | +0.46 [+0.22, +0.75] | 18% | 19.16 | 2,195 |
-| 39 | Goblin Bombardment | +0.45 [+0.21, +0.78] | 20% | 23.05 | 2,086 |
-| 40 | Makdee and Itla, Skysnarers | +0.45 [+0.16, +0.67] | 20% | 20.26 | 2,599 |
+| 1 | Black Lotus ★ | +1.46 [+1.25, +1.72] | 99% | 1.06 | 2,523 |
+| 2 | Time Walk ★ | +1.44 [+1.18, +1.78] | 86% | 1.23 | 2,375 |
+| 3 | Ancestral Recall ★ | +1.40 [+1.10, +1.60] | 84% | 1.32 | 2,447 |
+| 4 | Ajani, Nacatl Pariah | +1.19 [+0.97, +1.44] | 53% | 3.26 | 3,142 |
+| 5 | Broadside Bombardiers | +1.04 [+0.76, +1.31] | 59% | 3.14 | 3,533 |
+| 6 | Mox Ruby ★ | +1.02 [+0.80, +1.27] | 98% | 1.26 | 2,621 |
+| 7 | Ocelot Pride | +0.87 [+0.66, +1.14] | 46% | 3.63 | 2,990 |
+| 8 | Parallax Wave | +0.85 [+0.60, +1.13] | 39% | 4.73 | 3,479 |
+| 9 | Phelia, Exuberant Shepherd | +0.80 [+0.56, +1.00] | 41% | 4.39 | 3,365 |
+| 10 | Phlage, Titan of Fire's Fury | +0.79 [+0.52, +1.05] | 35% | 4.64 | 3,060 |
+| 11 | Oko, Thief of Crowns ★ | +0.78 [+0.59, +1.05] | 26% | 3.97 | 2,003 |
+| 12 | Mox Pearl ★ | +0.76 [+0.47, +0.97] | 96% | 1.25 | 2,618 |
+| 13 | Karakas | +0.75 [+0.56, +1.01] | 54% | 3.39 | 3,347 |
+| 14 | Sol Ring ★ | +0.75 [+0.48, +1.08] | 96% | 1.19 | 2,498 |
+| 15 | Lightning Bolt | +0.71 [+0.48, +1.01] | 39% | 4.06 | 3,112 |
+| 16 | Mox Emerald ★ | +0.69 [+0.46, +0.97] | 92% | 1.27 | 2,687 |
+| 17 | Ragavan, Nimble Pilferer ★ | +0.67 [+0.40, +0.91] | 50% | 2.88 | 2,884 |
+| 18 | Luminarch Aspirant | +0.66 [+0.38, +0.83] | 27% | 5.78 | 3,078 |
+| 19 | Fable of the Mirror-Breaker | +0.63 [+0.38, +1.07] | 46% | 3.6 | 3,174 |
+| 20 | Guide of Souls | +0.62 [+0.40, +0.85] | 40% | 4.44 | 3,344 |
+| 21 | Comet, Stellar Pup | +0.60 [+0.39, +0.87] | 51% | 3.57 | 3,332 |
+| 22 | Mother of Runes | +0.59 [+0.21, +0.90] | 31% | 5.35 | 3,163 |
+| 23 | Mox Jet ★ | +0.57 [+0.36, +0.86] | 94% | 1.22 | 2,550 |
+| 24 | Mox Sapphire ★ | +0.57 [+0.22, +0.83] | 95% | 1.23 | 2,537 |
+| 25 | Laelia, the Blade Reforged | +0.56 [+0.28, +0.84] | 35% | 4.98 | 3,156 |
+| 26 | Screaming Nemesis | +0.56 [+0.34, +0.81] | 20% | 6.77 | 2,287 |
+| 27 | Swords to Plowshares | +0.55 [+0.24, +0.73] | 51% | 3.18 | 3,064 |
+| 28 | Fury | +0.54 [+0.25, +0.80] | 41% | 4.23 | 2,986 |
+| 29 | Barrowgoyf | +0.52 [+0.26, +0.66] | 26% | 5.07 | 2,313 |
+| 30 | Gut, True Soul Zealot | +0.50 [+0.21, +0.84] | 43% | 4.46 | 3,483 |
+| 31 | Inti, Seneschal of the Sun | +0.50 [+0.27, +0.78] | 23% | 6.31 | 2,927 |
+| 32 | Sanguine Evangelist | +0.50 [+0.20, +0.71] | 25% | 6.91 | 3,090 |
+| 33 | Remand | +0.48 [+0.34, +0.74] | 25% | 4.99 | 2,485 |
+| 34 | Fractured Identity | +0.47 [+0.22, +0.69] | 26% | 4.64 | 2,329 |
+| 35 | Pyrogoyf | +0.47 [+0.19, +0.61] | 51% | 3.85 | 3,535 |
+| 36 | Sunbillow Verge | +0.47 [+0.23, +0.70] | 19% | 8.27 | 2,883 |
+| 37 | Adeline, Resplendent Cathar | +0.46 [+0.17, +0.66] | 24% | 6.32 | 2,770 |
+| 38 | Emperor of Bones | +0.46 [+0.22, +0.75] | 18% | 6.09 | 2,195 |
+| 39 | Goblin Bombardment | +0.45 [+0.21, +0.78] | 20% | 8.28 | 2,086 |
+| 40 | Makdee and Itla, Skysnarers | +0.45 [+0.16, +0.67] | 20% | 6.83 | 2,599 |
 
 ★ = iconic card (Power, Jitte, Skullclamp, Jace, etc.).
 
@@ -436,41 +436,41 @@ By drafter skill bucket (contested top1, Cube Cobra → ours):
 
 | Card | Contribution, pts [90% CI] | Take rate | ATA | Decks |
 |---|---|---|---|---|
-| Black Lotus | +1.46 [+1.25, +1.72] | 99% | 22.18 | 2,523 |
-| Time Walk | +1.44 [+1.18, +1.78] | 86% | 22.63 | 2,375 |
-| Ancestral Recall | +1.40 [+1.10, +1.60] | 84% | 22.2 | 2,447 |
-| Mox Ruby | +1.02 [+0.80, +1.27] | 98% | 21.27 | 2,621 |
-| Oko, Thief of Crowns | +0.78 [+0.59, +1.05] | 26% | 20.09 | 2,003 |
-| Mox Pearl | +0.76 [+0.47, +0.97] | 96% | 21.49 | 2,618 |
-| Sol Ring | +0.75 [+0.48, +1.08] | 96% | 21.39 | 2,498 |
-| Mox Emerald | +0.69 [+0.46, +0.97] | 92% | 21.11 | 2,687 |
-| Ragavan, Nimble Pilferer | +0.67 [+0.40, +0.91] | 50% | 20.6 | 2,884 |
-| Mox Jet | +0.57 [+0.36, +0.86] | 94% | 21.92 | 2,550 |
-| Mox Sapphire | +0.57 [+0.22, +0.83] | 95% | 21.93 | 2,537 |
-| Mana Crypt | +0.39 [+0.07, +0.61] | 90% | 21.87 | 2,668 |
-| Tolarian Academy | +0.33 [+0.16, +0.57] | 25% | 19.8 | 2,067 |
-| Force of Will | +0.32 [+0.01, +0.56] | 35% | 18.02 | 2,188 |
-| Demonic Tutor | +0.21 [-0.09, +0.46] | 29% | 18.51 | 1,954 |
-| Strip Mine | +0.19 [-0.03, +0.44] | 32% | 19.11 | 2,446 |
-| Gaea's Cradle | +0.08 [-0.22, +0.30] | 10% | 21.81 | 1,129 |
-| Jace, the Mind Sculptor | -0.00 [-0.21, +0.21] | 14% | 20.25 | 1,514 |
-| Tinker | -0.03 [-0.30, +0.25] | 21% | 19.64 | 1,745 |
-| Wrenn and Six | -0.05 [-0.27, +0.13] | 13% | 23.39 | 1,319 |
-| Emrakul, the Aeons Torn | -0.07 [-0.37, +0.10] | 8% | 22.0 | 866 |
-| Craterhoof Behemoth | -0.10 [-0.29, +0.12] | 6% | 26.8 | 740 |
-| Sneak Attack | -0.12 [-0.32, +0.13] | 14% | 22.1 | 1,457 |
-| Mishra's Workshop | -0.14 [-0.36, +0.12] | 11% | 22.79 | 1,266 |
-| Library of Alexandria | -0.18 [-0.40, +0.09] | 35% | 18.59 | 2,445 |
-| Mana Vault | -0.20 [-0.38, +0.08] | 43% | 19.09 | 2,275 |
-| Show and Tell | -0.20 [-0.40, -0.09] | 7% | 23.79 | 835 |
-| Channel | -0.21 [-0.40, -0.03] | 8% | 24.26 | 835 |
-| Skullclamp | -0.22 [-0.46, +0.01] | 27% | 18.8 | 2,532 |
-| Natural Order | -0.24 [-0.46, -0.06] | 9% | 23.11 | 1,003 |
-| Umezawa's Jitte | -0.26 [-0.51, -0.04] | 16% | 21.35 | 1,910 |
-| Griselbrand | -0.29 [-0.49, -0.02] | 12% | 21.13 | 1,435 |
-| Timetwister | -0.29 [-0.51, -0.14] | 27% | 20.2 | 2,014 |
-| Recurring Nightmare | -0.32 [-0.53, -0.18] | 10% | 23.15 | 1,115 |
-| Yawgmoth's Will | -0.35 [-0.53, -0.16] | 7% | 23.98 | 772 |
+| Black Lotus | +1.46 [+1.25, +1.72] | 99% | 1.06 | 2,523 |
+| Time Walk | +1.44 [+1.18, +1.78] | 86% | 1.23 | 2,375 |
+| Ancestral Recall | +1.40 [+1.10, +1.60] | 84% | 1.32 | 2,447 |
+| Mox Ruby | +1.02 [+0.80, +1.27] | 98% | 1.26 | 2,621 |
+| Oko, Thief of Crowns | +0.78 [+0.59, +1.05] | 26% | 3.97 | 2,003 |
+| Mox Pearl | +0.76 [+0.47, +0.97] | 96% | 1.25 | 2,618 |
+| Sol Ring | +0.75 [+0.48, +1.08] | 96% | 1.19 | 2,498 |
+| Mox Emerald | +0.69 [+0.46, +0.97] | 92% | 1.27 | 2,687 |
+| Ragavan, Nimble Pilferer | +0.67 [+0.40, +0.91] | 50% | 2.88 | 2,884 |
+| Mox Jet | +0.57 [+0.36, +0.86] | 94% | 1.22 | 2,550 |
+| Mox Sapphire | +0.57 [+0.22, +0.83] | 95% | 1.23 | 2,537 |
+| Mana Crypt | +0.39 [+0.07, +0.61] | 90% | 1.38 | 2,668 |
+| Tolarian Academy | +0.33 [+0.16, +0.57] | 25% | 3.74 | 2,067 |
+| Force of Will | +0.32 [+0.01, +0.56] | 35% | 3.06 | 2,188 |
+| Demonic Tutor | +0.21 [-0.09, +0.46] | 29% | 3.19 | 1,954 |
+| Strip Mine | +0.19 [-0.03, +0.44] | 32% | 3.84 | 2,446 |
+| Gaea's Cradle | +0.08 [-0.22, +0.30] | 10% | 7.97 | 1,129 |
+| Jace, the Mind Sculptor | -0.00 [-0.21, +0.21] | 14% | 6.14 | 1,514 |
+| Tinker | -0.03 [-0.30, +0.25] | 21% | 4.31 | 1,745 |
+| Wrenn and Six | -0.05 [-0.27, +0.13] | 13% | 8.4 | 1,319 |
+| Emrakul, the Aeons Torn | -0.07 [-0.37, +0.10] | 8% | 8.09 | 866 |
+| Craterhoof Behemoth | -0.10 [-0.29, +0.12] | 6% | 10.96 | 740 |
+| Sneak Attack | -0.12 [-0.32, +0.13] | 14% | 6.13 | 1,457 |
+| Mishra's Workshop | -0.14 [-0.36, +0.12] | 11% | 7.81 | 1,266 |
+| Library of Alexandria | -0.18 [-0.40, +0.09] | 35% | 3.83 | 2,445 |
+| Mana Vault | -0.20 [-0.38, +0.08] | 43% | 2.34 | 2,275 |
+| Show and Tell | -0.20 [-0.40, -0.09] | 7% | 8.09 | 835 |
+| Channel | -0.21 [-0.40, -0.03] | 8% | 8.98 | 835 |
+| Skullclamp | -0.22 [-0.46, +0.01] | 27% | 4.94 | 2,532 |
+| Natural Order | -0.24 [-0.46, -0.06] | 9% | 7.72 | 1,003 |
+| Umezawa's Jitte | -0.26 [-0.51, -0.04] | 16% | 6.54 | 1,910 |
+| Griselbrand | -0.29 [-0.49, -0.02] | 12% | 6.51 | 1,435 |
+| Timetwister | -0.29 [-0.51, -0.14] | 27% | 3.29 | 2,014 |
+| Recurring Nightmare | -0.32 [-0.53, -0.18] | 10% | 8.3 | 1,115 |
+| Yawgmoth's Will | -0.35 [-0.53, -0.16] | 7% | 10.11 | 772 |
 
 ### Overrated: taken often by strong drafters, low contribution (25)
 
@@ -478,31 +478,31 @@ Ranked by priority percentile minus contribution percentile.
 
 | Card | Contribution, pts [90% CI] | Take rate | ATA | Priority pct | Contribution pct |
 |---|---|---|---|---|---|
-| Chrome Mox | -0.46 [-0.69, -0.11] | 26% | 19.22 | 0.88 | 0.05 |
-| Prismatic Vista | -0.30 [-0.57, +0.00] | 26% | 18.53 | 0.89 | 0.10 |
-| Wheel of Fortune | -0.61 [-0.81, -0.30] | 19% | 20.25 | 0.79 | 0.01 |
-| Timetwister ★ | -0.29 [-0.51, -0.14] | 27% | 20.2 | 0.89 | 0.13 |
-| Galvanic Discharge | -0.34 [-0.58, -0.09] | 21% | 21.55 | 0.82 | 0.08 |
-| Mana Vault ★ | -0.20 [-0.38, +0.08] | 43% | 19.09 | 0.96 | 0.22 |
-| Marsh Flats | -0.22 [-0.56, +0.03] | 31% | 17.85 | 0.91 | 0.18 |
-| Flooded Strand | -0.20 [-0.40, +0.06] | 38% | 18.07 | 0.94 | 0.23 |
-| Skullclamp ★ | -0.22 [-0.46, +0.01] | 27% | 18.8 | 0.89 | 0.20 |
-| Windswept Heath | -0.21 [-0.47, +0.02] | 29% | 18.45 | 0.90 | 0.21 |
-| Library of Alexandria ★ | -0.18 [-0.40, +0.09] | 35% | 18.59 | 0.93 | 0.25 |
-| Lion's Eye Diamond | -0.58 [-0.79, -0.43] | 16% | 20.8 | 0.69 | 0.01 |
-| Mishra's Bauble | -0.47 [-0.69, -0.21] | 16% | 21.19 | 0.72 | 0.04 |
-| Duress | -0.44 [-0.65, -0.19] | 16% | 20.43 | 0.71 | 0.05 |
-| Verdant Catacombs | -0.20 [-0.44, +0.07] | 24% | 18.46 | 0.86 | 0.21 |
-| Jace, Vryn's Prodigy | -0.42 [-0.72, -0.27] | 16% | 20.51 | 0.70 | 0.06 |
-| Inquisition of Kozilek | -0.33 [-0.58, -0.11] | 16% | 20.39 | 0.72 | 0.09 |
-| Mox Diamond | -0.14 [-0.44, +0.17] | 36% | 18.58 | 0.94 | 0.30 |
-| Fire Covenant | -0.25 [-0.45, +0.06] | 19% | 21.07 | 0.78 | 0.16 |
-| Dismember | -0.13 [-0.39, +0.16] | 31% | 18.61 | 0.92 | 0.32 |
-| Urza's Bauble | -0.51 [-0.70, -0.17] | 14% | 22.2 | 0.61 | 0.03 |
-| Umezawa's Jitte ★ | -0.26 [-0.51, -0.04] | 16% | 21.35 | 0.72 | 0.15 |
-| Savai Triome | -0.52 [-0.72, -0.25] | 13% | 22.64 | 0.57 | 0.02 |
-| Lurrus of the Dream-Den | -0.30 [-0.53, +0.00] | 15% | 20.53 | 0.65 | 0.11 |
-| Echo of Eons | -0.36 [-0.62, -0.19] | 14% | 20.3 | 0.60 | 0.07 |
+| Chrome Mox | -0.46 [-0.69, -0.11] | 26% | 4.41 | 0.88 | 0.05 |
+| Prismatic Vista | -0.30 [-0.57, +0.00] | 26% | 4.79 | 0.89 | 0.10 |
+| Wheel of Fortune | -0.61 [-0.81, -0.30] | 19% | 4.97 | 0.79 | 0.01 |
+| Timetwister ★ | -0.29 [-0.51, -0.14] | 27% | 3.29 | 0.89 | 0.13 |
+| Galvanic Discharge | -0.34 [-0.58, -0.09] | 21% | 7.45 | 0.82 | 0.08 |
+| Mana Vault ★ | -0.20 [-0.38, +0.08] | 43% | 2.34 | 0.96 | 0.22 |
+| Marsh Flats | -0.22 [-0.56, +0.03] | 31% | 4.53 | 0.91 | 0.18 |
+| Flooded Strand | -0.20 [-0.40, +0.06] | 38% | 3.85 | 0.94 | 0.23 |
+| Skullclamp ★ | -0.22 [-0.46, +0.01] | 27% | 4.94 | 0.89 | 0.20 |
+| Windswept Heath | -0.21 [-0.47, +0.02] | 29% | 4.97 | 0.90 | 0.21 |
+| Library of Alexandria ★ | -0.18 [-0.40, +0.09] | 35% | 3.83 | 0.93 | 0.25 |
+| Lion's Eye Diamond | -0.58 [-0.79, -0.43] | 16% | 6.48 | 0.69 | 0.01 |
+| Mishra's Bauble | -0.47 [-0.69, -0.21] | 16% | 6.96 | 0.72 | 0.04 |
+| Duress | -0.44 [-0.65, -0.19] | 16% | 7.06 | 0.71 | 0.05 |
+| Verdant Catacombs | -0.20 [-0.44, +0.07] | 24% | 4.68 | 0.86 | 0.21 |
+| Jace, Vryn's Prodigy | -0.42 [-0.72, -0.27] | 16% | 6.0 | 0.70 | 0.06 |
+| Inquisition of Kozilek | -0.33 [-0.58, -0.11] | 16% | 6.41 | 0.72 | 0.09 |
+| Mox Diamond | -0.14 [-0.44, +0.17] | 36% | 3.12 | 0.94 | 0.30 |
+| Fire Covenant | -0.25 [-0.45, +0.06] | 19% | 7.32 | 0.78 | 0.16 |
+| Dismember | -0.13 [-0.39, +0.16] | 31% | 4.62 | 0.92 | 0.32 |
+| Urza's Bauble | -0.51 [-0.70, -0.17] | 14% | 8.02 | 0.61 | 0.03 |
+| Umezawa's Jitte ★ | -0.26 [-0.51, -0.04] | 16% | 6.54 | 0.72 | 0.15 |
+| Savai Triome | -0.52 [-0.72, -0.25] | 13% | 9.55 | 0.57 | 0.02 |
+| Lurrus of the Dream-Den | -0.30 [-0.53, +0.00] | 15% | 7.48 | 0.65 | 0.11 |
+| Echo of Eons | -0.36 [-0.62, -0.19] | 14% | 6.62 | 0.60 | 0.07 |
 
 ### Underrated: rarely taken, positive contribution (25)
 
@@ -510,31 +510,31 @@ Many are late picks for specific decks (green ramp, lands); a positive number me
 
 | Card | Contribution, pts [90% CI] | Take rate | ATA | Priority pct | Contribution pct |
 |---|---|---|---|---|---|
-| Yavimaya, Cradle of Growth | +0.20 [+0.02, +0.37] | 6% | 25.34 | 0.03 | 0.79 |
-| Candelabra of Tawnos | +0.30 [+0.02, +0.46] | 8% | 24.57 | 0.14 | 0.87 |
-| Elder Gargaroth | +0.12 [-0.04, +0.40] | 6% | 25.55 | 0.01 | 0.72 |
-| Green Sun's Zenith | +0.24 [+0.01, +0.47] | 8% | 24.36 | 0.14 | 0.82 |
-| Courser of Kruphix | +0.10 [-0.09, +0.33] | 6% | 24.4 | 0.01 | 0.69 |
-| Ouroboroid | +0.22 [+0.05, +0.44] | 8% | 24.25 | 0.14 | 0.81 |
-| Keen-Eyed Curator | +0.11 [-0.15, +0.37] | 6% | 26.75 | 0.03 | 0.70 |
-| Thespian's Stage | +0.11 [-0.04, +0.28] | 6% | 25.44 | 0.04 | 0.70 |
-| Dark Depths | +0.11 [-0.12, +0.28] | 7% | 24.92 | 0.06 | 0.70 |
-| Ulvenwald Oddity | +0.15 [-0.03, +0.31] | 7% | 25.97 | 0.10 | 0.74 |
-| Luis, Pompous Pillager | +0.08 [-0.17, +0.20] | 6% | 26.93 | 0.04 | 0.67 |
-| Llanowar Elves | +0.25 [-0.06, +0.50] | 8% | 23.77 | 0.20 | 0.83 |
-| Valki, God of Lies | +0.28 [+0.05, +0.45] | 9% | 25.07 | 0.24 | 0.86 |
-| Elvish Reclaimer | +0.06 [-0.10, +0.30] | 6% | 26.36 | 0.01 | 0.63 |
-| Bone Shards | +0.28 [+0.03, +0.60] | 9% | 23.31 | 0.24 | 0.86 |
-| Tarmogoyf | +0.06 [-0.09, +0.24] | 6% | 25.72 | 0.04 | 0.65 |
-| Eternal Witness | +0.08 [-0.10, +0.31] | 7% | 24.4 | 0.08 | 0.67 |
-| Liliana of the Veil | +0.21 [-0.02, +0.43] | 8% | 21.73 | 0.21 | 0.80 |
-| Boseiju, Who Endures | +0.10 [-0.14, +0.22] | 7% | 25.68 | 0.11 | 0.69 |
-| Otawara, Soaring City | +0.37 [+0.13, +0.53] | 9% | 23.73 | 0.32 | 0.90 |
-| Nissa, Ascended Animist | +0.05 [-0.18, +0.24] | 6% | 26.19 | 0.04 | 0.62 |
-| Yawgmoth, Thran Physician | +0.04 [-0.06, +0.16] | 6% | 26.52 | 0.02 | 0.61 |
-| Surrak, Elusive Hunter | +0.07 [-0.11, +0.24] | 7% | 25.53 | 0.09 | 0.66 |
-| Sword of Fire and Ice | +0.04 [-0.09, +0.22] | 7% | 26.03 | 0.06 | 0.61 |
-| Wight of the Reliquary | +0.00 [-0.12, +0.14] | 6% | 27.37 | 0.02 | 0.55 |
+| Yavimaya, Cradle of Growth | +0.20 [+0.02, +0.37] | 6% | 11.91 | 0.03 | 0.79 |
+| Candelabra of Tawnos | +0.30 [+0.02, +0.46] | 8% | 11.04 | 0.14 | 0.87 |
+| Elder Gargaroth | +0.12 [-0.04, +0.40] | 6% | 10.91 | 0.01 | 0.72 |
+| Green Sun's Zenith | +0.24 [+0.01, +0.47] | 8% | 9.96 | 0.14 | 0.82 |
+| Courser of Kruphix | +0.10 [-0.09, +0.33] | 6% | 11.2 | 0.01 | 0.69 |
+| Ouroboroid | +0.22 [+0.05, +0.44] | 8% | 9.53 | 0.14 | 0.81 |
+| Keen-Eyed Curator | +0.11 [-0.15, +0.37] | 6% | 12.72 | 0.03 | 0.70 |
+| Thespian's Stage | +0.11 [-0.04, +0.28] | 6% | 11.41 | 0.04 | 0.70 |
+| Dark Depths | +0.11 [-0.12, +0.28] | 7% | 10.76 | 0.06 | 0.70 |
+| Ulvenwald Oddity | +0.15 [-0.03, +0.31] | 7% | 12.22 | 0.10 | 0.74 |
+| Luis, Pompous Pillager | +0.08 [-0.17, +0.20] | 6% | 12.32 | 0.04 | 0.67 |
+| Llanowar Elves | +0.25 [-0.06, +0.50] | 8% | 9.24 | 0.20 | 0.83 |
+| Valki, God of Lies | +0.28 [+0.05, +0.45] | 9% | 10.53 | 0.24 | 0.86 |
+| Elvish Reclaimer | +0.06 [-0.10, +0.30] | 6% | 12.21 | 0.01 | 0.63 |
+| Bone Shards | +0.28 [+0.03, +0.60] | 9% | 10.01 | 0.24 | 0.86 |
+| Tarmogoyf | +0.06 [-0.09, +0.24] | 6% | 12.14 | 0.04 | 0.65 |
+| Eternal Witness | +0.08 [-0.10, +0.31] | 7% | 11.12 | 0.08 | 0.67 |
+| Liliana of the Veil | +0.21 [-0.02, +0.43] | 8% | 7.77 | 0.21 | 0.80 |
+| Boseiju, Who Endures | +0.10 [-0.14, +0.22] | 7% | 11.35 | 0.11 | 0.69 |
+| Otawara, Soaring City | +0.37 [+0.13, +0.53] | 9% | 9.86 | 0.32 | 0.90 |
+| Nissa, Ascended Animist | +0.05 [-0.18, +0.24] | 6% | 11.23 | 0.04 | 0.62 |
+| Yawgmoth, Thran Physician | +0.04 [-0.06, +0.16] | 6% | 12.66 | 0.02 | 0.61 |
+| Surrak, Elusive Hunter | +0.07 [-0.11, +0.24] | 7% | 11.42 | 0.09 | 0.66 |
+| Sword of Fire and Ice | +0.04 [-0.09, +0.22] | 7% | 10.53 | 0.06 | 0.61 |
+| Wight of the Reliquary | +0.00 [-0.12, +0.14] | 6% | 13.13 | 0.02 | 0.55 |
 
 ## Power cards
 
@@ -634,31 +634,31 @@ Enablers with the best contribution:
 
 | Card | Contribution, pts [90% CI] | Take rate | ATA | Decks |
 |---|---|---|---|---|
-| Wheel of Fortune | -0.61 [-0.81, -0.30] | 19% | 20.25 | 1,937 |
-| Chrome Mox | -0.46 [-0.69, -0.11] | 26% | 19.22 | 2,181 |
-| Galvanic Discharge | -0.34 [-0.58, -0.09] | 21% | 21.55 | 2,875 |
-| Prismatic Vista | -0.30 [-0.57, +0.00] | 26% | 18.53 | 2,559 |
-| Timetwister ★ | -0.29 [-0.51, -0.14] | 27% | 20.2 | 2,014 |
-| Fire Covenant | -0.25 [-0.45, +0.06] | 19% | 21.07 | 2,311 |
-| Marsh Flats | -0.22 [-0.56, +0.03] | 31% | 17.85 | 2,884 |
-| Skullclamp ★ | -0.22 [-0.46, +0.01] | 27% | 18.8 | 2,532 |
-| Windswept Heath | -0.21 [-0.47, +0.02] | 29% | 18.45 | 2,700 |
-| Flooded Strand | -0.20 [-0.40, +0.06] | 38% | 18.07 | 2,925 |
-| Mana Vault ★ | -0.20 [-0.38, +0.08] | 43% | 19.09 | 2,275 |
-| Verdant Catacombs | -0.20 [-0.44, +0.07] | 24% | 18.46 | 2,432 |
-| Unholy Heat | -0.19 [-0.44, +0.00] | 18% | 22.19 | 2,210 |
-| Library of Alexandria ★ | -0.18 [-0.40, +0.09] | 35% | 18.59 | 2,445 |
-| Toxic Deluge | -0.18 [-0.39, +0.14] | 18% | 19.32 | 2,157 |
-| Steam Vents | -0.17 [-0.43, +0.09] | 18% | 20.74 | 2,303 |
-| Spell Pierce | -0.15 [-0.46, +0.12] | 18% | 20.77 | 2,398 |
-| Mox Diamond | -0.14 [-0.44, +0.17] | 36% | 18.58 | 2,199 |
-| Skyclave Apparition | -0.14 [-0.43, +0.16] | 19% | 20.94 | 2,365 |
-| Balance | -0.13 [-0.36, +0.08] | 21% | 19.83 | 2,038 |
-| Dismember | -0.13 [-0.39, +0.16] | 31% | 18.61 | 2,939 |
-| Multiversal Passage | -0.12 [-0.48, +0.17] | 21% | 20.98 | 2,907 |
-| Memory Lapse | -0.09 [-0.37, +0.06] | 23% | 18.34 | 2,437 |
-| Pyrokinesis | -0.09 [-0.41, +0.21] | 20% | 22.24 | 2,310 |
-| Bloodstained Mire | -0.08 [-0.25, +0.12] | 33% | 18.51 | 2,971 |
+| Wheel of Fortune | -0.61 [-0.81, -0.30] | 19% | 4.97 | 1,937 |
+| Chrome Mox | -0.46 [-0.69, -0.11] | 26% | 4.41 | 2,181 |
+| Galvanic Discharge | -0.34 [-0.58, -0.09] | 21% | 7.45 | 2,875 |
+| Prismatic Vista | -0.30 [-0.57, +0.00] | 26% | 4.79 | 2,559 |
+| Timetwister ★ | -0.29 [-0.51, -0.14] | 27% | 3.29 | 2,014 |
+| Fire Covenant | -0.25 [-0.45, +0.06] | 19% | 7.32 | 2,311 |
+| Marsh Flats | -0.22 [-0.56, +0.03] | 31% | 4.53 | 2,884 |
+| Skullclamp ★ | -0.22 [-0.46, +0.01] | 27% | 4.94 | 2,532 |
+| Windswept Heath | -0.21 [-0.47, +0.02] | 29% | 4.97 | 2,700 |
+| Flooded Strand | -0.20 [-0.40, +0.06] | 38% | 3.85 | 2,925 |
+| Mana Vault ★ | -0.20 [-0.38, +0.08] | 43% | 2.34 | 2,275 |
+| Verdant Catacombs | -0.20 [-0.44, +0.07] | 24% | 4.68 | 2,432 |
+| Unholy Heat | -0.19 [-0.44, +0.00] | 18% | 8.43 | 2,210 |
+| Library of Alexandria ★ | -0.18 [-0.40, +0.09] | 35% | 3.83 | 2,445 |
+| Toxic Deluge | -0.18 [-0.39, +0.14] | 18% | 5.5 | 2,157 |
+| Steam Vents | -0.17 [-0.43, +0.09] | 18% | 7.13 | 2,303 |
+| Spell Pierce | -0.15 [-0.46, +0.12] | 18% | 6.53 | 2,398 |
+| Mox Diamond | -0.14 [-0.44, +0.17] | 36% | 3.12 | 2,199 |
+| Skyclave Apparition | -0.14 [-0.43, +0.16] | 19% | 7.35 | 2,365 |
+| Balance | -0.13 [-0.36, +0.08] | 21% | 5.3 | 2,038 |
+| Dismember | -0.13 [-0.39, +0.16] | 31% | 4.62 | 2,939 |
+| Multiversal Passage | -0.12 [-0.48, +0.17] | 21% | 6.9 | 2,907 |
+| Memory Lapse | -0.09 [-0.37, +0.06] | 23% | 5.38 | 2,437 |
+| Pyrokinesis | -0.09 [-0.41, +0.21] | 20% | 8.22 | 2,310 |
+| Bloodstained Mire | -0.08 [-0.25, +0.12] | 33% | 4.32 | 2,971 |
 
 ### (c) Deck-level pitfalls (from the lane-roles analysis)
 

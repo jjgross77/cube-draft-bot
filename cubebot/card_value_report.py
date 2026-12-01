@@ -31,7 +31,7 @@ def sections(r: dict) -> str:
       f"The ridge penalty (alpha {m['ridge_alpha']:g}, chosen by held-out fit) shrinks cards with little data toward 0. "
       f"Brackets are 90% bootstrap intervals ({m['bootstrap']} resamples of decks). "
       "**Take rate** = how often 0.60+ drafters took the card when it was in their pack. "
-      "**ATA** = its average pick number when taken (1-45 over the draft). "
+      "**ATA** = its average pick number within the pack when taken (1-15). "
       "Caveat: contribution measures win rate in the decks it ended up in. A card that pulls drafters into a weak deck, "
       "or that only gets played in bad decks, looks worse than it is in a good deck.")
     w("")

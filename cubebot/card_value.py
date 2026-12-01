@@ -8,7 +8,7 @@ penalty shrinks cards with few decks toward zero. 90% intervals come from a
 bootstrap over decks.
 
 Pick priority (0.60+ drafters, all 17Lands picks): take rate when offered and
-average pick number when taken (ATA, 1-45 across the draft).
+average pick number when taken (ATA, 1-15 within the pack).
 """
 
 from __future__ import annotations
@@ -98,7 +98,7 @@ def pick_priority(cards: list[str], min_skill_bin: int = 5) -> dict[str, dict]:
         offered[pack] += 1
         c = fp.picked[i]
         taken[c] += 1
-        pos_sum[c] += fp.t[i] + 1  # 1..45 across the draft
+        pos_sum[c] += fp.pick_no[i]  # 1..15 within the pack
     p1 = np.flatnonzero((fp.cube == ARENA) & (fp.skill >= min_skill_bin) & (fp.t == 0))
     first_pick = np.bincount(fp.picked[p1], minlength=len(names))
     p1_offered = np.zeros(len(names))
