@@ -380,6 +380,11 @@ def cmd_evaluate_pods(args: argparse.Namespace) -> None:
     print(json.dumps(res, indent=1))
 
 
+def cmd_extract_cube(args: argparse.Namespace) -> None:
+    cubecobra_export.extract_cube_picks(config.CUBE_COBRA_SCAN_DIR, args.cube, config.CUBE_COBRA_TARGET_IDS[args.cube],
+                                        workers=args.workers, max_drafts=args.max_drafts)
+
+
 def cmd_cube_report(args: argparse.Namespace) -> None:
     from cubebot import cube_report
 
@@ -561,6 +566,7 @@ def main(argv: list[str] | None = None) -> None:
         ("train-outcome", cmd_train_outcome),
         ("evaluate-pods", cmd_evaluate_pods),
         ("cube-report", cmd_cube_report),
+        ("extract-cube", cmd_extract_cube),
         ("card-value", cmd_card_value),
     ]:
         sp = sub.add_parser(name)
@@ -580,6 +586,10 @@ def main(argv: list[str] | None = None) -> None:
                             help="final-record: 6-7 win vs 0-1 win finished runs (default); "
                                  "win-rate: the original 6+ game win-rate gap")
             sp.add_argument("--name", default=None, help="overwrite this batch (e.g. batch_001) instead of adding one")
+        if name == "extract-cube":
+            sp.add_argument("--cube", required=True, help="a key of CUBE_COBRA_TARGET_IDS")
+            sp.add_argument("--workers", type=int, default=12)
+            sp.add_argument("--max-drafts", type=int, default=None, help="newest batches only, about this many drafts")
         if name == "cube-report":
             sp.add_argument("--cube", default="friend", help="a key of CUBE_COBRA_TARGETS")
         if name == "evaluate-pods":
