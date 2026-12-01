@@ -178,24 +178,27 @@ def sample_pairs(decks: list[dict], n_clear: int, n_near: int, rng: random.Rando
 
 
 def sample_pairs_final(runs: list[dict], n_clear: int, n_near: int, rng: random.Random,
-                       min_group_share: float = 0.01, group_of: dict[str, tuple] | None = None) -> list[tuple[str, dict, dict]]:
-    """Final-record truth: clear = a 6-7 win run vs a 0-1 win (x-3) run;
+                       min_group_share: float = 0.01, group_of: dict[str, tuple] | None = None,
+                       low_wins: tuple[int, int] = (0, LOW_WINS)) -> list[tuple[str, dict, dict]]:
+    """Final-record truth: clear = a 6-7 win run vs a 0-1 win (x-3) run (``low_wins`` sets that range,
+    e.g. (2, 4) for subtler pairs of competent decks);
     near = two runs with the identical final record, cycling through records.
 
     Pool: finished runs (``decks.build_runs``) with recorded main colors.
     """
     pool = [r for r in runs if r["main_colors"]]
     high = [r for r in pool if r["run_wins"] >= HIGH_WINS]
-    low = [r for r in pool if r["run_wins"] <= LOW_WINS and r["run_losses"] >= 3]
+    is_low = lambda r: low_wins[0] <= r["run_wins"] <= low_wins[1] and r["run_losses"] >= 3  # noqa: E731
+    low = [r for r in pool if is_low(r)]
     by_rec: dict[str, list[dict]] = defaultdict(list)
     for r in pool:
         by_rec[r["final_record"]].append(r)
-    records = sorted((rec for rec, rs in by_rec.items() if len(rs) >= 2),
+    records = sorted((rec for rec, rs in by_rec.items() if len(rs) >= 2 and int(rec.split("-")[0]) >= low_wins[0]),
                      key=lambda r: tuple(int(x) for x in r.split("-")))
 
     def a_ok(slot, a):
         if slot[0] == "clear":
-            return a["run_wins"] >= HIGH_WINS or (a["run_wins"] <= LOW_WINS and a["run_losses"] >= 3)
+            return a["run_wins"] >= HIGH_WINS or is_low(a)
         return a["final_record"] == slot[1]
 
     def partners(slot, a):
@@ -224,7 +227,7 @@ def same_archetype(a: dict, cands: list[dict], group_of: dict[str, tuple], min_l
 def make_batch(decks: list[dict], info: dict[str, dict], batch_name: str, n: int, *,
                prior: Iterable[tuple[dict, dict]] = (), repeat_share: float = 0.10,
                near_share: float = 0.25, seed: int = 0, truth: str = "final-record",
-               group_of: dict[str, tuple] | None = None) -> tuple[dict, dict]:
+               group_of: dict[str, tuple] | None = None, low_wins: tuple[int, int] = (0, 1)) -> tuple[dict, dict]:
     """Return (batch, truth).
 
     ``truth="final-record"``: ``decks`` are finished runs from ``decks.build_runs``.
@@ -240,7 +243,7 @@ def make_batch(decks: list[dict], info: dict[str, dict], batch_name: str, n: int
     n_near = round((n - n_rep) * near_share)
     n_clear = n - n_rep - n_near
     if truth == "final-record":
-        pairs = sample_pairs_final(decks, n_clear, n_near, rng, group_of=group_of)
+        pairs = sample_pairs_final(decks, n_clear, n_near, rng, group_of=group_of, low_wins=low_wins)
         score = lambda d: d["run_wins"]  # noqa: E731
     elif truth == "win-rate":
         pairs = sample_pairs(decks, n_clear, n_near, rng)
