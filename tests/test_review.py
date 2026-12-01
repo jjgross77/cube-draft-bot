@@ -162,3 +162,32 @@ def test_off_color_cards_are_not_suggested(reviewer):
     assert not any(i == "Counter" for _, _, i in cands)
     assert all(15 <= sum(c for n, c in reviewer._apply(main, o, i).items() if n in ("Mountain", "Forest", "Island", "Taiga")) <= 18
                for _, o, i in cands)
+
+
+def test_split_card_name_keeps_win_data(reviewer):
+    from cubebot.review.core import Reviewer
+
+    rv = Reviewer(reviewer.ctx, reviewer.forest, reviewer.feature_names, reviewer.meta, {})
+    rv.ctx = type(reviewer.ctx)(**{**reviewer.ctx.__dict__, "facts": dict(reviewer.ctx.facts), "gih": dict(reviewer.ctx.gih)})
+    rv.ctx.facts["Life"] = rv.ctx.facts["Bolt"]
+    rv.ctx.facts["Life // Death"] = rv.ctx.facts["Bolt"]
+    rv.ctx.gih["Life // Death"] = 0.55
+    assert rv.resolve("Life // Death")[0] == "Life // Death"
+
+
+def test_off_plan_synergy_cards_are_not_suggested(reviewer):
+    from cubebot.review.core import Reviewer
+
+    rv = Reviewer(reviewer.ctx, reviewer.forest, reviewer.feature_names, reviewer.meta, {})
+    import copy
+
+    rv.ctx = type(reviewer.ctx)(**{**reviewer.ctx.__dict__, "lane_profile": dict(reviewer.ctx.lane_profile),
+                                   "facts": dict(reviewer.ctx.facts)})
+    rv.ctx.facts["Gizmo"] = copy.replace(reviewer.ctx.facts["Filler"], name="Gizmo", pips={}) if hasattr(copy, "replace") \
+        else dfx.CardFacts(name="Gizmo", types=["Artifact"], cmc=2.0)
+    main = {"Bolt": 2, "Guide": 4, "Ogre": 4, "Filler": 6, "Dragon": 2, "Shock": 5, "Mountain": 17}
+    assert any(i == "Gizmo" for _, _, i in rv.swap_candidates(main, {"Gizmo": 1}))
+    for n in SPELLS:  # the deck is all lane 1
+        rv.ctx.lane_profile[n] = np.array([0.9, 0.05, 0.05], dtype=np.float32)
+    rv.ctx.lane_profile["Gizmo"] = np.array([0.05, 0.9, 0.05], dtype=np.float32)  # lane 2 is a synergy lane
+    assert not any(i == "Gizmo" for _, _, i in rv.swap_candidates(main, {"Gizmo": 1}))

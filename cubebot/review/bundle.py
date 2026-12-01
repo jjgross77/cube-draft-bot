@@ -70,6 +70,9 @@ def arena_facts(oracle_path: Path, known: set[str], also: set[str] = frozenset()
     with gzip.open(oracle_path, "rt", encoding="utf-8") as f:
         text = f.read()
     cards = json.loads(text) if text.lstrip().startswith("[") else [json.loads(x) for x in text.splitlines() if x.strip()]
+    from cubebot.cards import normalize
+
+    known_keys = {normalize(n) for n in known}
     out = {}
     for c in cards:
         if c.get("layout") in ("art_series", "token", "double_faced_token", "emblem"):
@@ -77,7 +80,7 @@ def arena_facts(oracle_path: Path, known: set[str], also: set[str] = frozenset()
         name = c["name"].split(" // ")[0] if " // " in c["name"] else c["name"]
         if "arena" not in (c.get("games") or []) and name not in also and c["name"] not in also:
             continue
-        if name in known or name in out:
+        if name in known or name in out or normalize(c["name"]) in known_keys:
             continue
         out[name] = dfx.from_scryfall(name, c)
     return out

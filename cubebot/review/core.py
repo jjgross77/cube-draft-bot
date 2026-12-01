@@ -147,8 +147,11 @@ class Reviewer:
         idx = getattr(self, "_idx", None)
         if idx is None:
             idx = {}
-            for n in self.ctx.facts:
-                idx.setdefault(cn.normalize(n), n)
+            has = lambda x: x in self.ctx.gih or x in self.ctx.model_power  # noqa: E731
+            for n in self.ctx.facts:  # "Life" and "Life // Death" share a key: keep the one with win data
+                k = cn.normalize(n)
+                if k not in idx or (has(n) and not has(idx[k])):
+                    idx[k] = n
             self._idx = idx
             self._keys = list(idx)
         return idx
@@ -340,8 +343,20 @@ class Reviewer:
         basics_in = [BASIC_FOR[c] for c in colors]
         lands = sum(c * share(n) for n, c in main.items())
         lo, hi = self._win("lands", "win_p10") or 15.5, self._win("lands", "win_p90") or 17.5
+        lane_mix = self.features(main)[[j for j, k in enumerate(self.feature_names) if k[:5] == "lane_" and k[5:].isdigit()]]
+
+        def off_plan(i):
+            """A synergy card (storm, reanimator, ...) whose archetype the deck isn't in: its 17Lands win rate
+            comes from the decks built around it, so it would mislead the scorer here."""
+            p = self.ctx.lane_profile.get(i)
+            if p is None or not len(lane_mix):
+                return False
+            j = int(np.argmax(p))
+            return self.ctx.lane_class.get(j + 1) == "synergy" and float(lane_mix[j]) < 0.15
 
         def ok(o, i):
+            if off_plan(i):
+                return False
             after = lands - share(o) + share(i)
             if after != lands and not (lo - 0.01 <= after <= hi + 0.01):
                 return False
@@ -448,7 +463,7 @@ class Reviewer:
             "deck": {"main": main_r, "side": side_r, "cards": m["cards"], "fixed_names": res["fixed"],
                      "unknown": res["unknown"], "no_win_data": m["no_win_data"]},
             "overall": {"win_rate": round(score, 4), "percentile": round(overall_pct * 100, 1),
-                        "grade": g, "rating": round(blend * 100, 1), "capped_because": caps,
+                        "grade": g, "rating": None if g == "?" else round(blend * 100, 1), "capped_because": caps,
                         "skill": HIGH_SKILL,
                         "winner_median": self._win("score")},
             "dimensions": [{"key": k, "label": lab, **dims[k]} for k, lab in DIMENSIONS],
