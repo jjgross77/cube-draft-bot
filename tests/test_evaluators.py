@@ -127,3 +127,14 @@ def test_synergy_profile():
     out = synergy_profile({"Reanimate": 1, "Animate Dead": 1, "Griselbrand": 1, "Atraxa": 1, "Swamp": 16}, ctx)
     assert out == {"synergy_lane": 8, "enablers": 2, "payoffs": 2, "balance": 1.0, "balanced": True}
     assert synergy_profile({"Reanimate": 1, "Swamp": 16}, ctx) == {"synergy_lane": None}
+
+
+def test_forge_dck_and_parse():
+    from cubebot.evaluators import forge as F
+
+    txt = F.dck_text({"Fable of the Mirror-Breaker // Reflection of Kiki-Jiki": 1, "Mountain": 16}, "x")
+    assert txt.splitlines() == ["[metadata]", "Name=x", "[Main]", "1 Fable of the Mirror-Breaker", "16 Mountain"]
+    out = ("Game Outcome: Turn 7\nMatch Result: Ai(1)-p001a: 1 Ai(2)-p001b: 0\n"
+           "Game Outcome: Turn 9\nMatch Result: Ai(1)-p001a: 1 Ai(2)-p001b: 1\n")
+    assert F.parse(out) == (1, 1, [7, 9])
+    assert F.parse("nothing") == (0, 0, [])
