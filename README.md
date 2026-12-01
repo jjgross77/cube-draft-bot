@@ -162,3 +162,20 @@ Enabler/payoff/glue roles for the synergy lanes are hand-tagged in
 `cubebot/resources/card_roles.json`. Interaction, finisher and mana-source
 flags (`cubebot/deckfeatures.py`) are rule-based on Scryfall data and Tagger tags,
 so the deckbuilder can reuse them as requirement checks.
+
+## Phase 5: deck evaluators
+
+```bash
+python -m cubebot train-outcome                 # deck -> game win rate model (+ held-out evaluation)
+python -m cubebot evaluate-pods --pods 100      # 8-seat pods per cube, ours vs Cube Cobra, scored
+python -m cubebot cube-report --cube friend     # profile another Cube Cobra cube (overlap, unseen cards, lanes)
+python -m cubebot extract-cube --cube synergy   # pull one cube's picks from the export (resumable)
+```
+
+- `cubebot/evaluators/builder.py`: deckbuilder (card power + our model's in-context score;
+  2 colors preferred, splash only with 4+ sources, Karsten source targets, enabler/payoff
+  share in synergy lanes, 4+ finishers in control). `run_draft(builder=...)` uses it for every seat.
+- `cubebot/evaluators/goldfish.py`: Monte Carlo of turns 1-4 (color screw, on-curve plays,
+  mana spent); pass/fail thresholds = 10th percentile of 6-7 win 17Lands decks.
+- `cubebot/evaluators/outcome.py`: gradient-boosted deck -> win rate model; skill is an input,
+  decks are scored as if piloted by a 0.66 drafter.
