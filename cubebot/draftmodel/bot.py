@@ -174,5 +174,12 @@ def factory(cube, rng):
         raise RuntimeError(f"our draft model not found in {OUT}; run `python -m cubebot train-model` first")
     model, ids, lane_names, device = load_model(OUT)
     add_cube_cards(model, ids, cube)
-    is_lsv = cube.key.lower().startswith("lsv")
-    return OurBot(model, ids, lane_names, device, cube_id=1 if is_lsv else 0, skill_bin=0 if is_lsv else HIGH_SKILL_BIN)
+    import os
+
+    # cube context: Arena (17Lands drafters, fixed high skill) or Cube Cobra (every other cube's picks).
+    # CUBEBOT_CUBE_CONTEXT=arena|cubecobra overrides (default: arena only for the Arena cube, plus LSV as
+    # Cube Cobra; other cubes keep the old Arena context unless overridden).
+    mode = os.environ.get("CUBEBOT_CUBE_CONTEXT", "")
+    key = cube.key.lower()
+    cc = key.startswith("lsv") if not mode else (mode == "cubecobra" and not key.startswith("arena"))
+    return OurBot(model, ids, lane_names, device, cube_id=1 if cc else 0, skill_bin=0 if cc else HIGH_SKILL_BIN)

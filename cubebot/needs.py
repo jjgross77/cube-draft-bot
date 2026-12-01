@@ -139,8 +139,13 @@ def fit(ctx, log=print) -> dict:
 class Needs:
     """Pick-time need bonus in win-rate points, from the drafter's pool and lane belief."""
 
-    def __init__(self, ctx, params: dict | None = None):
+    def __init__(self, ctx, params: dict | None = None, sheet=None):
+        """``sheet``: a cube sheet (``cubebot.cubesheet``); when given, enabler/payoff needs come from the
+        sheet's archetype anchors (the archetype with the most anchors in the pool) instead of our lanes'
+        role lists, and the payoff/enabler shortfall is the pool's imbalance between the two."""
         self.ctx = ctx
+        self.sheet = sheet
+        self.sheet_anchors = [(a, a.anchors()) for a in sheet.archetypes] if sheet is not None else []
         p = params or json.loads(PATH.read_text(encoding="utf-8"))
         self.targets, self.rates = p["targets"], p["pick_rates"]
         self.w = p["weights_pts_per_missing_card"]
@@ -166,6 +171,20 @@ class Needs:
         main = int(np.argmax(lane_probs)) + 1
         roles = ctx.roles.get(main, {})
         synergy = ctx.lane_class.get(main) == "synergy"
+        sheet_short = None
+        if self.sheet_anchors:
+            from cubebot.cards import normalize
+
+            pool_n = Counter(normalize(n) for n in pool)
+            best = max(self.sheet_anchors, key=lambda aa: sum(k for n, k in pool_n.items() if n in aa[1]))
+            arch, anchors = best
+            if sum(k for n, k in pool_n.items() if n in anchors) >= 2:
+                roles = {n: {"enablers": "enabler", "payoffs": "payoff"}.get(anchors.get(normalize(n)), "")
+                         for n in set(pack) | set(pool)}
+                e = sum(1 for n in pool if roles.get(n) == "enabler")
+                pf = sum(1 for n in pool if roles.get(n) == "payoff")
+                sheet_short = {"payoff": min(1.0, max(0.0, (e - pf - 1) / 2)), "enabler": min(1.0, max(0.0, (pf - e) / 2))}
+                synergy = False  # handled by sheet_short below
         colors = self.pool_colors(pool)
         cnt = deck_counts(Counter(pool), ctx.facts, colors, roles)
         remaining = max(0, 45 - pick_index)
@@ -177,6 +196,8 @@ class Needs:
             tgt = sum(cls_p[c] * self.targets[c][n] for c in CLASSES)
             proj = cnt[n] + remaining * sum(cls_p[c] * self.rates[c][n] for c in CLASSES)
             short[n] = min(1.0, max(0.0, tgt - proj))
+        if sheet_short is not None:
+            short.update(sheet_short)
         pips: Counter = Counter()
         for n in pool:
             if (f := ctx.facts.get(n)) is not None and not f.is_land:

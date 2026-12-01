@@ -17,7 +17,24 @@ DEFAULT_LAMBDA = 0.5
 _cache: dict = {}
 
 
-def _needs():
+def _needs(cube_key: str = ""):
+    """Need scorer; with $CUBEBOT_NEEDS_SHEET=1, a cube with a written-guide sheet uses its anchors."""
+    sheet = None
+    if os.environ.get("CUBEBOT_NEEDS_SHEET") == "1":
+        from cubebot import cubesheet
+
+        name = next((k for k in ("synergy", "friend") if cube_key.lower().startswith(k)), None)
+        if name and (cubesheet.SHEETS_DIR / f"{name}.yaml").exists():
+            sheet = cubesheet.load(name)
+    if sheet is not None:
+        key = f"needs:{sheet.cube}"
+        if key not in _cache:
+            from cubebot.__main__ import _raw_17l
+            from cubebot.evaluators.context import load_or_build
+            from cubebot.needs import Needs
+
+            _cache[key] = Needs(load_or_build(_raw_17l("game")), sheet=sheet)
+        return _cache[key]
     if "needs" not in _cache:
         from cubebot.__main__ import _raw_17l
         from cubebot.evaluators.context import load_or_build
@@ -30,10 +47,10 @@ def _needs():
 class NeedsBot(OurBot):
     name = "ours_needs"
 
-    def __init__(self, *a, lam: float = DEFAULT_LAMBDA, **kw):
+    def __init__(self, *a, lam: float = DEFAULT_LAMBDA, cube_key: str = "", **kw):
         super().__init__(*a, **kw)
         self.lam = lam
-        self.needs = _needs()
+        self.needs = _needs(cube_key)
 
     def pick(self, view) -> Pick:
         import torch
@@ -63,4 +80,5 @@ def factory(cube, rng):
 
     base = B.factory(cube, rng)
     lam = float(os.environ.get("CUBEBOT_NEEDS_LAMBDA", DEFAULT_LAMBDA))
-    return NeedsBot(base.model, base.ids, base.lane_names, base.device, base.cube_id, base.skill_bin, lam=lam)
+    return NeedsBot(base.model, base.ids, base.lane_names, base.device, base.cube_id, base.skill_bin, lam=lam,
+                    cube_key=cube.key)
