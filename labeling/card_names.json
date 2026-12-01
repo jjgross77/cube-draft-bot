@@ -1,0 +1,35 @@
+{
+ "note": "Names Scryfall cards/named?exact= does not resolve -> Scryfall printing id. Built by cubebot.cardnames.",
+ "names": {
+  "Ademi of the Silkchutes": {
+   "id": "8ff57c8b-173e-4a72-a0a0-1ad2d5cc6e5e",
+   "scryfall_name": "Spectacular Spider-Man",
+   "how": "cube cobra printing"
+  },
+  "Goben, Gene-Splice Savant": {
+   "id": "da13a060-36ee-41e9-bab1-af8ddcc893b8",
+   "scryfall_name": "Norman Osborn // Green Goblin",
+   "how": "cube cobra printing"
+  },
+  "Luis, Pompous Pillager": {
+   "id": "18091791-5089-483f-9446-c2684c5da03e",
+   "scryfall_name": "Morlun, Devourer of Spiders",
+   "how": "cube cobra printing"
+  },
+  "Makdee and Itla, Skysnarers": {
+   "id": "fbf1ea21-2e90-4792-b399-111ff70a9d06",
+   "scryfall_name": "Spider-Woman, Stunning Savior",
+   "how": "cube cobra printing"
+  },
+  "Nia, Skysail Storyteller": {
+   "id": "a301083a-9130-4384-a355-efe7050871ca",
+   "scryfall_name": "Gwen Stacy // Ghost-Spider",
+   "how": "cube cobra printing"
+  },
+  "Yera and Oski, Weaver and Guide": {
+   "id": "6512f8c1-96bb-4a33-b20f-dd09f6eec5dc",
+   "scryfall_name": "Arachne, Psionic Weaver",
+   "how": "cube cobra printing"
+  }
+ }
+}

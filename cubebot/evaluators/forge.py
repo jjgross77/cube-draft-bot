@@ -9,6 +9,7 @@ so), so its results for those decks are flagged unreliable.
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import time
@@ -21,10 +22,29 @@ JAVA = Path(r"C:\Program Files\Eclipse Adoptium\jre-17.0.21.10002-hotspot\bin\ja
 FRONT = re.compile(r"\s*//.*$")
 
 
-def dck_text(deck: dict[str, int], name: str) -> str:
+def name_map() -> dict[str, str]:
+    """Arena/Cube Cobra name -> Scryfall's name, for names Forge (like Scryfall) doesn't know
+    (labeling/card_names.json, built by cubebot.cardnames)."""
+    from cubebot import config
+
+    p = config.ROOT / "labeling" / "card_names.json"
+    if not p.exists():
+        return {}
+    return {k: v["scryfall_name"] for k, v in json.loads(p.read_text(encoding="utf-8"))["names"].items()}
+
+
+def forge_name(card: str, aliases: dict[str, str] | None = None) -> str:
+    """Forge's card name: front face, after mapping Arena-only renames to the Scryfall card."""
+    aliases = name_map() if aliases is None else aliases
+    name = aliases.get(card) or aliases.get(FRONT.sub("", card)) or card
+    return FRONT.sub("", name)
+
+
+def dck_text(deck: dict[str, int], name: str, aliases: dict[str, str] | None = None) -> str:
+    aliases = name_map() if aliases is None else aliases
     lines = ["[metadata]", f"Name={name}", "[Main]"]
     for card, n in sorted(deck.items()):
-        lines.append(f"{n} {FRONT.sub('', card)}")
+        lines.append(f"{n} {forge_name(card, aliases)}")
     return "\n".join(lines) + "\n"
 
 
@@ -99,4 +119,5 @@ def forge_names(forge_dir: Path = FORGE_DIR) -> set[str]:
 def unsupported(deck: dict[str, int], names: set[str] | None = None) -> list[str]:
     """Cards in the deck Forge doesn't have (front-face names compared)."""
     names = forge_names() if names is None else names
-    return sorted(c for c in deck if FRONT.sub("", c) not in names)
+    aliases = name_map()
+    return sorted(c for c in deck if forge_name(c, aliases) not in names)

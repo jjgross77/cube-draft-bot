@@ -146,3 +146,32 @@ def test_forge_unsupported():
     names = {"Mountain", "Fable of the Mirror-Breaker"}
     deck = {"Mountain": 16, "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki": 1, "Mons's Goblin Waiters": 1}
     assert F.unsupported(deck, names) == ["Mons's Goblin Waiters"]
+
+
+def test_forge_name_aliases():
+    from cubebot.evaluators import forge as F
+
+    aliases = {"Goben, Gene-Splice Savant": "Norman Osborn // Green Goblin"}
+    assert F.forge_name("Goben, Gene-Splice Savant", aliases) == "Norman Osborn"
+    assert F.forge_name("Fable of the Mirror-Breaker // Reflection of Kiki-Jiki", aliases) == "Fable of the Mirror-Breaker"
+    txt = F.dck_text({"Goben, Gene-Splice Savant": 1}, "x", aliases)
+    assert txt.splitlines()[-1] == "1 Norman Osborn"
+
+
+def test_cardnames_build_map(monkeypatch):
+    from cubebot import cardnames as C
+
+    def fake_req(url, body=None):
+        if url.endswith("/cards/collection"):
+            return {"not_found": [{"name": n["name"]} for n in body["identifiers"] if n["name"].startswith("Goben")]}
+        if "/cards/da13" in url:
+            return {"object": "card", "id": "da13", "name": "Norman Osborn // Green Goblin"}
+        return {"object": "error"}
+
+    monkeypatch.setattr(C, "_req", fake_req)
+    monkeypatch.setattr(C.time, "sleep", lambda s: None)
+    carddict = {"x": {"name": "Goben, Gene-Splice Savant", "scryfall_id": "da13"}}
+    m, still = C.build_map(["Goben, Gene-Splice Savant", "Lightning Bolt", "Nowhere Card"], carddict, log=lambda *_: None)
+    assert m == {"Goben, Gene-Splice Savant": {"id": "da13", "scryfall_name": "Norman Osborn // Green Goblin",
+                                               "how": "cube cobra printing"}}
+    assert still == []
