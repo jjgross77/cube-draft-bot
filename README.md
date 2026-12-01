@@ -129,3 +129,15 @@ python -m cubebot simulate --cube lsv --bots ours  # 8 copies of our bot
 Training checkpoints every epoch; add `--resume` to continue after an interruption.
 Promote a trained model to the bot by copying `model_dN_eM.pt` to `model_full.pt`.
 Results: `docs/draft_model_comparison.md`.
+
+## Lane roles, deck requirements and mana
+
+```bash
+python -m cubebot lane-roles   # -> data/derived/lane_roles.json, lanes report section, docs/guide_findings.md
+```
+
+Enabler/payoff/glue roles for the synergy lanes are hand-tagged in
+`cubebot/resources/roles_source.py` (one-line rationale per card) and written to
+`cubebot/resources/card_roles.json`. Interaction, finisher and mana-source
+flags (`cubebot/deckfeatures.py`) are rule-based on Scryfall data and Tagger tags,
+so the deckbuilder can reuse them as requirement checks.
