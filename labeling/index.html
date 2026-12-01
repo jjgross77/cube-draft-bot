@@ -150,10 +150,32 @@
   const applyLayout = () => { document.body.classList.toggle("stacked", stacked); $("#toggleLayout").textContent = stacked ? "Side by side" : "Stack decks"; };
   applyLayout();
 
-  function imgUrl(name, version) {
-    const front = name.split(" // ")[0];
-    return "https://api.scryfall.com/cards/named?exact=" + encodeURIComponent(front) + "&format=image&version=" + version;
+
+  // Names Scryfall's exact lookup can't resolve (Arena-only renames etc.) -> Scryfall printing id.
+  // Built by cubebot.cardnames into labeling/card_names.json.
+  let NAME_MAP = {};
+  function mappedId(name) { const m = NAME_MAP[name] || NAME_MAP[name.split(" // ")[0]]; return m ? m.id : null; }
+  function exactUrl(name, version) {
+    return "https://api.scryfall.com/cards/named?exact=" + encodeURIComponent(name.split(" // ")[0]) + "&format=image&version=" + version;
   }
+  function fuzzyUrl(name, version) {
+    return "https://api.scryfall.com/cards/named?fuzzy=" + encodeURIComponent(name.split(" // ")[0]) + "&format=image&version=" + version;
+  }
+  // On a failed image: mapped id -> exact name -> fuzzy name -> give up (returns false).
+  function nextImg(img, name, version) {
+    const tried = (img.dataset.tried || "").split(",");
+    for (const [k, fn] of [["exact", exactUrl], ["fuzzy", fuzzyUrl]]) {
+      if (!tried.includes(k)) { img.dataset.tried = tried.concat(k).join(","); img.src = fn(name, version); return true; }
+    }
+    return false;
+  }
+
+  function imgUrl(name, version) {
+    const id = mappedId(name);
+    return id ? "https://api.scryfall.com/cards/" + id + "?format=image&version=" + version : exactUrl(name, version);
+  }
+  fetch("card_names.json").then((r) => (r.ok ? r.json() : {})).then((j) => { NAME_MAP = (j && j.names) || {}; if (batch) render(); })
+    .catch(() => {});
 
   function loadBatch(data, source) {
     if (!data || !Array.isArray(data.items) || !data.batch) { alert("That file is not a batch."); return; }
@@ -323,7 +345,8 @@
       img.loading = "lazy";
       img.alt = label;
       img.src = imgUrl(c.name, "normal");
-      img.onerror = () => { img.remove(); b.querySelector(".chip").style.display = "block"; };
+      img.dataset.tried = mappedId(c.name) ? "" : "exact";
+      img.onerror = () => { if (!nextImg(img, c.name, "normal")) { img.remove(); b.querySelector(".chip").style.display = "block"; } };
       b.prepend(img);
     }
     b.addEventListener("click", () => zoom(c.name));

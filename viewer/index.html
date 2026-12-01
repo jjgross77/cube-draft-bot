@@ -218,12 +218,33 @@ function colorClass(name) {
   const cols = c.colors || [];
   return cols.length > 1 ? "cM" : cols.length === 1 ? "c" + cols[0] : "";
 }
+
+// Names Scryfall's exact lookup can't resolve (Arena-only renames etc.) -> Scryfall printing id.
+// Built by cubebot.cardnames into labeling/card_names.json.
+let NAME_MAP = {};
+function mappedId(name) { const m = NAME_MAP[name] || NAME_MAP[name.split(" // ")[0]]; return m ? m.id : null; }
+function exactUrl(name, version) {
+  return "https://api.scryfall.com/cards/named?exact=" + encodeURIComponent(name.split(" // ")[0]) + "&format=image&version=" + version;
+}
+function fuzzyUrl(name, version) {
+  return "https://api.scryfall.com/cards/named?fuzzy=" + encodeURIComponent(name.split(" // ")[0]) + "&format=image&version=" + version;
+}
+// On a failed image: mapped id -> exact name -> fuzzy name -> give up (returns false).
+function nextImg(img, name, version) {
+  const tried = (img.dataset.tried || "").split(",");
+  for (const [k, fn] of [["exact", exactUrl], ["fuzzy", fuzzyUrl]]) {
+    if (!tried.includes(k)) { img.dataset.tried = tried.concat(k).join(","); img.src = fn(name, version); return true; }
+  }
+  return false;
+}
+
 function imgUrl(name, version = "normal") {
   const c = cardInfo(name);
   if (c.image && version === "normal") return c.image;
-  const front = name.split(" // ")[0];
-  return "https://api.scryfall.com/cards/named?exact=" + encodeURIComponent(front) + "&format=image&version=" + version;
+  const id = mappedId(name);
+  return id ? "https://api.scryfall.com/cards/" + id + "?format=image&version=" + version : exactUrl(name, version);
 }
+fetch("card_names.json").then((r) => (r.ok ? r.json() : {})).then((j) => { NAME_MAP = (j && j.names) || {}; }).catch(() => {});
 function costEl(cost) {
   return el("span", { class: "cost" }, (cost || "").match(/\{[^}]+\}/g)?.map(sym => {
     const v = sym.slice(1, -1).toUpperCase();
@@ -252,7 +273,8 @@ function cardEl(name) {
   if (showImgs && c.custom && !c.image) d.append(frameEl(name));
   else if (showImgs) {
     const img = el("img", { loading: "lazy", alt: name, src: imgUrl(name) });
-    img.addEventListener("error", () => d.classList.add("broken"));
+    img.dataset.tried = mappedId(name) || c.image ? "" : "exact";
+    img.addEventListener("error", () => { if (!nextImg(img, name, "normal")) d.classList.add("broken"); });
     d.append(img);
   }
   const cost = c.colors && c.colors.length ? c.colors.join("") : "";

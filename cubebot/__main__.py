@@ -458,6 +458,26 @@ def cmd_forge_trial(args: argparse.Namespace) -> None:
     print(json.dumps({k: v for k, v in res.items() if k != "pairs"}, indent=1))
 
 
+def cmd_card_names(args: argparse.Namespace) -> None:
+    from cubebot import cardnames
+    from cubebot.sim.cube import Cube
+    from cubebot.sim.server import CUBES_DIR
+
+    lists = {k: cubecobra.card_names(cubecobra.fetch_cube(v)) for k, v in config.CUBE_COBRA_TARGETS.items()}
+    lists["arena"] = seventeenlands.card_names(_raw_17l("draft"))
+    for p in CUBES_DIR.glob("*.json"):
+        lists["sim_" + p.stem] = [c.name for c in Cube.load(p).cards]
+    names = cardnames.collect_names(config.ROOT, lists)
+    carddict = cubecobra_export.load_json(config.CUBE_COBRA_EXPORT_DIR / "carddict.json")
+    mapped, still = cardnames.build_map(names, carddict)
+    out = {"note": "Names Scryfall cards/named?exact= does not resolve -> Scryfall printing id. "
+                   "Built by `python -m cubebot card-names`.", "names": dict(sorted(mapped.items())),
+           "unresolved": still}
+    path = config.ROOT / "labeling" / "card_names.json"
+    path.write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
+    print(f"{len(mapped)} mapped, {len(still)} unresolved (custom cards?): {still} -> {path}")
+
+
 def cmd_cube_report(args: argparse.Namespace) -> None:
     from cubebot import cube_report
 
@@ -648,6 +668,7 @@ def main(argv: list[str] | None = None) -> None:
         ("train-outcome", cmd_train_outcome),
         ("evaluate-pods", cmd_evaluate_pods),
         ("cube-report", cmd_cube_report),
+        ("card-names", cmd_card_names),
         ("forge-trial", cmd_forge_trial),
         ("extract-cube", cmd_extract_cube),
         ("cube-baseline", cmd_cube_baseline),
