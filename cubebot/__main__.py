@@ -18,6 +18,7 @@
     python -m cubebot lanes               # archetype lanes across both cubes + report
     python -m cubebot model-data          # pick datasets with seat history for our draft model
     python -m cubebot expert-fetch USER   # an expert's own 17Lands cube drafts (data/<name>_17lands/, gitignored)
+    python -m cubebot theme-checks        # expert's deck-building themes tested against 17Lands win rates
     python -m cubebot card-images         # CDN image URLs for labeling/viewer pages (labeling/card_images.json)
     python -m cubebot train-model         # train + evaluate our draft model vs Cube Cobra's
     python -m cubebot auto-sheets         # cube sheets for arena/lsv/vintage from the NMF lanes
@@ -560,6 +561,13 @@ def cmd_expert_fetch(args: argparse.Namespace) -> None:
     print(expert.fetch(args.user, start=args.start, name=args.name))
 
 
+def cmd_theme_checks(args: argparse.Namespace) -> None:
+    from cubebot import theme_checks
+
+    res = theme_checks.run(_raw_17l("game"))
+    print(json.dumps(res, indent=1))
+
+
 def cmd_card_images(args: argparse.Namespace) -> None:
     from cubebot import cardimages
 
@@ -744,6 +752,7 @@ def main(argv: list[str] | None = None) -> None:
         ("model-data", cmd_model_data),
         ("train-model", cmd_train_model),
         ("card-images", cmd_card_images),
+        ("theme-checks", cmd_theme_checks),
         ("expert-fetch", cmd_expert_fetch),
         ("retrain", cmd_retrain),
         ("guide-exp", cmd_guide_exp),
