@@ -152,3 +152,36 @@ def test_train_checkpoint_resume(tmp_path):
     assert not ck.with_suffix(".pt.tmp").exists()
     for (n, x), (_, y) in zip(straight.state_dict().items(), b.state_dict().items()):
         assert torch.allclose(x, y, atol=2e-3), n  # same run up to float noise
+
+
+def test_offset_dropout_and_exclude():
+    V = len(CARDS) + 1
+    content = np.random.default_rng(0).normal(size=(V, 10)).astype(np.float32)
+    m = DraftNet(content, n_lanes=3, d=16, offset_dropout=1.0)
+    with torch.no_grad():
+        m.offset.weight.normal_()
+        m.qoffset.weight.normal_()
+    b = {
+        "pack": torch.tensor([[1, 2]]), "pack_mask": torch.tensor([[True, True]]),
+        "pool": torch.tensor([[3]]), "pool_mask": torch.tensor([[True]]),
+        "hist": torch.tensor([[4]]), "hist_mask": torch.tensor([[True]]),
+        "hist_w": torch.tensor([[0.5]]), "skill": torch.tensor([3]), "cube": torch.tensor([0]),
+        "pick_frac": torch.tensor([0.1]), "pack_frac": torch.tensor([0.0]), "pack_no": torch.tensor([0]),
+    }
+    no_off = DraftNet(content, n_lanes=3, d=16, use_offsets=False)
+    no_off.load_state_dict(m.state_dict())
+    m.train()
+    no_off.eval()
+    assert torch.allclose(m(b)[0], no_off(b)[0], atol=1e-5)  # all offsets dropped == content only
+    m.eval()
+    assert not torch.allclose(m(b)[0], no_off(b)[0])        # offsets are used at inference
+
+    ps = D.PickSet()
+    ps.add_draft("x", [([1, 2, 3], 2, 0, 1, 3), ([1, 3], 3, 0, 2, 3)], skill=1, cube=0, split=0)
+    fp = ps.freeze()
+    ix = T.build_index(fp)
+    exclude = np.zeros(V, bool)
+    exclude[1] = True
+    bb = T.collate(fp, ix, np.array([0, 1]), "cpu", exclude=exclude)
+    assert bb["pack_mask"][0].tolist() == [False, True, True]    # card 1 removed from the pack
+    assert bb["hist"][1].tolist() == [1, 3] and bb["hist_mask"][1].tolist() == [False, True]  # ...and from history

@@ -66,7 +66,8 @@ def cubecobra_scores(fp: FrozenPicks, names: list[str], sel: np.ndarray, log=pri
     return out, cc_of
 
 
-def run(epochs: int = 4, ablations: bool = True, d: int = 128, resume: bool = False, log=print) -> dict:
+def run(epochs: int = 4, ablations: bool = True, d: int = 128, resume: bool = False,
+        offset_dropout: float = 0.0, log=print) -> dict:
     device = "cuda" if torch.cuda.is_available() else "cpu"
     fp, names, content, pop, lanes, lane_mask, ix = load(log)
     n_lanes = lanes.shape[1]
@@ -85,13 +86,15 @@ def run(epochs: int = 4, ablations: bool = True, d: int = 128, resume: bool = Fa
     for name, kw in variants.items():
         log(f"training {name} ...")
         torch.manual_seed(0)
-        m = DraftNet(content, n_lanes=n_lanes, d=d, **kw)
-        ckpt = OUT / "ckpt" / f"{name}_d{d}_e{epochs}.pt"
+        m = DraftNet(content, n_lanes=n_lanes, d=d, offset_dropout=offset_dropout if kw.get('use_offsets', True) else 0.0, **kw)
+        tag = f"_od{offset_dropout:g}" if offset_dropout else ""
+        ckpt = OUT / "ckpt" / f"{name}_d{d}_e{epochs}{tag}.pt"
         train_logs[name] = T.train(m, fp, ix, lanes=lanes, lane_mask=lane_mask, epochs=epochs, device=device,
                                    ckpt_path=ckpt, resume=resume, log=log)
         models[name] = m
     T.save_atomic({"state": models["full"].state_dict(), "names": names, "n_lanes": n_lanes, "d": d,
-                "content_dim": content.shape[1]}, OUT / f"model_d{d}_e{epochs}.pt")
+                "content_dim": content.shape[1], "offset_dropout": offset_dropout},
+                  OUT / f"model_d{d}_e{epochs}{'_od%g' % offset_dropout if offset_dropout else ''}.pt")
 
     result = {"d": d, "epochs": epochs, "train": train_logs, "params": sum(p.numel() for p in models["full"].parameters()),
               "params_trainable_no_content": sum(p.numel() for n, p in models["full"].named_parameters()),
@@ -125,5 +128,6 @@ def run(epochs: int = 4, ablations: bool = True, d: int = 128, resume: bool = Fa
         log(f"{set_name}: " + ", ".join(
             f"{k} top1={v['all']['overall']['top1']} contested={v['all']['overall']['contested_top1']}"
             for k, v in res.items() if isinstance(v, dict) and "all" in v))
-    T.save_json(result, OUT / ("eval.json" if ablations else f"eval_d{d}_e{epochs}.json"))
+    T.save_json(result, OUT / ("eval.json" if ablations else
+                               f"eval_d{d}_e{epochs}{'_od%g' % offset_dropout if offset_dropout else ''}.json"))
     return result

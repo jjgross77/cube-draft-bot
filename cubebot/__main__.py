@@ -440,10 +440,18 @@ def cmd_model_report(args: argparse.Namespace) -> None:
     print(md)
 
 
+def cmd_unseen_cards(args: argparse.Namespace) -> None:
+    from cubebot.draftmodel import unseen
+
+    res = unseen.run(epochs=args.epochs, d=args.dim, dropout=args.dropout)
+    print(json.dumps({k: v for k, v in res.items() if k != "held_out_cards"}, indent=1))
+
+
 def cmd_train_model(args: argparse.Namespace) -> None:
     from cubebot.draftmodel.run import OUT, run
 
-    run(epochs=args.epochs, ablations=not args.no_ablations, d=args.dim, resume=args.resume)
+    run(epochs=args.epochs, ablations=not args.no_ablations, d=args.dim, resume=args.resume,
+        offset_dropout=args.offset_dropout)
     print(f"wrote eval and model_d{args.dim}_e{args.epochs}.pt to {OUT}; "
           f"copy it to model_full.pt to make it the bot's model")
 
@@ -589,6 +597,7 @@ def main(argv: list[str] | None = None) -> None:
         ("lanes", cmd_lanes),
         ("model-data", cmd_model_data),
         ("train-model", cmd_train_model),
+        ("unseen-cards", cmd_unseen_cards),
         ("model-report", cmd_model_report),
         ("lane-roles", cmd_lane_roles),
         ("train-outcome", cmd_train_outcome),
@@ -636,11 +645,17 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("--bots", default="ours,cubecobra")
         if name == "model-report":
             sp.add_argument("--final", default="d192_e12", help="eval_<this>.json holds the final model's results")
+        if name == "unseen-cards":
+            sp.add_argument("--epochs", type=int, default=8)
+            sp.add_argument("--dim", type=int, default=128)
+            sp.add_argument("--dropout", type=float, default=0.15)
         if name == "train-model":
             sp.add_argument("--epochs", type=int, default=4)
             sp.add_argument("--no-ablations", action="store_true", help="train only the full model")
             sp.add_argument("--dim", type=int, default=128, help="card/context vector size")
             sp.add_argument("--resume", action="store_true", help="continue from the per-epoch checkpoints")
+            sp.add_argument("--offset-dropout", type=float, default=0.0,
+                            help="share of cards scored from content only in each training batch")
         if name == "lanes":
             sp.add_argument("--k", type=int, default=15, help="number of lanes")
             sp.add_argument("--functions", type=int, default=60, help="card-function clusters")
