@@ -41,7 +41,9 @@ def deal(cube: Cube, seats: int, packs: int, pack_size: int, rng: random.Random)
 
 def run_draft(cube: Cube, bots: Sequence[str] | Sequence[Bot], *, seed: int | None = None,
               packs: int = 3, pack_size: int = 15,
-              on_pick: Callable[[dict], None] | None = None) -> dict:
+              on_pick: Callable[[dict], None] | None = None,
+              builder: Callable | None = None) -> dict:
+    """``builder(pool, cube) -> Deck`` overrides both bots' own builders and the default."""
     seed = seed if seed is not None else random.randrange(2**31)
     rng = random.Random(seed)
     n = len(bots)
@@ -82,8 +84,8 @@ def run_draft(cube: Cube, bots: Sequence[str] | Sequence[Bot], *, seed: int | No
 
     decks = []
     for s, bot in enumerate(seat_bots):
-        builder = getattr(bot, "build_deck", None)
-        deck = builder(pools[s], cube) if builder else deckbuild.build_deck(pools[s])
+        build = builder or getattr(bot, "build_deck", None)
+        deck = build(pools[s], cube) if build else deckbuild.build_deck(pools[s])
         decks.append({"seat": s, **deck.to_json()})
 
     used: dict[str, Card] = {}  # every dealt card ends in some pool
@@ -98,6 +100,7 @@ def run_draft(cube: Cube, bots: Sequence[str] | Sequence[Bot], *, seed: int | No
         "cards": {name: {k: v for k, v in c.to_json().items() if k not in ("name", "oracle_id")}
                   for name, c in sorted(used.items())},
         "picks": picks,
+        "seen": [sorted({c.name for sp in history[s] for c in sp.cards}) for s in range(n)],
         "decks": decks,
         "elapsed_s": round(time.time() - t0, 2),
     }

@@ -19,6 +19,8 @@
     python -m cubebot model-data          # pick datasets with seat history for our draft model
     python -m cubebot train-model         # train + evaluate our draft model vs Cube Cobra's
     python -m cubebot lane-roles          # enabler/payoff balance, interaction, finishers, mana, fixing
+    python -m cubebot train-outcome       # deck -> win rate model + held-out evaluation
+    python -m cubebot evaluate-pods       # simulated pods, ours vs Cube Cobra, scored by the evaluators
 """
 
 from __future__ import annotations
@@ -352,6 +354,31 @@ def cmd_lane_roles(args: argparse.Namespace) -> None:
     print(f"wrote {config.ROOT / 'docs' / 'guide_findings.md'}")
 
 
+def cmd_train_outcome(args: argparse.Namespace) -> None:
+    from cubebot.evaluators import context, outcome
+
+    ctx = context.load_or_build(_raw_17l("game"))
+    om, ev = outcome.train(ctx, _raw_17l("game"))
+    om.save(context.CACHE / "outcome_model.pkl")
+    (context.CACHE / "outcome_eval.json").write_text(json.dumps(ev, indent=1), encoding="utf-8")
+    print(json.dumps(ev, indent=1))
+
+
+def cmd_evaluate_pods(args: argparse.Namespace) -> None:
+    from cubebot.evaluators import context, e2e
+    from cubebot.evaluators.outcome import OutcomeModel
+
+    ctx = context.load_or_build(_raw_17l("game"))
+    om = OutcomeModel.load()
+    gate = e2e.gate_from_winners(ctx)
+    for cube in args.cubes.split(","):
+        for bots in args.bots.split(","):
+            e2e.run_pods(cube, bots, range(args.pods), ctx, om, gate)
+    res = e2e.summarize(ctx)
+    (context.CACHE / "e2e_summary.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
+    print(json.dumps(res, indent=1))
+
+
 def cmd_model_report(args: argparse.Namespace) -> None:
     from cubebot.draftmodel import report
     from cubebot.draftmodel.run import OUT
@@ -461,6 +488,8 @@ def main(argv: list[str] | None = None) -> None:
         ("train-model", cmd_train_model),
         ("model-report", cmd_model_report),
         ("lane-roles", cmd_lane_roles),
+        ("train-outcome", cmd_train_outcome),
+        ("evaluate-pods", cmd_evaluate_pods),
     ]:
         sp = sub.add_parser(name)
         sp.add_argument("--force", action="store_true", help="re-download even if cached")
@@ -479,6 +508,10 @@ def main(argv: list[str] | None = None) -> None:
                             help="final-record: 6-7 win vs 0-1 win finished runs (default); "
                                  "win-rate: the original 6+ game win-rate gap")
             sp.add_argument("--name", default=None, help="overwrite this batch (e.g. batch_001) instead of adding one")
+        if name == "evaluate-pods":
+            sp.add_argument("--pods", type=int, default=100)
+            sp.add_argument("--cubes", default="arena,lsv")
+            sp.add_argument("--bots", default="ours,cubecobra")
         if name == "model-report":
             sp.add_argument("--final", default="d192_e12", help="eval_<this>.json holds the final model's results")
         if name == "train-model":
