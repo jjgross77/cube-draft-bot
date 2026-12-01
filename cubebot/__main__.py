@@ -19,6 +19,7 @@
     python -m cubebot model-data          # pick datasets with seat history for our draft model
     python -m cubebot train-model         # train + evaluate our draft model vs Cube Cobra's
     python -m cubebot lane-roles          # enabler/payoff balance, interaction, finishers, mana, fixing
+    python -m cubebot card-value          # card contribution vs pick priority, Power, traps -> guide
 """
 
 from __future__ import annotations
@@ -352,6 +353,15 @@ def cmd_lane_roles(args: argparse.Namespace) -> None:
     print(f"wrote {config.ROOT / 'docs' / 'guide_findings.md'}")
 
 
+def cmd_card_value(args: argparse.Namespace) -> None:
+    from cubebot import card_value, card_value_report
+
+    res = card_value.run()
+    doc = config.ROOT / "docs" / "guide_findings.md"
+    doc.write_text(card_value_report.append_to(doc.read_text(encoding="utf-8"), res), encoding="utf-8")
+    print(f"wrote {config.DERIVED_DIR / 'card_value.json'} and appended sections to {doc}")
+
+
 def cmd_model_report(args: argparse.Namespace) -> None:
     from cubebot.draftmodel import report
     from cubebot.draftmodel.run import OUT
@@ -461,6 +471,7 @@ def main(argv: list[str] | None = None) -> None:
         ("train-model", cmd_train_model),
         ("model-report", cmd_model_report),
         ("lane-roles", cmd_lane_roles),
+        ("card-value", cmd_card_value),
     ]:
         sp = sub.add_parser(name)
         sp.add_argument("--force", action="store_true", help="re-download even if cached")
