@@ -71,7 +71,11 @@ def fetch(user: str, start: str = "2019-01-01", end: str = "2026-12-31", name: s
     d = out_dir(name)
     (d / "drafts").mkdir(parents=True, exist_ok=True)
     events, cursor = [], None
-    while True:
+    cached = d / "events.json"
+    listing = True
+    if cached.exists() and __import__("os").environ.get("EXPERT_REUSE_EVENTS"):  # resume without re-listing
+        events, listing = json.loads(cached.read_text(encoding="utf-8")), False
+    while listing:
         q = f"/api/user_history/events/{user}?start_date={start}T00:00:00-08:00&end_date={end}T23:59:59-08:00"
         page = _get(q + (f"&cursor={cursor}" if cursor else ""))
         events += page.get("events") or []
