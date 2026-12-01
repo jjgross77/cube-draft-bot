@@ -17,6 +17,7 @@
     python -m cubebot card-features       # Scryfall oracle data, tags, text embeddings
     python -m cubebot lanes               # archetype lanes across both cubes + report
     python -m cubebot model-data          # pick datasets with seat history for our draft model
+    python -m cubebot expert-fetch USER   # an expert's own 17Lands cube drafts (data/<name>_17lands/, gitignored)
     python -m cubebot card-images         # CDN image URLs for labeling/viewer pages (labeling/card_images.json)
     python -m cubebot train-model         # train + evaluate our draft model vs Cube Cobra's
     python -m cubebot auto-sheets         # cube sheets for arena/lsv/vintage from the NMF lanes
@@ -237,6 +238,8 @@ def cmd_make_batch(args: argparse.Namespace) -> None:
     name = args.name or labeling.next_batch_name(batch_dir)
     src = "runs_17lands.jsonl" if args.truth == "final-record" else "decks_17lands.jsonl"
     deck_list = decks.read_jsonl(config.DERIVED_DIR / src)
+    if args.min_skill or args.min_lands or args.max_shortfall is not None:
+        deck_list = _competent(deck_list, args.min_skill, args.min_lands, args.max_shortfall)
     if args.name:  # regenerating a batch: never use it (or later batches) as its own prior
         prior = [(b, t) for b, t in labeling.load_prior(batch_dir) if b["batch"] < args.name]
     else:
@@ -247,12 +250,38 @@ def cmd_make_batch(args: argparse.Namespace) -> None:
         prior = []  # within-archetype batches don't repeat cross-archetype pairs
     batch, truth = labeling.make_batch(deck_list, _card_info(), name, args.n, truth=args.truth,
                                        prior=prior, seed=args.seed if args.seed is not None else int(name.split("_")[1]),
-                                       near_share=args.near_share, group_of=group_of)
+                                       near_share=args.near_share, group_of=group_of,
+                                       low_wins=tuple(int(x) for x in args.low_wins.split("-")))
     (batch_dir / f"{name}.json").write_text(json.dumps(batch, separators=(",", ":")), encoding="utf-8")
     (batch_dir / f"{name}.truth.json").write_text(json.dumps(truth, indent=1), encoding="utf-8")
     kinds = Counter(t["kind"] for t in truth["items"].values())
     print(f"wrote {batch_dir / name}.json ({batch['n']} items: {dict(kinds)}, truth={args.truth}) "
           f"and {name}.truth.json")
+
+
+def _competent(deck_list: list[dict], min_skill: float, min_lands: float, max_shortfall: float | None) -> list[dict]:
+    """Decks from skilled drafters with a functional mana base: 17Lands skill bucket >= min_skill,
+    lands (+ spell // land cards at their land share) >= min_lands, castability shortfall <= max_shortfall."""
+    from cubebot import deckfeatures as dfx
+    from cubebot.evaluators.context import load_or_build
+
+    facts = load_or_build(_raw_17l("game")).facts
+    out = []
+    for d in deck_list:
+        try:
+            if float(d.get("skill") or 0) < min_skill:
+                continue
+        except ValueError:
+            continue
+        deck = d["maindeck"]
+        lands = sum(c * (1.0 if n in dfx.BASIC_COLOR else facts[n].land_share if n in facts else 0.0) for n, c in deck.items())
+        if lands < min_lands:
+            continue
+        if max_shortfall is not None and dfx.mana_report(deck, facts).shortfall > max_shortfall:
+            continue
+        out.append(d)
+    print(f"competent-deck filter: {len(out)} of {len(deck_list)} decks kept")
+    return out
 
 
 def cmd_score_labels(args: argparse.Namespace) -> None:
@@ -525,6 +554,12 @@ def cmd_unseen_cards(args: argparse.Namespace) -> None:
     print(json.dumps({k: v for k, v in res.items() if k != "held_out_cards"}, indent=1))
 
 
+def cmd_expert_fetch(args: argparse.Namespace) -> None:
+    from cubebot import expert
+
+    print(expert.fetch(args.user, start=args.start, name=args.name))
+
+
 def cmd_card_images(args: argparse.Namespace) -> None:
     from cubebot import cardimages
 
@@ -709,6 +744,7 @@ def main(argv: list[str] | None = None) -> None:
         ("model-data", cmd_model_data),
         ("train-model", cmd_train_model),
         ("card-images", cmd_card_images),
+        ("expert-fetch", cmd_expert_fetch),
         ("retrain", cmd_retrain),
         ("guide-exp", cmd_guide_exp),
         ("auto-sheets", cmd_auto_sheets),
@@ -745,6 +781,10 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("--within", action="store_true",
                             help="pair decks of the same main lane (or lane class) and add attribute ratings")
             sp.add_argument("--near-share", type=float, default=0.25)
+            sp.add_argument("--low-wins", default="0-1", help="win range of the weaker run in clear pairs, e.g. 2-4")
+            sp.add_argument("--min-skill", type=float, default=0.0, help="17Lands skill bucket floor, e.g. 0.60")
+            sp.add_argument("--min-lands", type=float, default=0.0, help="lands + spell//land shares, e.g. 15")
+            sp.add_argument("--max-shortfall", type=float, default=None, help="castability shortfall cap, e.g. 0.15")
         if name == "augment-test":
             sp.add_argument("--cube", default="vintage")
             sp.add_argument("--max-picks", type=int, default=600000)
@@ -782,6 +822,10 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("--fresh", action="store_true", help="ignore training checkpoints")
         if name == "auto-sheets":
             sp.add_argument("cubes", nargs="*", default=["arena", "lsv", "vintage"])
+        if name == "expert-fetch":
+            sp.add_argument("user", help="17Lands user id from a shared user_history link")
+            sp.add_argument("--start", default="2019-01-01")
+            sp.add_argument("--name", default="jonathan", help="data/<name>_17lands/ (gitignored)")
         if name == "retrain":
             sp.add_argument("--rebuild", action="store_true", help="rebuild v2 picks even if they exist")
             sp.add_argument("--fresh", action="store_true", help="ignore v2 training checkpoints")
