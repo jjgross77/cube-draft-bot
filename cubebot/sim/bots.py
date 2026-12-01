@@ -204,8 +204,16 @@ def _ours_factory(cube: Cube, rng: random.Random) -> Bot:
     return factory(cube, rng)
 
 
+def _ours_sheet_factory(cube: Cube, rng: random.Random) -> Bot:
+    """Our sheet-conditioned model (guide-driven drafting) with the cube's sheet."""
+    from cubebot.draftmodel.sheet_bot import factory
+
+    return factory(cube, rng)
+
+
 BOTS: dict[str, Callable[[Cube, random.Random], Bot]] = {
     "ours": _ours_factory,
+    "ours_sheet": _ours_sheet_factory,
     "cubecobra": _cubecobra_factory,
     "heuristic": lambda cube, rng: HeuristicBot(),
     "random": lambda cube, rng: RandomBot(),

@@ -40,7 +40,7 @@ def bag_mean(ids: torch.Tensor, weights: torch.Tensor, V: int, eps: float = 1.0)
 
 class DraftNet(nn.Module):
     def __init__(self, content: np.ndarray, n_lanes: int = 15, d: int = 128, use_history: bool = True,
-                 use_offsets: bool = True, offset_dropout: float = 0.0):
+                 use_offsets: bool = True, offset_dropout: float = 0.0, sheet: bool = False, kmax: int = 20):
         super().__init__()
         V, F_in = content.shape
         self.register_buffer("content", torch.as_tensor(content, dtype=torch.float32))
@@ -67,6 +67,12 @@ class DraftNet(nn.Module):
         self.quality = nn.Linear(d, 1)
         # non-linear fit of each pack card to the context (cheap: at most ~15 cards per pick)
         self.pair = nn.Sequential(nn.Linear(3 * d, 128), nn.GELU(), nn.Linear(128, 1))
+        # optional cube-sheet synergy term (guide-driven drafting); sheets are loaded with syn.set_sheets()
+        self.syn = None
+        if sheet:
+            from cubebot.draftmodel.sheet_synergy import SheetSynergy
+
+            self.syn = SheetSynergy(d, kmax=kmax)
 
     def _offset_keep(self, ids: torch.Tensor) -> torch.Tensor:
         if self._keep is None:
@@ -89,7 +95,10 @@ class DraftNet(nn.Module):
             self._keep = (torch.rand(V, device=self.content.device) >= self.offset_dropout).float()
         else:
             self._keep = None
-        cv = self.all_card_vecs()
+        h0 = self.card_mlp(self.content)
+        cv = h0
+        if self.use_offsets:
+            cv = cv + self.offset.weight * self._offset_keep(torch.arange(V, device=h0.device)).unsqueeze(-1)
         # Set encoders as (bag-of-cards matrix) @ (per-card transform): the transform runs
         # once per vocabulary card instead of once per card slot in the batch.
         pool_phi = self.pool_phi(cv)
@@ -115,6 +124,11 @@ class DraftNet(nn.Module):
              + self.pair(torch.cat([ce, pv, ce * pv], dim=-1)).squeeze(-1))
         if self.use_offsets:
             s = s + self.qoffset(b["pack"]).squeeze(-1) * self._offset_keep(b["pack"])
+        if self.syn is not None and "draft" in b:
+            pool_sum = torch.zeros(len(s), V, device=s.device).scatter_add_(1, b["pool"], b["pool_mask"].float())
+            hm = b["hist_mask"].float()
+            hist_late = bag_mean(b["hist"], b["hist_w"] * hm, V, eps=1e-3)
+            s = s + self.syn(h0, b, pool_sum, hist_late)
         s = s.masked_fill(~b["pack_mask"], float("-inf"))
         return s, lane_logits
 
