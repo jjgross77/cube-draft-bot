@@ -198,6 +198,7 @@ def _enforce_roles(chosen: list[str], bench: list[str], values: dict[str, float]
             chosen[chosen.index(drop)] = add
             bench.remove(add)
             notes.append(f"lane {lane}: swapped {drop} for {want} {add}")
+    chosen = _complete_packages(chosen, bench, values, ctx, notes)
     # control lanes: 4+ finishers
     if lane in CONTROL_LANES:
         for _ in range(4):
@@ -212,6 +213,58 @@ def _enforce_roles(chosen: list[str], bench: list[str], values: dict[str, float]
             bench.remove(add)
             notes.append(f"control: swapped {drop} for finisher {add}")
     return chosen
+
+
+def _complete_packages(chosen: list[str], bench: list[str], values: dict[str, float], ctx: CardContext,
+                       notes: list[str]) -> list[str]:
+    """Don't ship a half-built synergy package (``evaluators.cohesion`` rule) when the pool has the fix.
+
+    For a deck whose main lane is a synergy lane: a package among its plans with 2+ enablers and no payoff
+    (or the reverse) gets the best on-color bench card of the missing role; 2+ reanimation spells with no
+    big target get the best big target. Each swap drops the weakest chosen card that has no role in that
+    package. Half-built packages cost synergy decks ~4.9 pts of game win rate (cross-fitted 17Lands test)."""
+    from collections import Counter
+
+    from cubebot.evaluators import cohesion
+
+    chosen = list(chosen)
+    for _ in range(3):
+        deck = Counter(chosen)
+        if ctx.lane_class.get(cohesion.main_lane(deck, ctx)) != "synergy":
+            break
+        pl = cohesion.plans(deck, ctx)
+        fix = None
+        for name in pl["incoherent"]:
+            lane = next((j for j in ctx.roles if ctx.lane_names[j - 1].split(":")[0] == name), None)
+            roles = ctx.roles.get(lane, {})
+            rc = dfx.role_counts(deck, roles)
+            want = "payoff" if rc["payoff"] == 0 else "enabler"
+            add = next((n for n in bench if roles.get(n) == want), None)
+            if add is not None:
+                fix = (add, roles, f"{name}: added {want}")
+                break
+        if fix is None and cohesion.reanimation_unsupported(cohesion.reanimation(deck, ctx.facts)):
+            add = next((n for n in bench if cohesion.reanimation({n: 1}, ctx.facts)["targets"]), None)
+            if add is not None:
+                fix = (add, {}, "reanimation: added a target")
+        if fix is None:
+            break
+        add, roles, why = fix
+        spells, _ = _reanimation_spell_set()
+        keep = lambda n: roles.get(n) in ("enabler", "payoff") or n in spells  # noqa: E731
+        drop = min((n for n in chosen if not keep(n)), key=lambda n: values.get(n, 0), default=None)
+        if drop is None:
+            break
+        chosen[chosen.index(drop)] = add
+        bench.remove(add)
+        notes.append(f"{why} {add} for {drop}")
+    return chosen
+
+
+def _reanimation_spell_set():
+    from cubebot.theme_checks import _reanimation_sets
+
+    return _reanimation_sets()
 
 
 # ---------------------------------------------------------------- card values from our draft model
