@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 import random
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Iterable
 
@@ -476,3 +476,56 @@ def critique_stats(labels: list[dict], judged: dict[str, dict]) -> dict:
             "choice_matches_call": {"n": n_choice, "rate": round(same / n_choice, 3) if n_choice else None},
             "explicit_call_votes": {**call_votes, "agree_rate": rate(call_votes)},
             "marks": {k: {**v, "agree_rate": rate(v)} for k, v in sorted(by.items())}}
+
+
+# ---------------------------------------------------------------- blind bot-vs-bot batches
+
+
+def _seats(path: Path) -> dict[tuple[int, int], dict]:
+    out = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            r = json.loads(line)
+            for st in r["seats"]:
+                out[(r["seed"], st["seat"])] = st
+    return out
+
+
+def pods_batch(pods_dir: Path, plan: dict[str, int], info: dict[str, dict], batch_name: str, *,
+               bot_a: str = "ours_needs", bot_b: str = "cubecobra", seed: int = 0,
+               close_share: float = 0.6) -> tuple[dict, dict]:
+    """Blind pairs from full-table pod runs of two bots on the same seeds: for each cube in ``plan``
+    (cube -> pairs), the decks of the same seed and seat, one from each bot, shown as A/B in random
+    order. Which bot built which deck is only in the truth file. ``close_share`` of the pairs are drawn
+    from seats whose predicted win rates are within 2 pts (the hard cases); the rest at random.
+    Pods must log ``deck`` and ``pool`` per seat (``evaluators.e2e``)."""
+    rng = random.Random(seed)
+    items = []
+    for cube, n in plan.items():
+        sa = _seats(Path(pods_dir) / f"{cube}_{bot_a}.jsonl")
+        sb = _seats(Path(pods_dir) / f"{cube}_{bot_b}.jsonl")
+        keys = sorted(k for k in sa.keys() & sb.keys() if "deck" in sa[k] and "deck" in sb[k])
+        close = [k for k in keys if abs(sa[k]["score"] - sb[k]["score"]) <= 0.02]
+        n_close = min(len(close), round(n * close_share))
+        pick = rng.sample(close, n_close)
+        rest = [k for k in keys if k not in set(pick)]
+        pick += rng.sample(rest, n - n_close)
+        for k in pick:
+            pair = [(bot_a, sa[k]), (bot_b, sb[k])]
+            rng.shuffle(pair)
+            items.append((cube, k, pair))
+    rng.shuffle(items)
+    batch = {"batch": batch_name, "kind": "blind-h2h", "ratings": RATING_ATTRS, "n": len(items), "items": []}
+    tr = {"batch": batch_name, "truth": "bot", "items": {}}
+    for i, (cube, (sd, seat), pair) in enumerate(items, 1):
+        iid = f"{batch_name}-{i:03d}"
+        shown, truth = {}, {"kind": "h2h", "better": None, "cube": cube, "seed": sd, "seat": seat}
+        for side, (bot, st) in zip("ab", pair):
+            main = Counter(st["deck"])
+            side_cards = Counter(st.get("pool") or []) - Counter({n: c for n, c in main.items()})
+            shown[side] = decklist(dict(main), info, dict(side_cards))
+            truth[side] = {"bot": bot, "score": st["score"], "colors": st.get("colors"), "health": st.get("health"),
+                           "gate_pass": st.get("gate_pass")}
+        batch["items"].append({"id": iid, **shown})
+        tr["items"][iid] = truth
+    return batch, tr
