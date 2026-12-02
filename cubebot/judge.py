@@ -39,6 +39,14 @@ ATTRS = {
 PAIR_SCALE = 0.03  # win-rate difference giving ~73% P(better): clear-pair AUC of the outcome model
 CLOSE = (0.4, 0.6)
 GOLDFISH_GAMES = 600
+# Cheap hand disruption. In 17Lands decks a first discard spell is worth +2.3 pts more in combo decks than
+# in others (t 2.8; the overall negative comes from non-combo decks), and extra copies in combo cost ~1.5
+# pts each (t -2.3). Whether it beats no discard in combo isn't clear (t 1.3), and interaction-heavy
+# non-combo decks get nothing extra from it (t 0.0), so the judge only stops calling a combo deck's
+# single discard spell a mistake and notes its role. "Combo" here = a combo-class lane with 3+ of the deck's
+# lane cards (recall 0.70 / precision 0.42 against the NMF lane membership of 17Lands decks).
+DISCARD = {"Duress", "Thoughtseize", "Inquisition of Kozilek", "Grief", "Hymn to Tourach", "Kitesail Freebooter",
+           "Tidehollow Sculler"}
 
 
 class Judge:
@@ -114,7 +122,10 @@ class Judge:
             rc = dfx.role_counts(deck, roles)
             if (rc["enabler"] >= 2 and rc["payoff"] == 0) or (rc["payoff"] >= 2 and rc["enabler"] == 0):
                 incoherent.append(ctx.lane_names[lane - 1].split(":")[0])
-        return {"plans": sum(1 for _, k in top if k >= plan_min),
+        from cubebot.autosheet import LANE_CLASS
+
+        return {"combo_plan": any(LANE_CLASS.get(j) == "combo" and k >= 3 for j, k in top),
+                "plans": sum(1 for _, k in top if k >= plan_min),
                 "plan_lanes": [ctx.lane_names[j - 1].split(":")[0] for j, k in top if k >= plan_min],
                 "top2_share": round(sum(k for _, k in top[:2]) / tot, 3) if tot else 1.0,
                 "incoherent": incoherent}
@@ -183,7 +194,7 @@ class Judge:
         }
         flags = self._flags(deck, r, checks(deck, self.ctx.facts))
         return {"win_rate": round(r["win_rate"], 4), "scores": sc, "score_notes": notes, "flags": flags,
-                "key_cards": self._key_cards(deck)}
+                "key_cards": self._key_cards(deck, "combo" if r["combo_plan"] else r["cls"])}
 
     def _flags(self, deck, r, chk) -> list[dict]:
         tgt = self.needs["targets"].get(r["cls"], {})
@@ -219,11 +230,14 @@ class Judge:
         if r["synergy"] and c.get("enabler", 0) >= 2 and c.get("payoff", 0) >= 2:
             fl.append({"id": "on_plan_payoffs", "sev": "good",
                        "text": f"on-plan: {c.get('enabler', 0)} enablers and {c.get('payoff', 0)} payoffs"})
+        disc = [n for n in deck if n in DISCARD]
+        if (r["cls"] == "combo" or r["combo_plan"]) and sum(deck[n] for n in disc) == 1:
+            fl.append({"id": "combo_hand_disruption", "sev": "good", "text": f"{disc[0]}: hand disruption for combo"})
         if self._pct(r["cls"], "interaction", r["interaction"]) >= 0.8:
             fl.append({"id": "deep_interaction", "sev": "good", "text": f"lots of interaction ({r['interaction']:.0f})"})
         return fl
 
-    def _key_cards(self, deck: dict[str, int]) -> list[dict]:
+    def _key_cards(self, deck: dict[str, int], cls: str | None = None) -> list[dict]:
         from cubebot.theme_checks import DRAW7
 
         facts = self.ctx.facts
@@ -234,7 +248,9 @@ class Judge:
         vals.sort(key=lambda x: -x[1])
         # a negative key card must be clearly negative in the pooled fit (90% interval excludes 0) and
         # negative among 60%+ drafters too (card_value.skilled_fit), when that fit is available
-        sure_neg = lambda n: ((self.ci.get(n) or [0, 0])[1] < 0  # noqa: E731
+        lone_combo_discard = cls == "combo" and sum(k for n, k in deck.items() if n in DISCARD) == 1
+        sure_neg = lambda n: (not (lone_combo_discard and n in DISCARD)  # noqa: E731
+                              and (self.ci.get(n) or [0, 0])[1] < 0
                               and (not self.value_60 or self.value_60.get(n, 0.0) < 0))
         pick = [v for v in vals[:3] if v[1] > 0] + [v for v in vals[::-1] if v[1] < 0 and sure_neg(v[0])][:3]
         out = []

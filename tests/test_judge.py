@@ -76,3 +76,12 @@ def test_negative_key_cards_need_both_fits():
     assert "Galvanic Discharge" not in keys            # positive among 60%+ drafters
     assert "Noise" not in keys                         # pooled interval includes 0
     assert "-0.19 among 60%+ drafters" in keys["Duress"]["why"]
+
+
+def test_lone_discard_in_combo_is_not_a_negative_key_card():
+    j = _bare_judge()
+    j.value = {"Duress": -0.44, "Bolt": 0.71}
+    j.ci = {"Duress": [-0.62, -0.14], "Bolt": [0.49, 1.03]}
+    j.value_60 = {"Duress": -0.19, "Bolt": 0.26}
+    assert "Duress" in {c["name"] for c in j._key_cards({"Duress": 1, "Bolt": 1}, "aggro")}
+    assert "Duress" not in {c["name"] for c in j._key_cards({"Duress": 1, "Bolt": 1}, "combo")}
