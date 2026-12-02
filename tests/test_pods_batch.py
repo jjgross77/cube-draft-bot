@@ -24,3 +24,14 @@ def test_pods_batch_pairs_same_seat_and_hides_bots(tmp_path):
         names = {c["name"] for side in "ab" for c in it[side]["cards"]}
         assert any(n.endswith(f"card{t['seat']}") for n in names)                     # same seat on both sides
         assert any(c["name"].startswith(("ours_side", "cc_side")) for side in "ab" for c in it[side]["sideboard"])
+
+
+def test_h2h_stats_counts_bot_picks_and_model_agreement():
+    truth = {"b-001": {"kind": "h2h", "cube": "arena", "a": {"bot": "ours_needs", "score": 0.62}, "b": {"bot": "cubecobra", "score": 0.60}},
+             "b-002": {"kind": "h2h", "cube": "arena", "a": {"bot": "cubecobra", "score": 0.65}, "b": {"bot": "ours_needs", "score": 0.61}},
+             "b-003": {"kind": "h2h", "cube": "lsv", "a": {"bot": "cubecobra", "score": 0.6}, "b": {"bot": "ours_needs", "score": 0.6}}}
+    labels = [{"id": "b-001", "choice": "A", "timestamp": "1"}, {"id": "b-002", "choice": "B", "timestamp": "2"},
+              {"id": "b-003", "choice": "close", "timestamp": "3"}]
+    r = labeling.h2h_stats(labels, truth)
+    assert r["picked"] == {"ours": 2, "other": 0, "close": 1, "unlabeled": 0}
+    assert r["ours_share_of_calls"] == 1.0 and r["agrees_with_predicted_win_rate"] == 0.5

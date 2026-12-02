@@ -529,3 +529,37 @@ def pods_batch(pods_dir: Path, plan: dict[str, int], info: dict[str, dict], batc
         batch["items"].append({"id": iid, **shown})
         tr["items"][iid] = truth
     return batch, tr
+
+
+def h2h_stats(labels: list[dict], truth: dict[str, dict], ours: str = "ours_needs") -> dict | None:
+    """Blind bot-vs-bot items (truth kind "h2h"): which bot's deck the labeler picked, and whether the pick
+    agrees with the outcome model's predicted win rate (the higher-scored deck)."""
+    last: dict[str, dict] = {}
+    for lab in sorted(labels, key=lambda x: x.get("timestamp") or ""):
+        last[lab["id"]] = lab
+    rows = [(lab, truth[i]) for i, lab in last.items() if i in truth and truth[i].get("kind") == "h2h"]
+    if not rows:
+        return None
+    picked = {"ours": 0, "other": 0, "close": 0, "unlabeled": 0}
+    agree = n_called = 0
+    by_cube: dict[str, dict[str, int]] = defaultdict(lambda: {"ours": 0, "other": 0, "close": 0})
+    for lab, t in rows:
+        ch = lab.get("choice")
+        if ch in ("A", "B"):
+            side = ch.lower()
+            who = "ours" if t[side]["bot"] == ours else "other"
+            picked[who] += 1
+            by_cube[t.get("cube", "?")][who] += 1
+            other = "b" if side == "a" else "a"
+            n_called += 1
+            agree += t[side]["score"] >= t[other]["score"]
+        elif ch in ("C", "close"):
+            picked["close"] += 1
+            by_cube[t.get("cube", "?")]["close"] += 1
+        else:
+            picked["unlabeled"] += 1
+    called = picked["ours"] + picked["other"]
+    return {"items": len(rows), "picked": picked,
+            "ours_share_of_calls": round(picked["ours"] / called, 3) if called else None,
+            "agrees_with_predicted_win_rate": round(agree / n_called, 3) if n_called else None,
+            "by_cube": dict(by_cube)}
