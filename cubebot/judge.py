@@ -197,6 +197,13 @@ class Judge:
         # Plans set the band (1-2 plans: 3-5, 3 plans: 2-3, 4+: 1-2); concentration within the class
         # (top-two share vs skilled decks of the same class) picks the step inside it.
         q = self._pct(r["cls"], "top2_share", r["top2_share"])
+        if not r.get("synergy", True):
+            # Good-stuff aggro/midrange/control: across 5,462 decks of 60%+ drafters, plan count and
+            # concentration add nothing beyond card power (scattered ones lose because their cards are
+            # weaker), so only half-built packages move it off neutral.
+            out["cohesion"] = max(1, 3 + (q >= 0.75) - len(r["incoherent"])
+                                  - (1 if self.reanimation_unsupported(r["reanimation"]) else 0))
+            return out
         if r["plans"] <= 2:
             coh = 3 + (q >= 0.5) + (q >= 0.75)
         elif r["plans"] == 3:
@@ -263,7 +270,7 @@ class Judge:
         if self.reanimation_unsupported(re_):
             fl.append({"id": "reanimation_no_targets", "sev": "bad",
                        "text": f"{re_['spells']} reanimation spell(s) but {re_['targets']} big target(s)"})
-        if r["plans"] >= 3:
+        if r["plans"] >= 3 and r.get("synergy", True):  # costs synergy decks; good stuff can flex
             fl.append({"id": "scattered_plans", "sev": "bad",
                        "text": f"spread over {r['plans']} plans ({', '.join(r['plan_lanes'][:4])})"})
         if r["cls"] == "control" and r["finishers"] == 0:

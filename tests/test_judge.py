@@ -115,3 +115,12 @@ def test_scattered_aggro_deck_reads_as_midrange():
     assert J.deck_class("aggro", 2) == "aggro"
     assert J.deck_class("aggro", 3) == "value"
     assert J.deck_class("combo", 4) == "combo"
+
+
+def test_good_stuff_cohesion_is_neutral_but_synergy_is_capped_by_plans():
+    j = _bare_judge()
+    base = {k: 0.0 for k in ("castability", "fixers", "no_color_screw", "on_curve", "mana_by_t4", "interaction",
+                             "finishers", "threats", "top2_share", "easy_casts", "early_threats")}
+    r = {**base, "cls": "value", "plans": 4, "incoherent": [], "reanimation": {"spells": 0, "targets": 0}}
+    assert j.scores({**r, "synergy": False})["cohesion"] == 3
+    assert j.scores({**r, "synergy": True})["cohesion"] <= 2
