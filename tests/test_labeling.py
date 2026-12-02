@@ -167,7 +167,9 @@ def test_next_batch_name(tmp_path):
 
 
 @pytest.mark.parametrize("line,expected", [("Creature — Elf", "Creature"), ("Artifact Creature — Golem", "Creature"),
-                                           ("Legendary Planeswalker — Jace", "Planeswalker"), ("Kindred Instant", "Instant")])
+                                           ("Legendary Planeswalker — Jace", "Planeswalker"), ("Kindred Instant", "Instant"),
+                                           ("Enchantment Land — Urza's Saga", "Land"), ("Artifact Land", "Land"),
+                                           ("Sorcery // Land", "Sorcery")])
 def test_main_type(line, expected):
     assert labeling.main_type(line) == expected
 
