@@ -39,7 +39,13 @@ ATTRS = {
 # Extra features for one class: aggro decks need creatures down early, not just cheap spells.
 CLASS_ATTRS = {("aggro", "curve"): ["early_threats"]}
 EXTRA_FEATS = ["early_threats"]
-PAIR_SCALE = 0.03  # win-rate difference giving ~73% P(better): clear-pair AUC of the outcome model
+PAIR_SCALE = 0.03
+
+
+def deck_class(lane_cls: str, plans: int) -> str:
+    """An aggro lane deck spread over 3+ plans plays as midrange ("value"), not aggro: it shouldn't be
+    held to aggro's one-drop count (Jonathan, batch_003-007 A: a 3-color deck with bigger plays)."""
+    return "value" if lane_cls == "aggro" and plans >= 3 else lane_cls  # win-rate difference giving ~73% P(better): clear-pair AUC of the outcome model
 CLOSE = (0.4, 0.6)
 GOLDFISH_GAMES = 600
 # Cheap hand disruption. In 17Lands decks a first discard spell is worth +2.3 pts more in combo decks than
@@ -87,17 +93,18 @@ class Judge:
         cnt = deck_counts(deck, ctx.facts, mana.colors or None, ctx.roles.get(lane, {}))
         threats = sum(k for n, k in deck.items() if n in ctx.facts and not ctx.facts[n].is_land
                       and ("Creature" in ctx.facts[n].types or "Planeswalker" in ctx.facts[n].types))
+        pl = self.plans(deck)
         lands = sum(k * (1.0 if n in dfx.BASIC_COLOR else ctx.facts[n].land_share if n in ctx.facts else 0.0) for n, k in deck.items())
         return {
             "castability": -f("castability_shortfall"), "fixers": f("fixers"), "no_color_screw": -g.color_screw,
             "on_curve": g.on_curve, "mana_by_t4": g.mana_by_t4, "interaction": f("interaction"),
             "finishers": f("finishers"), "threats": float(threats), "balance": f("main_balance"),
-            "lane_focus": f("lane_focus"), **self.plans(deck),
+            "lane_focus": f("lane_focus"), **pl,
             "reanimation": self.reanimation(deck),
             # context, not scored
             "shortfall": mana.shortfall, "colors": mana.colors, "splash": mana.splash_colors, "lands": lands,
             "easy_casts": -mana.hard, "hard_casts": mana.hard, **self.drops(deck),
-            "lane": lane, "cls": lane_class(lane), "synergy": ctx.lane_class.get(lane) == "synergy",
+            "lane": lane, "cls": deck_class(lane_class(lane), pl["plans"]), "synergy": ctx.lane_class.get(lane) == "synergy",
             "counts": dict(cnt), "win_rate": float(self.om.predict(x[None, :])[0]),
         }
 
