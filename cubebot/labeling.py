@@ -117,12 +117,14 @@ def _pair(a: dict, b: dict, rng: random.Random) -> tuple[dict, dict]:
     return (a, b) if rng.random() < 0.5 else (b, a)
 
 
-def _color_groups(pool: list[dict], rng: random.Random, min_group_share: float) -> tuple[list[str], dict]:
-    by_color: dict[str, list[dict]] = defaultdict(list)
+def _color_groups(pool: list[dict], rng: random.Random, min_group_share: float,
+                  key=lambda d: d["main_colors"]) -> tuple[list, dict]:
+    by_color: dict = defaultdict(list)
     for d in pool:
-        by_color[d["main_colors"]].append(d)
-    # Round-robin over the common color combinations (>= 1% of decks) so rare
-    # 4-5 color piles don't get as many A slots as WR aggro.
+        by_color[key(d)].append(d)
+    # Round-robin over the common groups (>= min_group_share of decks): color combinations by default,
+    # so rare 4-5 color piles don't get as many A slots as WR aggro; archetypes for within-archetype
+    # batches, so each archetype gets about the same number of pairs whatever its popularity.
     groups = sorted(g for g, ds in by_color.items() if len(ds) >= max(1, min_group_share * len(pool)))
     for g in groups:
         rng.shuffle(by_color[g])
@@ -131,7 +133,7 @@ def _color_groups(pool: list[dict], rng: random.Random, min_group_share: float) 
 
 
 def _draw(wanted: list, pool: list[dict], rng: random.Random, a_ok, partners,
-          min_group_share: float) -> list[tuple[str, dict, dict]]:
+          min_group_share: float, key=lambda d: d["main_colors"]) -> list[tuple[str, dict, dict]]:
     """Generic pair drawer.
 
     ``wanted`` is a list of (kind, target) slots. Deck A comes round-robin over
@@ -139,7 +141,7 @@ def _draw(wanted: list, pool: list[dict], rng: random.Random, a_ok, partners,
     ``partners(slot, a)``. Decks never repeat within a batch, and the two decks
     of a pair always come from different drafts.
     """
-    groups, by_color = _color_groups(pool, rng, min_group_share)
+    groups, by_color = _color_groups(pool, rng, min_group_share, key)
     used: set[str] = set()
     out: list[tuple[str, dict, dict]] = []
     wanted = list(wanted)
@@ -211,9 +213,10 @@ def sample_pairs_final(runs: list[dict], n_clear: int, n_near: int, rng: random.
             return cands
         return same_archetype(a, cands, group_of)
 
-    if group_of is not None:  # only decks with a known archetype can be paired within one
-        pool = [r for r in pool if r["key"] in group_of]
     wanted = [("clear", None)] * n_clear + [("near", records[i % len(records)]) for i in range(n_near)]
+    if group_of is not None:  # only decks with a known archetype can be paired within one;
+        pool = [r for r in pool if r["key"] in group_of]  # balance pairs across archetypes
+        return _draw(wanted, pool, rng, a_ok, partners, min(min_group_share, 0.005), key=lambda r: group_of[r["key"]][0])
     return _draw(wanted, pool, rng, a_ok, partners, min_group_share)
 
 

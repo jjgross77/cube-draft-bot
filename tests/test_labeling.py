@@ -265,3 +265,16 @@ def test_within_archetype_batch_and_ratings():
     assert res["rated_decks"] == 40
     assert res["attributes"]["interaction"]["interaction count"] == 1.0
     assert res["attributes"]["mana"]["n"] == 0
+
+
+def test_within_archetype_batch_balances_lanes():
+    from collections import Counter
+
+    runs = _fake_runs()
+    # lane 1 holds ~80% of decks; pairs should still spread evenly across the three lanes
+    lanes_of = {r["key"]: ((1, "Big", "aggro") if i % 5 else ((2, "Small", "control") if i % 10 else (3, "Tiny", "combo")))
+                for i, r in enumerate(runs)}
+    batch, truth = labeling.make_batch(runs, INFO, "batch_009", 12, seed=1, near_share=0.0, repeat_share=0.0,
+                                       group_of=lanes_of)
+    per_lane = Counter(it["archetype"]["name"] for it in batch["items"])
+    assert len(batch["items"]) == 12 and max(per_lane.values()) - min(per_lane.values()) <= 2, per_lane
