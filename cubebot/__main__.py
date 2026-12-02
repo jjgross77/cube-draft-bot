@@ -242,6 +242,15 @@ def cmd_make_batch(args: argparse.Namespace) -> None:
     batch_dir = config.ROOT / "labeling" / "batches"
     batch_dir.mkdir(parents=True, exist_ok=True)
     name = args.name or labeling.next_batch_name(batch_dir)
+    if args.from_pods:  # blind bot-vs-bot pairs from pod runs (no judge block; bots only in the truth file)
+        plan = {c: int(k) for c, k in (x.split(":") for x in args.pods_plan.split(","))}
+        name = args.name or labeling.next_batch_name(batch_dir)
+        batch, truth = labeling.pods_batch(Path(args.from_pods), plan, _card_info(), name,
+                                           seed=args.seed if args.seed is not None else int(name.split("_")[1]))
+        (batch_dir / f"{name}.json").write_text(json.dumps(batch, separators=(",", ":")), encoding="utf-8")
+        (batch_dir / f"{name}.truth.json").write_text(json.dumps(truth, indent=1), encoding="utf-8")
+        print(f"wrote {batch_dir / name}.json ({batch['n']} blind pairs: {plan}) and {name}.truth.json")
+        return
     src = "runs_17lands.jsonl" if args.truth == "final-record" else "decks_17lands.jsonl"
     deck_list = decks.read_jsonl(config.DERIVED_DIR / src)
     if args.min_skill or args.min_lands or args.max_shortfall is not None:
@@ -867,6 +876,8 @@ def main(argv: list[str] | None = None) -> None:
                             help="pair decks of the same main lane (or lane class) and add attribute ratings")
             sp.add_argument("--near-share", type=float, default=0.25)
             sp.add_argument("--judge", action="store_true", help="add the deck judge's take to every item")
+            sp.add_argument("--from-pods", default=None, help="pods dir: blind pairs of two bots' decks (same seed+seat)")
+            sp.add_argument("--pods-plan", default="arena:11,lsv:2,synergy:2", help="cube:pairs,... for --from-pods")
             sp.add_argument("--low-wins", default="0-1", help="win range of the weaker run in clear pairs, e.g. 2-4")
             sp.add_argument("--min-skill", type=float, default=0.0, help="17Lands skill bucket floor, e.g. 0.60")
             sp.add_argument("--min-lands", type=float, default=0.0, help="lands + spell//land shares, e.g. 15")

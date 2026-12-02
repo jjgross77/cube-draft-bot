@@ -86,7 +86,8 @@ def run_pods(cube_key: str, bots: str, seeds: range, ctx: CardContext, om: Outco
         for seed in seeds:
             if seed in done:
                 continue
-            log_ = run_draft(cube, lineup(bots), seed=seed, builder=build)
+            seat_bots = lineup(bots)
+            log_ = run_draft(cube, seat_bots, seed=seed, builder=build)
             seats = []
             for s, deck in enumerate(log_["decks"]):
                 dd = deck_dict(deck)
@@ -110,7 +111,8 @@ def run_pods(cube_key: str, bots: str, seeds: range, ctx: CardContext, om: Outco
                               "goldfish": gres.to_json(), "gate_pass": gate.passes(gres),
                               "wasted_picks": wasted, "wasted_picks_1_15": wasted_early,
                               "hindsight_best": round(best_score, 4), "regret": round(best_score - score, 4),
-                              "main_lane": lane, "health": deck_health(dd, ctx), "main": deck["main"], **syn})
+                              "main_lane": lane, "health": deck_health(dd, ctx), "main": deck["main"],
+                              "bot": seat_bots[s], "deck": dd, "pool": picks, **syn})
             f.write(json.dumps({"seed": seed, "cube": cube_key, "bots": bots, "seats": seats}) + "\n")
             f.flush()
             if seed % 10 == 0:
@@ -123,10 +125,14 @@ def deck_health(deck: dict[str, int], ctx: CardContext) -> dict:
     from cubebot import deckfeatures as dfx
     from cubebot.needs import deck_counts
 
+    from cubebot.evaluators import cohesion
+
     mana = dfx.mana_report(deck, ctx.facts)
     c = deck_counts(deck, ctx.facts, mana.colors or None, {})
+    syn_lane = ctx.lane_class.get(cohesion.main_lane(deck, ctx)) == "synergy"
     return {"shortfall": round(mana.shortfall, 4), "colors": len(mana.colors), "drop1": c["drop1"], "drop2": c["drop2"],
-            "drop3": c["drop3"], "interaction": c["interaction"], "finisher": c["finisher"]}
+            "drop3": c["drop3"], "interaction": c["interaction"], "finisher": c["finisher"],
+            "synergy_lane": syn_lane, "half_built": cohesion.half_built(deck, ctx) if syn_lane else 0}
 
 
 def synergy_profile(deck: dict[str, int], ctx: CardContext) -> dict:
