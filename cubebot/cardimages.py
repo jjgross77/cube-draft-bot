@@ -27,21 +27,37 @@ def _uris(card: dict) -> dict | None:
 
 
 def oracle_index(path: Path) -> dict[str, dict]:
-    """normalized name (full and front face) -> image URIs."""
-    out: dict[str, dict] = {}
+    """normalized name -> image URIs.
+
+    Names are matched in priority order: a card's own name, then its front face, then other faces
+    and flavor/printed names. A later tier never overrides an earlier one, so a face that shares a
+    name with a real card (Emeritus of Ideation's prepared half is named "Ancestral Recall") can't
+    shadow that card."""
     with gzip.open(path, "rt", encoding="utf-8") as f:
         text = f.read()
     cards = json.loads(text) if text.lstrip().startswith("[") else [json.loads(x) for x in text.splitlines() if x.strip()]
+    return index_cards(cards)
+
+
+def index_cards(cards: list[dict]) -> dict[str, dict]:
+    tiers: list[dict[str, dict]] = [{}, {}, {}]
     for c in cards:
         if c.get("layout") in ("art_series", "token", "double_faced_token", "emblem"):
             continue
         u = _uris(c)
         if not u:
             continue
-        for n in [c["name"]] + [f.get("name") for f in c.get("card_faces") or [] if f.get("name")] + \
-                 [c.get("flavor_name"), c.get("printed_name")]:
+        faces = [f.get("name") for f in c.get("card_faces") or [] if f.get("name")]
+        tiers[0].setdefault(normalize(c["name"]), u)
+        if faces:
+            tiers[1].setdefault(normalize(faces[0]), u)
+        for n in faces[1:] + [c.get("flavor_name"), c.get("printed_name")]:
             if n:
-                out.setdefault(normalize(n), u)
+                tiers[2].setdefault(normalize(n), u)
+    out: dict[str, dict] = {}
+    for t in tiers:
+        for k, v in t.items():
+            out.setdefault(k, v)
     return out
 
 
