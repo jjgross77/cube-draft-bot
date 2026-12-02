@@ -22,6 +22,9 @@ import numpy as np
 from cubebot import deckfeatures as dfx
 
 LIFT_MIN = 1.3
+# Lanes whose enablers are good on their own: mana rocks and dorks need no big-mana payoff, so a ramp
+# lane without payoffs isn't a half-built package (they made the adjustment misfire on 6-3 / 7-1 decks).
+NOT_A_PACKAGE = ("ramp",)
 PLAN_MIN = 4
 _base_cache: dict[int, np.ndarray | None] = {}
 
@@ -54,6 +57,8 @@ def plans(deck: dict[str, int], ctx, lift_min: float = LIFT_MIN, plan_min: int =
     incoherent = []
     for lane, roles in ctx.roles.items():
         if lane not in plan_ids:  # only packages the deck is actually pursuing
+            continue
+        if ctx.lane_names[lane - 1].lower().startswith(NOT_A_PACKAGE):  # rocks / dorks are fine without a payoff
             continue
         rc = dfx.role_counts(deck, roles)
         if (rc["enabler"] >= 2 and rc["payoff"] == 0) or (rc["payoff"] >= 2 and rc["enabler"] == 0):
@@ -89,9 +94,10 @@ def half_built(deck: dict[str, int], ctx, pl: dict | None = None) -> int:
 
 # Win-rate adjustment for half-built packages in synergy decks, applied after the outcome model (which
 # can't learn it: few decks have one). Source: cross-fitted test on 5,462 17Lands decks of 60%+ drafters
-# (5-fold out-of-fold outcome predictions, game win rate ~ skill + prediction + feature), synergy/combo
-# lanes: -3.14 pts per half-built package, 90% CI -5.2 to -1.1 (n = 1,522); no effect for other decks.
-HALF_BUILT_PENALTY = 0.031
+# (5-fold out-of-fold outcome predictions, game win rate ~ skill + prediction + feature), ramp lanes not
+# counted as packages: synergy/combo lanes -4.89 pts per half-built package, 90% CI -8.0 to -1.8
+# (n = 1,522, 121 with a half-built package); no effect for other decks (+2.2, CI -1.4 to +5.8).
+HALF_BUILT_PENALTY = 0.049
 
 
 def main_lane(deck: dict[str, int], ctx) -> int:
