@@ -1,0 +1,100 @@
+{
+ "batch": "batch_002",
+ "exported": "2026-12-01T04:48:12.578Z",
+ "n_items": 30,
+ "labels": [
+  {
+   "id": "batch_002-001",
+   "choice": null,
+   "reason": "A: memory jar and myr battlesphere are weak, fiery confluence is hard to cast, tribal flames underwhelming. B: nettlecyst is weak, draw sevens aren't well supported, needs more 2-drops.",
+   "ratings": {
+    "a": {
+     "mana": 2,
+     "curve": 4,
+     "interaction": 3,
+     "plan": 3,
+     "cohesion": 3,
+     "overall": 2
+    },
+    "b": {
+     "mana": 4,
+     "curve": 2,
+     "interaction": 3,
+     "plan": 3,
+     "cohesion": 2,
+     "overall": 2
+    }
+   },
+   "timestamp": "2026-12-01T03:12:23.662Z",
+   "ms": 448487
+  },
+  {
+   "id": "batch_002-002",
+   "choice": "A",
+   "reason": "Both decks running some bad cards: lotus petal, batterskull, unlicensed hearse, talisman. Baubles probably not great. Sage of the skies probably worth running.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-01T03:17:57.757Z",
+   "ms": 321395
+  },
+  {
+   "id": "batch_002-003",
+   "choice": "B",
+   "reason": "A should absolutely be running gut and pyrokinesis over stuff like ulamog and batterskull. I like B better but it's also running some bad cards like displacer kitten and jace.",
+   "ratings": {
+    "a": {
+     "overall": 1
+    },
+    "b": {}
+   },
+   "timestamp": "2026-12-01T03:20:03.114Z",
+   "ms": 125356
+  },
+  {
+   "id": "batch_002-004",
+   "choice": "A",
+   "reason": "Ulamog is a weak payoff and Necromancy is worth running. Golos looks especially bad and fractured is probably too ambitious to splash. Not enough targets to sacrifice to recurring nightmare.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-01T03:23:06.251Z",
+   "ms": 183137
+  },
+  {
+   "id": "batch_002-005",
+   "choice": "A",
+   "reason": "Sanguine evangelist looks strong, and I don't get the black splash in B.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-01T03:24:18.647Z",
+   "ms": 72396
+  },
+  {
+   "id": "batch_002-006",
+   "choice": "A",
+   "reason": "Reprieve looks strong and batterskull weak. B looks a bit underpowered though and curve lacking at 3-drops.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-01T03:26:00.185Z",
+   "ms": 101538
+  },
+  {
+   "id": "batch_002-007",
+   "choice": "A",
+   "reason": "Lack of 2-drops in A is pretty bad, I'd definitely run containment priest at least. Witch enchanter should be played more like a land than a 4-drop. Ephemerate doesn't seem great either. \n\nThe mana base in B is horrible though. Definitely not enough to support 5 colors, nor the strong 1-drops like Ragavan. \n\nB is definitely worse.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-01T04:47:12.736Z",
+   "ms": 4742964
+  }
+ ]
+}

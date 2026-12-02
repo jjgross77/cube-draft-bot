@@ -1,0 +1,29 @@
+{
+ "batch": "batch_003",
+ "saved": "2026-12-02T02:14:59+00:00",
+ "n_items": 30,
+ "labels": [
+  {
+   "id": "batch_003-001",
+   "choice": "B",
+   "reason": "A suffers from a lack of synergy and mediocre power level. Mana base stretched a bit thin to support UU for three steps and counterspell along with a larger quantity of white and black cards. No particular synergy for nethergoyf, not a lot of evasive cheap creatures for shinobi. Collective brutality is underpowered without reanimator synergies. Thundertrap trainer is mediocre without big synergy payoffs. Lion sash is only okay and also W-intensive. I might cut library and play another colored mana source; library also underperforms without acceleration. I'd also like to see one or two more high-power cards at the 3+ mana level. Valki is probably worth running. \n\nB looks fairly solid gameplan and adequate fixing. I'd cut mana vault and definitely play oust. I expect yawgmoth to be mediocre. \n\nCompared to the bot's take, I think Duress is fine disruption, and the dual lands are also fine in A. Bot's take on B is harsh on the one-drops, I think it's adequate for a midrange deck. Dual lands are fine in B too.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-02T01:53:29.277Z",
+   "ms": 34199621
+  },
+  {
+   "id": "batch_003-002",
+   "choice": "A",
+   "reason": "A is way better and it's not even close. A has a pretty solid aggro plan overall. I would cut library of alexandria. Kolaghan's command is out of place as it's more value/midrange/control oriented. \n\nB has so many problems though. This drafter picked up a bunch of super premium cards like Comet and Minsc&Boo, but the splashes of big midrange value cards clashes with the aggro gameplan. The reanimator gameplan is incoherent and poorly supported, especially since there are no premium payoffs and Torsten can't even hit the best two cards (Comet and M&B). B will win some games with lucky draws but I expect it to play very inconsistently. \n\nI disagree with the bot's criticism that A has reanimation with fewer than 2 targets. Emperor of bones is an excellent card on its own. I agree pyrite spellbomb is underpowered as well. On B, I strongly disagree with the bot's rating of 5.0 on cohesion as this deck is actually rather scattered across three gameplans.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-02T02:00:05.281Z",
+   "ms": 396003
+  }
+ ]
+}
