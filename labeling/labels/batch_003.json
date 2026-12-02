@@ -1,6 +1,6 @@
 {
  "batch": "batch_003",
- "saved": "2026-12-02T03:00:51+00:00",
+ "saved": "2026-12-02T03:25:54+00:00",
  "n_items": 30,
  "labels": [
   {
@@ -86,6 +86,33 @@
    },
    "timestamp": "2026-12-02T02:48:29.524Z",
    "ms": 907204
+  },
+  {
+   "id": "batch_003-005",
+   "choice": "close",
+   "reason": "Both decks look awful, it's hard to call. The only real positive quality of both decks is the power. \n\nA has all of these huge cost things and few ways to ramp, really just urza. This deck is very weak without academy or workshop. Adeline is completely at odds with the ramp strategy, and ulamog isn't even a great ramp target and isn't even that exciting with nexus of becoming. I don't know what Lavaspur Boots accomplishes, and timetwister doesn't even look like a net positive here. There's no synergy with coveted jewel and it's hard to defend. \n\nB has way too many color requirements, even despite the decent amount of dual lands. Beza is not good enough to justify WW. Brain freeze is not that well supported, and there's not much synergy with upheaval. The draw 7 theme is weakly supported and definitely not worth splashing red for wheel of fortune (there's no graveyard synergy either). LED is unlikely to do much in this deck and it's going to be super hard to combo off brain freeze. Even Barrowgoyf is underperforming (compared to its usual premium status) with only 5 creatures. \n\nNeither deck even has anything interesting in the sideboard. \n\nDisagree with Bot's point on draw-sevens in B; narset is enough to justify the draw 7s. Yet the cohesion is low, I'd rate it lower than 3.0 for sure. Bot needs to consider synergy and arechtypes when evaluating adeline for A -- it's a great card but in the wrong deck. Bot overvalues cohesion for A because it's too hard to ramp to the true big plays.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "critique": {
+    "call": null,
+    "marks": {
+     "a:flag:draw7_unsupported": "agree",
+     "b:flag:draw7_unsupported": "disagree",
+     "b:score:cohesion": "disagree",
+     "b:score:plan": "disagree",
+     "a:card:Talisman of Indulgence": "agree",
+     "a:card:Talisman of Unity": "agree",
+     "a:card:Ulamog, the Infinite Gyre": "agree",
+     "a:card:Adeline, Resplendent Cathar": "disagree",
+     "a:card:Mox Pearl": "agree",
+     "a:card:Mox Jet": "agree",
+     "a:score:cohesion": "disagree"
+    }
+   },
+   "timestamp": "2026-12-02T03:25:54.525Z",
+   "ms": 1473054
   }
  ]
 }
