@@ -107,3 +107,11 @@ def test_drops_count_proactive_plays_not_rocks_x_spells_or_held_removal():
     assert (d["p1"], d["p2"], d["p3"]) == (2, 0, 1)   # Ragavan, Memnite; Oko; Krasis (X) isn't a 2-drop
     assert d["cheap_spells"] == 1                     # Swords; not the Mox, not Pest Infestation
     assert d["early_threats"] == 2.0
+
+
+def test_scattered_aggro_deck_reads_as_midrange():
+    from cubebot import judge as J
+
+    assert J.deck_class("aggro", 2) == "aggro"
+    assert J.deck_class("aggro", 3) == "value"
+    assert J.deck_class("combo", 4) == "combo"
