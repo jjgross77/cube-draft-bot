@@ -228,6 +228,7 @@ class ManaReport:
     shortfall: float                   # mean over spells of the worst color's missing fraction
     splash_colors: str                 # colors needed by <= 3 spells
     fixers: float                      # dual/fetch lands + cheap any-color rocks/dorks
+    hard: float = 0.0                  # spell copies missing over a quarter of their colored sources
 
 
 def mana_report(deck: dict[str, int], facts: dict[str, CardFacts]) -> ManaReport:
@@ -276,7 +277,8 @@ def mana_report(deck: dict[str, int], facts: dict[str, CardFacts]) -> ManaReport
         miss += [worst] * n
     shortfall = sum(miss) / len(miss) if miss else 0.0
     splash = "".join(c for c in colors if color_count[c] <= 3)
-    return ManaReport(colors, {c: round(v, 1) for c, v in sources.items() if v}, needed, shortfall, splash, fixers)
+    return ManaReport(colors, {c: round(v, 1) for c, v in sources.items() if v}, needed, shortfall, splash, fixers,
+                      hard=float(sum(m > 0.25 for m in miss)))
 
 
 def is_fixing_land(f: CardFacts) -> bool:
