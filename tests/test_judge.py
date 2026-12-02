@@ -42,7 +42,8 @@ def _bare_judge(facts=None):
 def test_cohesion_capped_by_competing_plans_and_half_built_packages():
     j = _bare_judge()
     base = {k: 0.0 for k in ("castability", "fixers", "no_color_screw", "on_curve", "mana_by_t4", "interaction",
-                             "finishers", "threats", "top2_share")}
+                             "finishers", "threats", "top2_share", "easy_casts",
+                             "early_threats")}
     r = {**base, "cls": "aggro", "plans": 3, "incoherent": ["reanimate"], "reanimation": {"spells": 0, "targets": 0}}
     assert j.scores(r)["cohesion"] == 2          # 3 plans at the median: 3, minus 1 half-built package
     r2 = {**r, "plans": 4, "incoherent": []}
@@ -85,3 +86,22 @@ def test_lone_discard_in_combo_is_not_a_negative_key_card():
     j.value_60 = {"Duress": -0.19, "Bolt": 0.26}
     assert "Duress" in {c["name"] for c in j._key_cards({"Duress": 1, "Bolt": 1}, "aggro")}
     assert "Duress" not in {c["name"] for c in j._key_cards({"Duress": 1, "Bolt": 1}, "combo")}
+
+
+def test_drops_count_proactive_plays_not_rocks_x_spells_or_held_removal():
+    from cubebot.deckfeatures import CardFacts
+
+    facts = {
+        "Ragavan": CardFacts("Ragavan", ["Creature"], 1, {"R": 1}, cost="{R}"),
+        "Memnite": CardFacts("Memnite", ["Artifact", "Creature"], 0, {}, cost="{0}"),
+        "Swords to Plowshares": CardFacts("Swords to Plowshares", ["Instant"], 1, {"W": 1}, cost="{W}"),
+        "Mox Pearl": CardFacts("Mox Pearl", ["Artifact"], 0, {}, produces="W", cost="{0}"),
+        "Pest Infestation": CardFacts("Pest Infestation", ["Sorcery"], 1, {"G": 1}, cost="{X}{X}{G}"),
+        "Hydroid Krasis": CardFacts("Hydroid Krasis", ["Creature"], 2, {"G": 1, "U": 1}, cost="{X}{G}{U}"),
+        "Oko, Thief of Crowns": CardFacts("Oko, Thief of Crowns", ["Planeswalker"], 3, {"G": 1, "U": 1}, cost="{1}{G}{U}"),
+    }
+    j = _bare_judge(facts)
+    d = j.drops({n: 1 for n in facts})
+    assert (d["p1"], d["p2"], d["p3"]) == (2, 0, 1)   # Ragavan, Memnite; Oko; Krasis (X) isn't a 2-drop
+    assert d["cheap_spells"] == 1                     # Swords; not the Mox, not Pest Infestation
+    assert d["early_threats"] == 2.0

@@ -30,12 +30,15 @@ from cubebot import deckfeatures as dfx
 
 REF_PATH = config.DERIVED_DIR / "judge_ref.json"
 ATTRS = {
-    "mana": ["castability", "fixers", "no_color_screw"],
+    "mana": ["castability", "fixers", "no_color_screw", "easy_casts"],
     "curve": ["on_curve", "mana_by_t4"],
     "interaction": ["interaction"],
     "plan": ["finishers", "threats"],
     "cohesion": ["top2_share"],  # then capped by the number of competing plans (see scores)
 }
+# Extra features for one class: aggro decks need creatures down early, not just cheap spells.
+CLASS_ATTRS = {("aggro", "curve"): ["early_threats"]}
+EXTRA_FEATS = ["early_threats"]
 PAIR_SCALE = 0.03  # win-rate difference giving ~73% P(better): clear-pair AUC of the outcome model
 CLOSE = (0.4, 0.6)
 GOLDFISH_GAMES = 600
@@ -93,9 +96,28 @@ class Judge:
             "reanimation": self.reanimation(deck),
             # context, not scored
             "shortfall": mana.shortfall, "colors": mana.colors, "splash": mana.splash_colors, "lands": lands,
+            "easy_casts": -mana.hard, "hard_casts": mana.hard, **self.drops(deck),
             "lane": lane, "cls": lane_class(lane), "synergy": ctx.lane_class.get(lane) == "synergy",
             "counts": dict(cnt), "win_rate": float(self.om.predict(x[None, :])[0]),
         }
+
+    def drops(self, deck: dict[str, int]) -> dict:
+        """Proactive 1/2/3-drops (creatures and planeswalkers, X costs excluded) and cheap other spells.
+        Swords or Portable Hole cost one but are held for later; mana rocks and Moxen aren't plays."""
+        p = Counter()
+        cheap = 0
+        for n, k in deck.items():
+            f = self.ctx.facts.get(n)
+            if f is None or f.is_land or f.mdfc_land:
+                continue
+            if "{X}" in (getattr(f, "cost", "") or ""):
+                continue
+            if "Creature" in f.types or "Planeswalker" in f.types:
+                if f.cmc <= 3:
+                    p[int(max(f.cmc, 1))] += k
+            elif f.cmc <= 1 and not (f.produces and "Artifact" in f.types):
+                cheap += k
+        return {"p1": p[1], "p2": p[2], "p3": p[3], "early_threats": float(p[1] + p[2]), "cheap_spells": cheap}
 
     def plans(self, deck: dict[str, int], lift_min: float = 1.3, plan_min: int = 4) -> dict:
         """Competing game plans: each nonland card goes to the lane it is most characteristic of (lane
@@ -154,6 +176,7 @@ class Judge:
     def scores(self, r: dict) -> dict[str, int]:
         out = {}
         for attr, feats in ATTRS.items():
+            feats = feats + CLASS_ATTRS.get((r["cls"], attr), [])
             p = np.mean([self._pct(r["cls"], ft, r[ft]) for ft in feats])
             out[attr] = int(min(5, max(1, math.ceil(p * 5)))) if p > 0 else 1
         # cohesion: a deck spread over 3+ plans can't be cohesive; each half-built synergy package costs a point
@@ -182,9 +205,11 @@ class Judge:
         c = r["counts"]
         notes = {
             "mana": f"{r['lands']:.0f} lands, {r['fixers']:.0f} fixers, {len(r['colors'])} colors"
-                    + (f", splash {r['splash']}" if r["splash"] else "") + f", shortfall {r['shortfall']:.2f}",
-            "curve": f"{c.get('drop1', 0)}/{c.get('drop2', 0)}/{c.get('drop3', 0)} one/two/three-drops, "
-                     f"on curve {r['on_curve']:.0%} of turns",
+                    + (f", splash {r['splash']}" if r["splash"] else "") + f", shortfall {r['shortfall']:.2f}"
+                    + (f", {r['hard_casts']:.0f} hard-to-cast spells" if r["hard_casts"] else ""),
+            "curve": f"{r['p1']}/{r['p2']}/{r['p3']} creature/planeswalker 1/2/3-drops"
+                     + (f" (+{r['cheap_spells']} cheap spells)" if r["cheap_spells"] else "")
+                     + f", on curve {r['on_curve']:.0%} of turns",
             "interaction": f"{r['interaction']:.0f} interaction",
             "plan": f"{r['finishers']:.0f} finishers, {r['threats']:.0f} creatures/planeswalkers",
             "cohesion": f"{r['cls']} deck, {r['plans']} plan(s)"
@@ -205,15 +230,19 @@ class Judge:
                        "text": f"{len(r['colors'])}-color mana base ({r['colors']}): ~2.5 pts worse than its cards suggest"})
         if r["shortfall"] > 0.15:
             fl.append({"id": "castability", "sev": "bad", "text": f"castability shortfall {r['shortfall']:.2f} (too few sources)"})
+        dt = ((self.ref or {}).get("_drop_targets") or {}).get(r["cls"])
         for k, label in (("drop1", "one-drops"), ("drop2", "two-drops"), ("drop3", "three-drops")):
-            t = tgt.get(k)
-            # one-drops matter for aggro; tempo/value only flag a big gap; control/combo don't need them
-            slack = 3 if k != "drop1" else {"aggro": 3, "tempo": 5, "value": 5}.get(r["cls"])
-            if slack is None:
+            # one-drops matter for aggro only (a midrange deck's Swords isn't a turn-1 play anyway)
+            if k == "drop1" and r["cls"] != "aggro":
                 continue
-            if t and c.get(k, 0) <= t - slack:
+            slack = 2 if r["cls"] == "aggro" else 3
+            if dt:  # proactive drops (creatures/planeswalkers) against winning decks of the class
+                have, t, what = r["p" + k[-1]], dt["p" + k[-1]], f"creature/planeswalker {label}"
+            else:
+                have, t, what = c.get(k, 0), tgt.get(k), label
+            if t and have <= t - slack:
                 fl.append({"id": f"curve_gap_{k[-1]}", "sev": "bad",
-                           "text": f"only {c.get(k, 0)} {label} (winning {r['cls']} decks: ~{t:.0f})"})
+                           "text": f"only {have} {what} (winning {r['cls']} decks: ~{t:.0f})"})
         if chk["draw7_unsupported"]:
             fl.append({"id": "draw7_unsupported", "sev": "bad", "text": "draw-sevens without enough cheap cards to empty the hand"})
         re_ = r["reanimation"]
@@ -300,10 +329,13 @@ def build_ref(judge: Judge | None = None, min_skill: float = 0.60, log=print) ->
                 runs.append(r)
         except ValueError:
             continue
-    feats = [f for fs in ATTRS.values() for f in fs]
+    feats = [f for fs in ATTRS.values() for f in fs] + EXTRA_FEATS
+    drops: dict[str, list] = {}
     by_cls: dict[str, dict[str, list]] = {}
     for i, r in enumerate(runs):
         x = judge.raw(r["maindeck"])
+        if r.get("run_wins", 0) >= 6:
+            drops.setdefault(x["cls"], []).append([x["p1"], x["p2"], x["p3"]])
         for key in (x["cls"], "all"):
             d = by_cls.setdefault(key, {f: [] for f in feats})
             for f in feats:
@@ -311,6 +343,9 @@ def build_ref(judge: Judge | None = None, min_skill: float = 0.60, log=print) ->
         if i % 500 == 0:
             log(f"  judge reference: {i}/{len(runs)} decks")
     ref = {k: {f: sorted(v) for f, v in d.items()} for k, d in by_cls.items()}
+    # proactive drop counts of winning (6+ win) decks per class, for the curve-gap flags
+    ref["_drop_targets"] = {c: dict(zip(("p1", "p2", "p3"), np.median(np.asarray(v), axis=0).tolist()))
+                            for c, v in drops.items() if len(v) >= 30}
     ref["_meta"] = {"decks": len(runs), "min_skill": min_skill,
                     "per_class": {k: len(next(iter(d.values()))) for k, d in by_cls.items()}}
     REF_PATH.write_text(json.dumps(ref), encoding="utf-8")
