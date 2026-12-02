@@ -60,6 +60,10 @@ def card_info_from_carddict(carddict: dict[str, dict]) -> dict[str, dict]:
 
 
 def main_type(type_line: str) -> str:
+    """The section a card is listed under. Anything whose front face is a land (Urza's Saga,
+    artifact lands, Dryad Arbor) goes with the lands; spell // land cards stay spells."""
+    if "Land" in (type_line or "").split(" // ")[0]:
+        return "Land"
     for t in TYPE_ORDER:
         if t in (type_line or ""):
             return t
