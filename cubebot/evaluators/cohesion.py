@@ -85,3 +85,29 @@ def reanimation_unsupported(re_: dict) -> bool:
 def half_built(deck: dict[str, int], ctx, pl: dict | None = None) -> int:
     pl = pl or plans(deck, ctx)
     return len(pl["incoherent"]) + int(reanimation_unsupported(reanimation(deck, ctx.facts)))
+
+
+# Win-rate adjustment for half-built packages in synergy decks, applied after the outcome model (which
+# can't learn it: few decks have one). Source: cross-fitted test on 5,462 17Lands decks of 60%+ drafters
+# (5-fold out-of-fold outcome predictions, game win rate ~ skill + prediction + feature), synergy/combo
+# lanes: -3.14 pts per half-built package, 90% CI -5.2 to -1.1 (n = 1,522); no effect for other decks.
+HALF_BUILT_PENALTY = 0.031
+
+
+def main_lane(deck: dict[str, int], ctx) -> int:
+    """The deck's main lane from its nonland cards' lane profiles (as in outcome.deck_features)."""
+    lane = None
+    for n, k in deck.items():
+        f = ctx.facts.get(n)
+        p = ctx.lane_profile.get(n)
+        if p is None or (f is not None and f.is_land) or n in dfx.BASIC_COLOR:
+            continue
+        lane = k * p if lane is None else lane + k * p
+    return int(np.argmax(lane)) + 1 if lane is not None and np.any(lane) else 0
+
+
+def win_rate_adjustment(deck: dict[str, int], ctx) -> float:
+    """-HALF_BUILT_PENALTY per half-built package for decks whose main lane is a synergy lane; else 0."""
+    if ctx.lane_class.get(main_lane(deck, ctx)) != "synergy":
+        return 0.0
+    return -HALF_BUILT_PENALTY * half_built(deck, ctx)

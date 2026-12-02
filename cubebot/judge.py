@@ -80,6 +80,7 @@ class Judge:
 
     def raw(self, deck: dict[str, int]) -> dict:
         from cubebot.evaluators import goldfish as GF
+        from cubebot.evaluators import cohesion
         from cubebot.evaluators.outcome import HIGH_SKILL, deck_features, feature_names
         from cubebot.needs import _main_lane, deck_counts, lane_class
 
@@ -105,7 +106,7 @@ class Judge:
             "shortfall": mana.shortfall, "colors": mana.colors, "splash": mana.splash_colors, "lands": lands,
             "easy_casts": -mana.hard, "hard_casts": mana.hard, **self.drops(deck),
             "lane": lane, "cls": deck_class(lane_class(lane), pl["plans"]), "synergy": ctx.lane_class.get(lane) == "synergy",
-            "counts": dict(cnt), "win_rate": float(self.om.predict(x[None, :])[0]),
+            "counts": dict(cnt), "win_rate": float(self.om.predict(x[None, :])[0]) + cohesion.win_rate_adjustment(deck, ctx),
         }
 
     def drops(self, deck: dict[str, int]) -> dict:

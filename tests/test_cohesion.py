@@ -26,8 +26,17 @@ def test_half_built_counts_pursued_package_and_unsupported_reanimation():
     assert abs(pl["top2_share"] - 1.0) < 1e-9
 
 
-def test_outcome_feature_names_include_cohesion():
+def test_win_rate_adjustment_only_for_synergy_decks():
+    ctx = _ctx()
+    deck = {"e1": 1, "e2": 1, "x1": 1, "x2": 1, "x3": 1, "x4": 1}      # main lane 1, one half-built package
+    ctx.lane_class = {1: "synergy", 2: "good-stuff"}
+    assert abs(cohesion.win_rate_adjustment(deck, ctx) + cohesion.HALF_BUILT_PENALTY) < 1e-12
+    ctx.lane_class = {1: "good-stuff", 2: "good-stuff"}
+    assert cohesion.win_rate_adjustment(deck, ctx) == 0.0
+
+
+def test_outcome_features_unchanged_by_cohesion():
     from cubebot.evaluators.outcome import feature_names
 
     names = feature_names(15)
-    assert "half_built_x_synergy" in names and "top2_share_x_synergy" in names
+    assert "half_built_x_synergy" not in names and names[-2:] == ["skill", "skill_missing"]
