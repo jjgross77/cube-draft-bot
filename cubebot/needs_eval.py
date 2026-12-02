@@ -64,6 +64,11 @@ def run(lambdas=(0.0, 0.1, 0.25, 0.5, 1.0, 2.0), n_per_cube: int = 20000, log=pr
             m = T.metrics(T.score_rows(fp, sel, scores, popularity))
             changed = float(np.mean([np.argmax(sc) != np.argmax(lg) for sc, lg in zip(scores, logits)]))
             res[key]["lambda"][str(lam)] = {"top1": m["top1"], "contested_top1": m["contested_top1"], "pick_changed": round(changed, 4)}
+            if key == "arena":  # drafters in the 60%+ skill buckets (bins 5-6)
+                hi = fp.skill[sel] >= 5
+                mh = T.metrics(T.score_rows(fp, sel[hi], [sc for sc, h in zip(scores, hi) if h], popularity))
+                res[key]["lambda"][str(lam)]["skill_60plus"] = {"picks": mh["picks"], "top1": mh["top1"],
+                                                               "contested_top1": mh["contested_top1"]}
             log(f"{key} lambda={lam}: top1={m['top1']} contested={m['contested_top1']} changed={changed:.3f}")
     (config.DERIVED_DIR / "needs_eval.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
     return res

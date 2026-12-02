@@ -46,7 +46,8 @@ def on_color(f: dfx.CardFacts, colors: str | None) -> bool:
     return colors is None or all(c in colors for c in f.pips)
 
 
-def card_needs(name: str, f: dfx.CardFacts | None, colors: str | None, roles: dict[str, str]) -> set[str]:
+def card_needs(name: str, f: dfx.CardFacts | None, colors: str | None, roles: dict[str, str],
+               extra_finishers: frozenset | set = frozenset()) -> set[str]:
     """The needs this card fills in a deck of ``colors`` (None = colors not settled yet)."""
     if f is None:
         return set()
@@ -62,7 +63,7 @@ def card_needs(name: str, f: dfx.CardFacts | None, colors: str | None, roles: di
         out.add(f"drop{int(max(f.cmc, 1))}")
     if dfx.is_interaction(f):
         out.add("interaction")
-    if dfx.is_finisher(f):
+    if dfx.wins_game(f, extra_finishers):
         out.add("finisher")
     if f.produces and f.cmc <= 2 and len(set(f.produces)) >= 3:
         out.add("fixing")
@@ -72,12 +73,13 @@ def card_needs(name: str, f: dfx.CardFacts | None, colors: str | None, roles: di
     return out
 
 
-def deck_counts(deck: dict[str, int], facts, colors: str | None, roles: dict[str, str]) -> Counter:
+def deck_counts(deck: dict[str, int], facts, colors: str | None, roles: dict[str, str],
+                extra_finishers: frozenset | set = frozenset()) -> Counter:
     c: Counter = Counter()
     for n, k in deck.items():
         if n in dfx.BASIC_COLOR:
             continue
-        for need in card_needs(n, facts.get(n), colors, roles):
+        for need in card_needs(n, facts.get(n), colors, roles, extra_finishers):
             c[need] += k
     return c
 

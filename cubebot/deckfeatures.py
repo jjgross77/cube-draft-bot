@@ -182,6 +182,33 @@ def is_finisher(c: CardFacts) -> bool:
     return False
 
 
+# Engine win conditions: cards that close games through repeated damage, drain, scaling or an alternate win,
+# not through a big body. Synergy-heavy cubes (e.g. Caleb Gannon's Powered Synergy Cube) have few
+# "is_finisher" threats by design; their games end through these. Kept narrow on purpose.
+_ENGINE_PATTERNS = [
+    r"you win the game",
+    r"whenever [^.]*, (?:each|target) (?:opponent|player) loses \d+ life",
+    r"whenever [^.]*, [^.]*deals? \d+ damage to each opponent",
+    r"sacrifice (?:a|an|another) [^:]*: [^.]*deals? \d+ damage to any target",
+    r"remove a \+1/\+1 counter from [^:]*: [^.]*deals? \d+ damage to any target",
+    r"deals? 50 damage",
+    r"(?:equipped|enchanted) creature gets \+\d+/\+\d+ for each",
+]
+_ENGINE_RE = re.compile("|".join(_ENGINE_PATTERNS), re.I)
+
+
+def is_engine_finisher(c: CardFacts) -> bool:
+    """Closes games as an engine (repeat drain or damage, counter/equipment scaling, alternate win)."""
+    return not c.is_land and bool(_ENGINE_RE.search(c.text or ""))
+
+
+def wins_game(c: CardFacts, extra: set[str] | frozenset = frozenset()) -> bool:
+    """A plan to close the game: a threat (``is_finisher``), an engine win condition, or a card the cube's
+    written guide names as an archetype payoff (``extra``). Used by the judge, needs and pod health; the
+    outcome model keeps ``is_finisher`` (its features were fitted with it)."""
+    return is_finisher(c) or is_engine_finisher(c) or c.name in extra
+
+
 def mana_sources(c: CardFacts, deck_colors: str) -> dict[str, float]:
     """Colored sources this card provides to a deck of ``deck_colors``.
 
