@@ -34,7 +34,7 @@ def feature_names(n_lanes: int) -> list[str]:
             + [f"lane_{j + 1}" for j in range(n_lanes)]
             + ["lane_focus", "main_lane_synergy", "main_enablers", "main_payoffs", "main_balance", "main_balance_target",
                "finishers", "interaction", "castability_shortfall", "spell_colors", "fixers", "splash",
-               "lands", "nonland_sources", "creatures"]
+               "lands", "nonland_sources", "creatures", "half_built_x_synergy", "top2_share_x_synergy"]
             + [f"cmc_le{c}" if c < 6 else "cmc_6plus" for c in CMC_BINS]
             + ["skill", "skill_missing"])
 
@@ -73,6 +73,13 @@ def deck_features(deck: dict[str, int], ctx: CardContext, skill: float | None,
             continue
         cmc = facts[n].cmc if n in facts else 3
         curve[min(int(max(cmc, 1)), 6) - 1] += c
+    # cohesion (evaluators.cohesion): only synergy decks are hurt by half-built packages / helped by focus
+    from cubebot.evaluators import cohesion
+
+    syn = float(ctx.lane_class.get(main) == "synergy")
+    pl = cohesion.plans(deck, ctx)
+    coh_half = float(cohesion.half_built(deck, ctx, pl))
+    coh_top2 = float(pl["top2_share"])
     sk_missing = skill is None
     return np.array(
         [np.mean(pw), np.mean(pw[:10]), np.mean(pw[-10:]), np.std(pw), unknown]
@@ -80,7 +87,7 @@ def deck_features(deck: dict[str, int], ctx: CardContext, skill: float | None,
         + [focus, float(ctx.lane_class.get(main) == "synergy"), e, p, dfx.balance(e, p),
            dfx.balance(e, p, ctx.enabler_target.get(main)) if main in ctx.enabler_target else 0.0,
            fin, inter, mana.shortfall, len(mana.colors), mana.fixers, float(bool(mana.splash_colors)),
-           lands_n, rocks, creatures]
+           lands_n, rocks, creatures, syn * coh_half, syn * coh_top2]
         + list(curve)
         + [0.55 if sk_missing else float(skill), float(sk_missing)], dtype=np.float32)
 
@@ -195,7 +202,8 @@ def train(ctx: CardContext, game_path: Path, log=print) -> tuple[OutcomeModel, d
               "mana (castability, colors, fixers, splash, lands)": ["castability_shortfall", "spell_colors", "fixers",
                                                                      "splash", "lands", "nonland_sources"],
               "curve + creatures": [n for n in names if n.startswith("cmc")] + ["creatures"],
-              "drafter skill": ["skill", "skill_missing"]}
+              "drafter skill": ["skill", "skill_missing"],
+              "cohesion (synergy decks)": ["half_built_x_synergy", "top2_share_x_synergy"]}
     base_r = np.corrcoef(pred, y[test])[0, 1]
     imp = {}
     for gname, cols in groups.items():
