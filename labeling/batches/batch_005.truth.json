@@ -1,0 +1,621 @@
+{
+ "batch": "batch_005",
+ "truth": "bot",
+ "items": {
+  "batch_005-001": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 238,
+   "seat": 5,
+   "a": {
+    "bot": "cubecobra",
+    "score": 0.5595,
+    "colors": "UG",
+    "health": {
+     "shortfall": 0.0084,
+     "colors": 2,
+     "drop1": 10,
+     "drop2": 7,
+     "drop3": 4,
+     "interaction": 1,
+     "finisher": 2,
+     "synergy_lane": true,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "ours_needs",
+    "score": 0.6968,
+    "colors": "WUB",
+    "health": {
+     "shortfall": 0.0445,
+     "colors": 3,
+     "drop1": 5,
+     "drop2": 8,
+     "drop3": 5,
+     "interaction": 7,
+     "finisher": 3,
+     "synergy_lane": true,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_005-002": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 294,
+   "seat": 5,
+   "a": {
+    "bot": "cubecobra",
+    "score": 0.6674,
+    "colors": "WR",
+    "health": {
+     "shortfall": 0.0048,
+     "colors": 2,
+     "drop1": 8,
+     "drop2": 3,
+     "drop3": 9,
+     "interaction": 10,
+     "finisher": 2,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "ours_needs",
+    "score": 0.672,
+    "colors": "WR",
+    "health": {
+     "shortfall": 0.0112,
+     "colors": 2,
+     "drop1": 6,
+     "drop2": 6,
+     "drop3": 7,
+     "interaction": 8,
+     "finisher": 1,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_005-003": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "lsv",
+   "seed": 130,
+   "seat": 6,
+   "a": {
+    "bot": "cubecobra",
+    "score": 0.577,
+    "colors": "WBG",
+    "health": {
+     "shortfall": 0.0676,
+     "colors": 3,
+     "drop1": 9,
+     "drop2": 11,
+     "drop3": 2,
+     "interaction": 8,
+     "finisher": 3,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "ours_needs",
+    "score": 0.5714,
+    "colors": "BG",
+    "health": {
+     "shortfall": 0.0327,
+     "colors": 2,
+     "drop1": 7,
+     "drop2": 6,
+     "drop3": 4,
+     "interaction": 7,
+     "finisher": 5,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_005-004": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 273,
+   "seat": 4,
+   "a": {
+    "bot": "ours_needs",
+    "score": 0.5437,
+    "colors": "UG",
+    "health": {
+     "shortfall": 0.0679,
+     "colors": 2,
+     "drop1": 8,
+     "drop2": 5,
+     "drop3": 5,
+     "interaction": 6,
+     "finisher": 3,
+     "synergy_lane": true,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "cubecobra",
+    "score": 0.5378,
+    "colors": "WUR",
+    "health": {
+     "shortfall": 0.0654,
+     "colors": 3,
+     "drop1": 8,
+     "drop2": 5,
+     "drop3": 5,
+     "interaction": 6,
+     "finisher": 2,
+     "synergy_lane": true,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_005-005": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 94,
+   "seat": 6,
+   "a": {
+    "bot": "cubecobra",
+    "score": 0.6532,
+    "colors": "WR",
+    "health": {
+     "shortfall": 0.0282,
+     "colors": 2,
+     "drop1": 5,
+     "drop2": 6,
+     "drop3": 7,
+     "interaction": 8,
+     "finisher": 3,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "ours_needs",
+    "score": 0.6513,
+    "colors": "WR",
+    "health": {
+     "shortfall": 0.039,
+     "colors": 2,
+     "drop1": 6,
+     "drop2": 7,
+     "drop3": 8,
+     "interaction": 11,
+     "finisher": 3,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_005-006": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 259,
+   "seat": 7,
+   "a": {
+    "bot": "ours_needs",
+    "score": 0.5954,
+    "colors": "WUB",
+    "health": {
+     "shortfall": 0.0452,
+     "colors": 3,
+     "drop1": 6,
+     "drop2": 6,
+     "drop3": 3,
+     "interaction": 6,
+     "finisher": 3,
+     "synergy_lane": true,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "cubecobra",
+    "score": 0.5808,
+    "colors": "UBR",
+    "health": {
+     "shortfall": 0.0284,
+     "colors": 3,
+     "drop1": 8,
+     "drop2": 9,
+     "drop3": 2,
+     "interaction": 7,
+     "finisher": 1,
+     "synergy_lane": true,
+     "half_built": 1
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_005-007": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 271,
+   "seat": 7,
+   "a": {
+    "bot": "cubecobra",
+    "score": 0.5764,
+    "colors": "WRG",
+    "health": {
+     "shortfall": 0.047,
+     "colors": 3,
+     "drop1": 4,
+     "drop2": 6,
+     "drop3": 4,
+     "interaction": 6,
+     "finisher": 6,
+     "synergy_lane": true,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "ours_needs",
+    "score": 0.6649,
+    "colors": "WRG",
+    "health": {
+     "shortfall": 0.0177,
+     "colors": 3,
+     "drop1": 8,
+     "drop2": 6,
+     "drop3": 5,
+     "interaction": 4,
+     "finisher": 3,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_005-008": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 14,
+   "seat": 6,
+   "a": {
+    "bot": "cubecobra",
+    "score": 0.6736,
+    "colors": "WRG",
+    "health": {
+     "shortfall": 0.0109,
+     "colors": 3,
+     "drop1": 5,
+     "drop2": 3,
+     "drop3": 6,
+     "interaction": 8,
+     "finisher": 6,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "ours_needs",
+    "score": 0.6491,
+    "colors": "RG",
+    "health": {
+     "shortfall": 0.0,
+     "colors": 2,
+     "drop1": 6,
+     "drop2": 2,
+     "drop3": 4,
+     "interaction": 10,
+     "finisher": 9,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_005-009": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "synergy",
+   "seed": 54,
+   "seat": 4,
+   "a": {
+    "bot": "cubecobra",
+    "score": 0.6245,
+    "colors": "",
+    "health": {
+     "shortfall": 0.8149,
+     "colors": 5,
+     "drop1": 7,
+     "drop2": 12,
+     "drop3": 4,
+     "interaction": 6,
+     "finisher": 1,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": false
+   },
+   "b": {
+    "bot": "ours_needs",
+    "score": 0.6354,
+    "colors": "UBR",
+    "health": {
+     "shortfall": 0.0714,
+     "colors": 3,
+     "drop1": 6,
+     "drop2": 10,
+     "drop3": 5,
+     "interaction": 7,
+     "finisher": 3,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_005-010": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 127,
+   "seat": 5,
+   "a": {
+    "bot": "cubecobra",
+    "score": 0.6343,
+    "colors": "UR",
+    "health": {
+     "shortfall": 0.004,
+     "colors": 2,
+     "drop1": 7,
+     "drop2": 6,
+     "drop3": 6,
+     "interaction": 11,
+     "finisher": 5,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "ours_needs",
+    "score": 0.6605,
+    "colors": "WR",
+    "health": {
+     "shortfall": 0.0252,
+     "colors": 2,
+     "drop1": 9,
+     "drop2": 5,
+     "drop3": 4,
+     "interaction": 9,
+     "finisher": 3,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_005-011": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 138,
+   "seat": 6,
+   "a": {
+    "bot": "ours_needs",
+    "score": 0.6292,
+    "colors": "WUG",
+    "health": {
+     "shortfall": 0.0569,
+     "colors": 3,
+     "drop1": 7,
+     "drop2": 3,
+     "drop3": 6,
+     "interaction": 10,
+     "finisher": 4,
+     "synergy_lane": true,
+     "half_built": 0
+    },
+    "gate_pass": false
+   },
+   "b": {
+    "bot": "cubecobra",
+    "score": 0.629,
+    "colors": "URG",
+    "health": {
+     "shortfall": 0.0591,
+     "colors": 3,
+     "drop1": 4,
+     "drop2": 13,
+     "drop3": 3,
+     "interaction": 7,
+     "finisher": 5,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_005-012": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "lsv",
+   "seed": 143,
+   "seat": 1,
+   "a": {
+    "bot": "ours_needs",
+    "score": 0.6994,
+    "colors": "WR",
+    "health": {
+     "shortfall": 0.0,
+     "colors": 2,
+     "drop1": 8,
+     "drop2": 7,
+     "drop3": 3,
+     "interaction": 6,
+     "finisher": 3,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "cubecobra",
+    "score": 0.6364,
+    "colors": "WUG",
+    "health": {
+     "shortfall": 0.0321,
+     "colors": 3,
+     "drop1": 7,
+     "drop2": 5,
+     "drop3": 7,
+     "interaction": 4,
+     "finisher": 5,
+     "synergy_lane": true,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_005-013": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 248,
+   "seat": 1,
+   "a": {
+    "bot": "cubecobra",
+    "score": 0.6515,
+    "colors": "RG",
+    "health": {
+     "shortfall": 0.0193,
+     "colors": 2,
+     "drop1": 8,
+     "drop2": 5,
+     "drop3": 4,
+     "interaction": 12,
+     "finisher": 3,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "ours_needs",
+    "score": 0.6489,
+    "colors": "WR",
+    "health": {
+     "shortfall": 0.0175,
+     "colors": 2,
+     "drop1": 7,
+     "drop2": 5,
+     "drop3": 4,
+     "interaction": 14,
+     "finisher": 2,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_005-014": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "synergy",
+   "seed": 36,
+   "seat": 6,
+   "a": {
+    "bot": "ours_needs",
+    "score": 0.6214,
+    "colors": "WU",
+    "health": {
+     "shortfall": 0.0326,
+     "colors": 2,
+     "drop1": 7,
+     "drop2": 11,
+     "drop3": 4,
+     "interaction": 5,
+     "finisher": 1,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "cubecobra",
+    "score": 0.651,
+    "colors": "WR",
+    "health": {
+     "shortfall": 0.029,
+     "colors": 2,
+     "drop1": 6,
+     "drop2": 10,
+     "drop3": 5,
+     "interaction": 7,
+     "finisher": 0,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_005-015": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 295,
+   "seat": 0,
+   "a": {
+    "bot": "cubecobra",
+    "score": 0.5978,
+    "colors": "WBG",
+    "health": {
+     "shortfall": 0.0812,
+     "colors": 3,
+     "drop1": 8,
+     "drop2": 3,
+     "drop3": 7,
+     "interaction": 7,
+     "finisher": 4,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "ours_needs",
+    "score": 0.5889,
+    "colors": "BRG",
+    "health": {
+     "shortfall": 0.0887,
+     "colors": 3,
+     "drop1": 10,
+     "drop2": 4,
+     "drop3": 4,
+     "interaction": 10,
+     "finisher": 3,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  }
+ }
+}
