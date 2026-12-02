@@ -1,6 +1,6 @@
 {
  "batch": "batch_003",
- "saved": "2026-12-02T02:33:22+00:00",
+ "saved": "2026-12-02T02:48:29+00:00",
  "n_items": 30,
  "labels": [
   {
@@ -57,6 +57,35 @@
    },
    "timestamp": "2026-12-02T02:33:22.320Z",
    "ms": 1102735
+  },
+  {
+   "id": "batch_003-004",
+   "choice": "B",
+   "reason": "Weird that these are considered artifact mana decks, but these are a bit hard to classify. I'd call A ramp/midrange and B more of a combo deck oriented around nadu, and I suppose upheaval is the primary finisher. \n\nBoth decks look pretty bad to me, but I think I'd rather play B. \n\nA has an egregious mana base. Emeritus is a strong card but this deck doesn't have great support for UU. Carnage interpreter looks very out of place. There's not enough high impact plays to ramp into. There are some very strong cards (like bomba and gut) but that still doesn't make me want to play the deck. Winds of abandon is pretty bad, and also green sun's zenith is likely to underperform with so few high-impact targets (it's mostly a 2-mana 1-drop, and I'm rarely excited to spend 5 mana for ulvenwald). There isn't even much I'm excited about in the sideboard. \n\nB has a great nadu-oriented core. I expect mana vault to underperform since the big plays require many colored pips. Uro and oko are excellent support though. Not much to target with animate dead but it's still a good card. Fastbond is interesting; I usually prefer that in decks with a lot more card draw but I could see it working with upheaval. I'd still probably rather cut the fastbond though. Talisman is likely to underperform here too. Leyline binding is also a bad splash, it stretches the mana base too thin. But the main issue is a lack of a solid finisher. I'd definitely run titania and probably also chrome host seedshark, in place of mana vault and talisman. Endurance might also be solid disruption here, and this is the kind of deck that doesn't mind playing soul-guide lantern because things that cycle aren't so bad. \n\nI judge A's mana base worse than the bot. Curve looks fine to me. Interaction is indeed a bit thin but ramp decks do tend to be more proactive than reactive so that's fairly normal for the archetype, so I think the bot is being harsh there. Bot also has a bug where it thinks the deck has ancestral recall, where it actually has emeritus. I'd give B a 2.0 on interaction, I think 1.0 is harsh.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "critique": {
+    "call": null,
+    "marks": {
+     "a:score:mana": "disagree",
+     "a:score:curve": "agree",
+     "a:score:plan": "disagree",
+     "a:score:interaction": "disagree",
+     "a:score:cohesion": "agree",
+     "a:flag:four_plus_colors": "agree",
+     "a:flag:scattered_plans": "agree",
+     "a:card:Broadside Bombardiers": "agree",
+     "a:card:Mox Pearl": "agree",
+     "b:card:Talisman of Dominance": "agree",
+     "b:card:Chromatic Star": "disagree",
+     "b:flag:four_plus_colors": "agree",
+     "b:flag:reanimation_no_targets": "disagree"
+    }
+   },
+   "timestamp": "2026-12-02T02:48:29.524Z",
+   "ms": 907204
   }
  ]
 }
