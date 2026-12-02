@@ -34,7 +34,7 @@ ATTRS = {
     "curve": ["on_curve", "mana_by_t4"],
     "interaction": ["interaction"],
     "plan": ["finishers", "threats"],
-    "cohesion": ["balance", "lane_focus"],
+    "cohesion": ["top2_share"],  # then capped by the number of competing plans (see scores)
 }
 PAIR_SCALE = 0.03  # win-rate difference giving ~73% P(better): clear-pair AUC of the outcome model
 CLOSE = (0.4, 0.6)
@@ -51,6 +51,9 @@ class Judge:
         self.om = om or OutcomeModel.load()
         cv = json.loads((config.DERIVED_DIR / "card_value.json").read_text(encoding="utf-8"))
         self.value = {c["card"]: c["contribution_pts"] for c in cv["all_cards"]}
+        self.ci = {c["card"]: c.get("ci90_pts") for c in cv["all_cards"]}
+        prof = np.array(list(self.ctx.lane_profile.values()))
+        self.lane_base = prof.mean(0) if len(prof) else None
         self.needs = json.loads((config.DERIVED_DIR / "needs.json").read_text(encoding="utf-8"))
         self.ref = json.loads(REF_PATH.read_text(encoding="utf-8")) if REF_PATH.exists() else None
 
@@ -76,12 +79,55 @@ class Judge:
             "castability": -f("castability_shortfall"), "fixers": f("fixers"), "no_color_screw": -g.color_screw,
             "on_curve": g.on_curve, "mana_by_t4": g.mana_by_t4, "interaction": f("interaction"),
             "finishers": f("finishers"), "threats": float(threats), "balance": f("main_balance"),
-            "lane_focus": f("lane_focus"),
+            "lane_focus": f("lane_focus"), **self.plans(deck),
+            "reanimation": self.reanimation(deck),
             # context, not scored
             "shortfall": mana.shortfall, "colors": mana.colors, "splash": mana.splash_colors, "lands": lands,
             "lane": lane, "cls": lane_class(lane), "synergy": ctx.lane_class.get(lane) == "synergy",
             "counts": dict(cnt), "win_rate": float(self.om.predict(x[None, :])[0]),
         }
+
+    def plans(self, deck: dict[str, int], lift_min: float = 1.3, plan_min: int = 4) -> dict:
+        """Competing game plans: each nonland card goes to the lane it is most characteristic of (lane
+        profile / average profile >= ``lift_min``); a plan is a lane with ``plan_min``+ such cards.
+        ``top2_share`` = share of those cards in the two biggest plans (a two-color deck usually has two)."""
+        ctx = self.ctx
+        c: Counter = Counter()
+        for n, k in deck.items():
+            f = ctx.facts.get(n)
+            p = ctx.lane_profile.get(n)
+            if f is None or f.is_land or p is None or self.lane_base is None:
+                continue
+            lift = p / np.maximum(self.lane_base, 1e-9)
+            j = int(np.argmax(lift))
+            if lift[j] >= lift_min:
+                c[j + 1] += k
+        tot = sum(c.values())
+        top = c.most_common()
+        incoherent = []
+        plan_ids = {j for j, k in top if k >= plan_min}
+        for lane, roles in ctx.roles.items():
+            if lane not in plan_ids:  # only packages the deck is actually pursuing
+                continue
+            rc = dfx.role_counts(deck, roles)
+            if (rc["enabler"] >= 2 and rc["payoff"] == 0) or (rc["payoff"] >= 2 and rc["enabler"] == 0):
+                incoherent.append(ctx.lane_names[lane - 1].split(":")[0])
+        return {"plans": sum(1 for _, k in top if k >= plan_min),
+                "plan_lanes": [ctx.lane_names[j - 1].split(":")[0] for j, k in top if k >= plan_min],
+                "top2_share": round(sum(k for _, k in top[:2]) / tot, 3) if tot else 1.0,
+                "incoherent": incoherent}
+
+    def reanimation(self, deck: dict[str, int]) -> dict:
+        """Pure reanimation spells (non-creature enablers that need a target in the graveyard) and the
+        deck's targets: role-list payoffs plus any big creature (mana value 6+ or power 6+)."""
+        from cubebot.theme_checks import _reanimation_sets
+
+        spells, payoffs = _reanimation_sets()
+        facts = self.ctx.facts
+        n_sp = sum(k for n, k in deck.items() if n in spells and n in facts and "Creature" not in facts[n].types)
+        n_tg = sum(k for n, k in deck.items() if n in facts and "Creature" in facts[n].types
+                   and (n in payoffs or facts[n].cmc >= 6 or (facts[n].power or 0) >= 6))
+        return {"spells": n_sp, "targets": n_tg}
 
     def _pct(self, cls: str, feat: str, v: float) -> float:
         ref = (self.ref or {}).get(cls) or {}
@@ -97,6 +143,18 @@ class Judge:
         for attr, feats in ATTRS.items():
             p = np.mean([self._pct(r["cls"], ft, r[ft]) for ft in feats])
             out[attr] = int(min(5, max(1, math.ceil(p * 5)))) if p > 0 else 1
+        # cohesion: a deck spread over 3+ plans can't be cohesive; each half-built synergy package costs a point
+        # Plans set the band (1-2 plans: 3-5, 3 plans: 2-3, 4+: 1-2); concentration within the class
+        # (top-two share vs skilled decks of the same class) picks the step inside it.
+        q = self._pct(r["cls"], "top2_share", r["top2_share"])
+        if r["plans"] <= 2:
+            coh = 3 + (q >= 0.5) + (q >= 0.75)
+        elif r["plans"] == 3:
+            coh = 2 + (q >= 0.5)
+        else:
+            coh = 1 + (q >= 0.5)
+        coh -= len(r["incoherent"]) + (1 if r["reanimation"]["spells"] and r["reanimation"]["targets"] < 2 else 0)
+        out["cohesion"] = max(1, coh)
         return out
 
     # ------------------------------------------------------------ the take
@@ -116,8 +174,10 @@ class Judge:
                      f"on curve {r['on_curve']:.0%} of turns",
             "interaction": f"{r['interaction']:.0f} interaction",
             "plan": f"{r['finishers']:.0f} finishers, {r['threats']:.0f} creatures/planeswalkers",
-            "cohesion": f"{r['cls']} deck, lane focus {r['lane_focus']:.2f}"
-                        + (f", enabler/payoff balance {r['balance']:.2f}" if r["synergy"] else ""),
+            "cohesion": f"{r['cls']} deck, {r['plans']} plan(s)"
+                        + (f" ({', '.join(r['plan_lanes'][:3])})" if r["plan_lanes"] else "")
+                        + f", {r['top2_share']:.0%} of its lane cards in the top two"
+                        + (f"; half-built: {', '.join(r['incoherent'])}" if r["incoherent"] else ""),
         }
         flags = self._flags(deck, r, checks(deck, self.ctx.facts))
         return {"win_rate": round(r["win_rate"], 4), "scores": sc, "score_notes": notes, "flags": flags,
@@ -134,13 +194,22 @@ class Judge:
             fl.append({"id": "castability", "sev": "bad", "text": f"castability shortfall {r['shortfall']:.2f} (too few sources)"})
         for k, label in (("drop1", "one-drops"), ("drop2", "two-drops"), ("drop3", "three-drops")):
             t = tgt.get(k)
-            if t and c.get(k, 0) <= t - 3:
+            # one-drops matter for aggro; tempo/value only flag a big gap; control/combo don't need them
+            slack = 3 if k != "drop1" else {"aggro": 3, "tempo": 5, "value": 5}.get(r["cls"])
+            if slack is None:
+                continue
+            if t and c.get(k, 0) <= t - slack:
                 fl.append({"id": f"curve_gap_{k[-1]}", "sev": "bad",
                            "text": f"only {c.get(k, 0)} {label} (winning {r['cls']} decks: ~{t:.0f})"})
         if chk["draw7_unsupported"]:
             fl.append({"id": "draw7_unsupported", "sev": "bad", "text": "draw-sevens without enough cheap cards to empty the hand"})
-        if chk["reanimation_without_targets"]:
-            fl.append({"id": "reanimation_no_targets", "sev": "bad", "text": "reanimation with fewer than 2 targets"})
+        re_ = r["reanimation"]
+        if re_["spells"] and re_["targets"] < 2:
+            fl.append({"id": "reanimation_no_targets", "sev": "bad",
+                       "text": f"{re_['spells']} reanimation spell(s) but {re_['targets']} big target(s)"})
+        if r["plans"] >= 3:
+            fl.append({"id": "scattered_plans", "sev": "bad",
+                       "text": f"spread over {r['plans']} plans ({', '.join(r['plan_lanes'][:4])})"})
         if r["cls"] == "control" and r["finishers"] == 0:
             fl.append({"id": "control_no_finisher", "sev": "bad", "text": "control deck with no finisher"})
         if r["shortfall"] <= 0.02 and len(r["colors"]) <= 3 and r["no_color_screw"] >= -0.01:
@@ -155,9 +224,14 @@ class Judge:
     def _key_cards(self, deck: dict[str, int]) -> list[dict]:
         from cubebot.theme_checks import DRAW7
 
-        vals = [(n, self.value[n]) for n in deck if n in self.value and n not in dfx.BASIC_COLOR]
+        facts = self.ctx.facts
+        colors = dfx.mana_report(deck, facts).colors
+        # lands' contributions are confounded with greedy multicolor decks: show them only in 4+ color decks
+        vals = [(n, self.value[n]) for n in deck if n in self.value and n not in dfx.BASIC_COLOR
+                and (len(colors) >= 4 or not (n in facts and facts[n].is_land))]
         vals.sort(key=lambda x: -x[1])
-        pick = [v for v in vals[:3] if v[1] > 0] + [v for v in vals[::-1][:3] if v[1] < 0]
+        sure_neg = lambda n: (self.ci.get(n) or [0, 0])[1] < 0  # noqa: E731  90% interval excludes 0
+        pick = [v for v in vals[:3] if v[1] > 0] + [v for v in vals[::-1] if v[1] < 0 and sure_neg(v[0])][:3]
         out = []
         for n, pts in pick:
             f = self.ctx.facts.get(n)

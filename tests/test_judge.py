@@ -26,3 +26,41 @@ def test_pair_probability_and_close_call():
     p = 1 / (1 + math.exp(-0.0 / J.PAIR_SCALE))
     assert J.CLOSE[0] <= p <= J.CLOSE[1]
     assert 1 / (1 + math.exp(-0.05 / J.PAIR_SCALE)) > J.CLOSE[1]
+
+
+def _bare_judge(facts=None):
+    from types import SimpleNamespace
+
+    from cubebot import judge as J
+
+    j = J.Judge.__new__(J.Judge)
+    j.ctx = SimpleNamespace(facts=facts or {}, lane_profile={}, roles={}, lane_names=[])
+    j.ref = None
+    return j
+
+
+def test_cohesion_capped_by_competing_plans_and_half_built_packages():
+    j = _bare_judge()
+    base = {k: 0.0 for k in ("castability", "fixers", "no_color_screw", "on_curve", "mana_by_t4", "interaction",
+                             "finishers", "threats", "top2_share")}
+    r = {**base, "cls": "aggro", "plans": 3, "incoherent": ["reanimate"], "reanimation": {"spells": 0, "targets": 0}}
+    assert j.scores(r)["cohesion"] == 2          # 3 plans at the median: 3, minus 1 half-built package
+    r2 = {**r, "plans": 4, "incoherent": []}
+    assert j.scores(r2)["cohesion"] <= 2
+    r3 = {**r, "plans": 2, "incoherent": [], "reanimation": {"spells": 1, "targets": 0}}
+    assert j.scores(r3)["cohesion"] == 3         # 2 plans at the median: 4, minus 1 for reanimation without targets
+
+
+def test_reanimation_counts_only_pure_spells_and_big_targets():
+    from cubebot.deckfeatures import CardFacts
+
+    facts = {
+        "Emperor of Bones": CardFacts("Emperor of Bones", ["Creature"], 2, {"B": 1}, power=2),
+        "Animate Dead": CardFacts("Animate Dead", ["Enchantment"], 2, {"B": 1}),
+        "Griselbrand": CardFacts("Griselbrand", ["Creature"], 8, {"B": 4}, power=7),
+        "Archon of Cruelty": CardFacts("Archon of Cruelty", ["Creature"], 8, {"B": 2}, power=6),
+    }
+    j = _bare_judge(facts)
+    assert j.reanimation({"Emperor of Bones": 1})["spells"] == 0          # good on its own: not counted
+    assert j.reanimation({"Animate Dead": 1, "Griselbrand": 1}) == {"spells": 1, "targets": 1}
+    assert j.reanimation({"Animate Dead": 1, "Griselbrand": 1, "Archon of Cruelty": 1})["targets"] == 2
