@@ -52,6 +52,8 @@ class Judge:
         cv = json.loads((config.DERIVED_DIR / "card_value.json").read_text(encoding="utf-8"))
         self.value = {c["card"]: c["contribution_pts"] for c in cv["all_cards"]}
         self.ci = {c["card"]: c.get("ci90_pts") for c in cv["all_cards"]}
+        sk = config.DERIVED_DIR / "card_value_60plus.json"
+        self.value_60 = json.loads(sk.read_text(encoding="utf-8"))["cards"] if sk.exists() else {}
         prof = np.array(list(self.ctx.lane_profile.values()))
         self.lane_base = prof.mean(0) if len(prof) else None
         self.needs = json.loads((config.DERIVED_DIR / "needs.json").read_text(encoding="utf-8"))
@@ -230,7 +232,10 @@ class Judge:
         vals = [(n, self.value[n]) for n in deck if n in self.value and n not in dfx.BASIC_COLOR
                 and (len(colors) >= 4 or not (n in facts and facts[n].is_land))]
         vals.sort(key=lambda x: -x[1])
-        sure_neg = lambda n: (self.ci.get(n) or [0, 0])[1] < 0  # noqa: E731  90% interval excludes 0
+        # a negative key card must be clearly negative in the pooled fit (90% interval excludes 0) and
+        # negative among 60%+ drafters too (card_value.skilled_fit), when that fit is available
+        sure_neg = lambda n: ((self.ci.get(n) or [0, 0])[1] < 0  # noqa: E731
+                              and (not self.value_60 or self.value_60.get(n, 0.0) < 0))
         pick = [v for v in vals[:3] if v[1] > 0] + [v for v in vals[::-1] if v[1] < 0 and sure_neg(v[0])][:3]
         out = []
         for n, pts in pick:
@@ -244,6 +249,9 @@ class Judge:
                 why = "drafted early, adds little"
             elif pts >= 0.5:
                 why = "one of the cube's strongest cards"
+            if pts < 0 and n in self.value_60:
+                note = f"{self.value_60[n]:+.2f} among 60%+ drafters"
+                why = f"{why}; {note}" if why else note
             out.append({"name": n, "pts": round(pts, 2), "why": why})
         return out
 
