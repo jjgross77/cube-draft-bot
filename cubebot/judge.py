@@ -59,7 +59,10 @@ DISCARD = {"Duress", "Thoughtseize", "Inquisition of Kozilek", "Grief", "Hymn to
 
 
 class Judge:
-    def __init__(self, ctx=None, om=None):
+    def __init__(self, ctx=None, om=None, extra_finishers: frozenset = frozenset()):
+        """``extra_finishers``: card names that count as win conditions for this cube (e.g. a written
+        guide's payoffs, ``cubesheet.guide_payoffs``)."""
+        self.extra_finishers = frozenset(extra_finishers)
         from cubebot.__main__ import _raw_17l
         from cubebot.evaluators.context import load_or_build
         from cubebot.evaluators.outcome import OutcomeModel
@@ -91,7 +94,7 @@ class Judge:
         g = GF.goldfish(deck, ctx.facts, GOLDFISH_GAMES)
         mana = dfx.mana_report(deck, ctx.facts)
         lane = _main_lane(deck, ctx)
-        cnt = deck_counts(deck, ctx.facts, mana.colors or None, ctx.roles.get(lane, {}))
+        cnt = deck_counts(deck, ctx.facts, mana.colors or None, ctx.roles.get(lane, {}), self.extra_finishers)
         threats = sum(k for n, k in deck.items() if n in ctx.facts and not ctx.facts[n].is_land
                       and ("Creature" in ctx.facts[n].types or "Planeswalker" in ctx.facts[n].types))
         pl = self.plans(deck)
@@ -99,7 +102,8 @@ class Judge:
         return {
             "castability": -f("castability_shortfall"), "fixers": f("fixers"), "no_color_screw": -g.color_screw,
             "on_curve": g.on_curve, "mana_by_t4": g.mana_by_t4, "interaction": f("interaction"),
-            "finishers": f("finishers"), "threats": float(threats), "balance": f("main_balance"),
+            # win conditions: threats, engine win conditions, and a written guide's payoffs (dfx.wins_game)
+            "finishers": float(cnt.get("finisher", 0)), "threats": float(threats), "balance": f("main_balance"),
             "lane_focus": f("lane_focus"), **pl,
             "reanimation": self.reanimation(deck),
             # context, not scored

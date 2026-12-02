@@ -70,6 +70,9 @@ def run_pods(cube_key: str, bots: str, seeds: range, ctx: CardContext, om: Outco
     from cubebot.sim.server import CUBES_DIR, lineup
 
     cube = Cube.load(CUBES_DIR / f"{cube_key}.json")
+    from cubebot.cubesheet import guide_payoffs
+
+    extra_fin = guide_payoffs(cube_key)  # a written guide's payoffs are win conditions too
     cube_id = 1 if cube_key.startswith("lsv") else 0
     # cards our model has never seen get content-only vectors before any bot or the builder scores them
     from cubebot.draftmodel.bot import add_cube_cards, load_model
@@ -111,7 +114,7 @@ def run_pods(cube_key: str, bots: str, seeds: range, ctx: CardContext, om: Outco
                               "goldfish": gres.to_json(), "gate_pass": gate.passes(gres),
                               "wasted_picks": wasted, "wasted_picks_1_15": wasted_early,
                               "hindsight_best": round(best_score, 4), "regret": round(best_score - score, 4),
-                              "main_lane": lane, "health": deck_health(dd, ctx), "main": deck["main"],
+                              "main_lane": lane, "health": deck_health(dd, ctx, extra_fin), "main": deck["main"],
                               "bot": seat_bots[s], "deck": dd, "pool": picks, **syn})
             f.write(json.dumps({"seed": seed, "cube": cube_key, "bots": bots, "seats": seats}) + "\n")
             f.flush()
@@ -120,7 +123,7 @@ def run_pods(cube_key: str, bots: str, seeds: range, ctx: CardContext, om: Outco
     return path
 
 
-def deck_health(deck: dict[str, int], ctx: CardContext) -> dict:
+def deck_health(deck: dict[str, int], ctx: CardContext, extra_finishers: frozenset = frozenset()) -> dict:
     """Castability shortfall, 1-3 drop counts, interaction and finishers of a built deck."""
     from cubebot import deckfeatures as dfx
     from cubebot.needs import deck_counts
@@ -128,7 +131,7 @@ def deck_health(deck: dict[str, int], ctx: CardContext) -> dict:
     from cubebot.evaluators import cohesion
 
     mana = dfx.mana_report(deck, ctx.facts)
-    c = deck_counts(deck, ctx.facts, mana.colors or None, {})
+    c = deck_counts(deck, ctx.facts, mana.colors or None, {}, extra_finishers)
     syn_lane = ctx.lane_class.get(cohesion.main_lane(deck, ctx)) == "synergy"
     return {"shortfall": round(mana.shortfall, 4), "colors": len(mana.colors), "drop1": c["drop1"], "drop2": c["drop2"],
             "drop3": c["drop3"], "interaction": c["interaction"], "finisher": c["finisher"],

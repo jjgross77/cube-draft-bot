@@ -85,3 +85,15 @@ def load(cube: str | Path) -> CubeSheet:
         raise ValueError(f"{path.name}: duplicate archetype ids")
     return CubeSheet(cube=raw["cube"], source=raw.get("source", "guide"), notes=" ".join((raw.get("notes") or "").split()),
                      archetypes=arch, lane_rules=[" ".join(r.split()) for r in raw.get("lane_rules") or []])
+
+
+def guide_payoffs(cube_key: str) -> frozenset:
+    """Card names a cube's *written guide* sheet lists as archetype payoffs (empty for auto-generated
+    sheets and cubes without a sheet). These count as win conditions for plan / no-finisher checks."""
+    for name in ("synergy", "friend", "lsv", "vintage", "arena"):
+        if cube_key.lower().startswith(name) and (SHEETS_DIR / f"{name}.yaml").exists():
+            sheet = load(name)
+            if sheet.source != "guide":
+                return frozenset()
+            return frozenset(n for a in sheet.archetypes for n in a.payoffs)
+    return frozenset()
