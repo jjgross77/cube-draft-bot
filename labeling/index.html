@@ -117,6 +117,7 @@
   <h1>Deck Duel</h1>
   <span id="batchName" class="muted"></span>
   <span id="progress" class="muted"></span>
+  <span id="autosave" class="muted" hidden></span>
   <select id="goto" title="Jump to any pair, including ones you already saved, to change the pick or notes (keys [ and ])" hidden></select>
   <span class="grow"></span>
   <label class="filebtn">Open batch…<input type="file" id="file" accept=".json,application/json"></label>
@@ -308,6 +309,7 @@
     if (!data || !Array.isArray(data.items) || !data.batch) { alert("That file is not a batch."); return; }
     batch = data;
     labels = store.get("labels:" + batch.batch, []);
+    restoreFromServer(data);
     viewing = null;
     const allNames = [];
     data.items.forEach((it) => ["a", "b"].forEach((k) => it[k] && [].concat(it[k].cards || [], it[k].sideboard || []).forEach((c) => allNames.push(c.name))));
@@ -605,6 +607,43 @@
 
   // Add a label, or replace the existing one for the same pair (keeping its place in the list and
   // adding up the time spent across visits).
+  // ---- Auto-save to the label server (python -m cubebot label-server). With a plain static server
+  // the ping fails and labels stay browser-only (Export still works).
+  let server = null;  // null = unknown, false = none, true = label server present
+  const serverReady = fetch("api/ping", { cache: "no-store" }).then((r) => r.ok ? r.json() : null)
+    .then((j) => (server = !!(j && j.ok))).catch(() => (server = false));
+  let labelSaveTimer = null;
+
+  function saveStatus(t) { const el = $("#autosave"); if (el) { el.textContent = t; el.hidden = !t; } }
+
+  function autoSave() {
+    if (!batch) return;
+    clearTimeout(labelSaveTimer);
+    labelSaveTimer = setTimeout(() => serverReady.then(() => {
+      if (!server) return;
+      fetch("api/labels", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ batch: batch.batch, n_items: batch.items.length, labels }) })
+        .then((r) => saveStatus(r.ok ? "auto-saved ✓" : "auto-save failed (use Export)"))
+        .catch(() => saveStatus("auto-save failed (use Export)"));
+    }), 300);
+  }
+
+  // If this browser has no labels for the batch but the server has a saved file, restore it.
+  function restoreFromServer(data) {
+    return serverReady.then(() => {
+      if (!server) return;
+      if (labels.length) { autoSave(); return; }  // push what this browser already has to disk
+      return fetch("labels/" + encodeURIComponent(data.batch) + ".json", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (j && Array.isArray(j.labels) && j.labels.length && batch === data && !labels.length) {
+            labels = j.labels; store.set("labels:" + batch.batch, labels); draft = null; render();
+            saveStatus("restored " + labels.length + " labels from disk");
+          }
+        }).catch(() => {});
+    });
+  }
+
   function putLabel(l) {
     const i = labels.findIndex((x) => x.id === l.id);
     if (i < 0) { labels.push(l); }
@@ -613,6 +652,7 @@
       labels[i] = Object.assign({}, l, { timestamp: old.timestamp, edited: l.timestamp, ms: (old.ms || 0) + (l.ms || 0) });
     }
     store.set("labels:" + batch.batch, labels);
+    autoSave();
   }
 
   function cardEl(c) {
@@ -664,6 +704,7 @@
     if (!labels.length) return;
     const l = labels.pop();
     store.set("labels:" + batch.batch, labels);
+    autoSave();
     viewing = null;
     if (rated()) {
       draft = { id: l.id, choice: l.choice || null, ratings: l.ratings || { a: {}, b: {} }, reason: l.reason || "",

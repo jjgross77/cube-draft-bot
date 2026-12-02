@@ -17,6 +17,7 @@
     python -m cubebot card-features       # Scryfall oracle data, tags, text embeddings
     python -m cubebot lanes               # archetype lanes across both cubes + report
     python -m cubebot model-data          # pick datasets with seat history for our draft model
+    python -m cubebot label-server [--sync] # labeling page that auto-saves labels (labeling/labels/, labels branch)
     python -m cubebot expert-fetch USER   # an expert's own 17Lands cube drafts (data/<name>_17lands/, gitignored)
     python -m cubebot theme-checks        # expert's deck-building themes tested against 17Lands win rates
     python -m cubebot judge-batch FILE    # add the deck judge's take (call, scores, flags, key cards) to a batch
@@ -573,6 +574,12 @@ def cmd_unseen_cards(args: argparse.Namespace) -> None:
     print(json.dumps({k: v for k, v in res.items() if k != "held_out_cards"}, indent=1))
 
 
+def cmd_label_server(args: argparse.Namespace) -> None:
+    from cubebot import label_server
+
+    label_server.serve(port=args.port, sync=args.sync)
+
+
 def cmd_expert_fetch(args: argparse.Namespace) -> None:
     from cubebot import expert
 
@@ -812,6 +819,7 @@ def main(argv: list[str] | None = None) -> None:
         ("judge-batch", cmd_judge_batch),
         ("theme-checks", cmd_theme_checks),
         ("expert-fetch", cmd_expert_fetch),
+        ("label-server", cmd_label_server),
         ("retrain", cmd_retrain),
         ("guide-exp", cmd_guide_exp),
         ("auto-sheets", cmd_auto_sheets),
@@ -910,6 +918,9 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("--fresh", action="store_true", help="ignore training checkpoints")
         if name == "auto-sheets":
             sp.add_argument("cubes", nargs="*", default=["arena", "lsv", "vintage"])
+        if name == "label-server":
+            sp.add_argument("--port", type=int, default=8000)
+            sp.add_argument("--sync", action="store_true", help="commit + push labels to the 'labels' branch (at most once a minute)")
         if name == "expert-fetch":
             sp.add_argument("user", help="17Lands user id from a shared user_history link")
             sp.add_argument("--start", default="2019-01-01")
