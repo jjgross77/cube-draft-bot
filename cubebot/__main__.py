@@ -319,6 +319,9 @@ def cmd_score_labels(args: argparse.Namespace) -> None:
             if t.exists():
                 truth.update(json.loads(t.read_text(encoding="utf-8"))["items"])
     res = labeling.score_labels(labels, truth)
+    h2h = labeling.h2h_stats(labels, truth)
+    if h2h:
+        res["h2h"] = h2h
     judged = {}
     for b in {lab["id"].rsplit("-", 1)[0] for lab in labels}:
         bp = batch_dir / f"{b}.json"
