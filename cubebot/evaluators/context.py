@@ -144,14 +144,33 @@ def mark_mdfc(facts: dict, log=print) -> int:
     return n
 
 
+def mark_costs(facts: dict, log=print) -> int:
+    """Set ``cost`` (front-face mana cost) on cached card facts from the local oracle file."""
+    from cubebot import cardfeatures as cf
+
+    oracle = cf.load_oracle(cf.download_oracle_cards(config.RAW_DIR / "scryfall"), set(facts))
+    n = 0
+    for name, f in facts.items():
+        c = oracle.get(name) or {}
+        f.cost = ((c.get("card_faces") or [{}])[0].get("mana_cost") or c.get("mana_cost") or "")
+        n += bool(f.cost)
+    log(f"card context: mana costs set for {n} cards")
+    return n
+
+
 def load_or_build(game_path: Path, log=print) -> CardContext:
     path = CACHE / "card_context.pkl"
     if path.exists():
         with open(path, "rb") as f:
             ctx = pickle.load(f)
+        stale = not getattr(ctx, "mdfc_marked", False) or not getattr(ctx, "costs_marked", False)
         if not getattr(ctx, "mdfc_marked", False):  # caches from before spell // land cards were flagged
             mark_mdfc(ctx.facts, log)
             ctx.mdfc_marked = True
+        if not getattr(ctx, "costs_marked", False):  # caches from before hybrid costs were resolved per deck
+            mark_costs(ctx.facts, log)
+            ctx.costs_marked = True
+        if stale:
             with open(path.with_suffix(".tmp"), "wb") as f:
                 pickle.dump(ctx, f)
             path.with_suffix(".tmp").replace(path)

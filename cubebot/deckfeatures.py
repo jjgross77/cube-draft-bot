@@ -50,6 +50,7 @@ class CardFacts:
     produces: str = ""          # colors of mana it can produce (W/U/B/R/G)
     fetches: str = ""           # colors a fetch/tutor land can find
     mdfc_land: bool = False     # spell // land (modal double-faced): a spell that can be played as a land
+    cost: str = ""              # front-face mana cost, e.g. "{1}{B/R}{B/R}" (hybrid is resolved per deck)
 
     @property
     def is_land(self) -> bool:
@@ -72,6 +73,44 @@ def parse_pips(mana_cost: str) -> dict[str, float]:
         w = 1.0 / len(parts) if len(parts) > 1 else 1.0
         for c in colored:
             out[c] = out.get(c, 0.0) + w
+    return out
+
+
+def firm_pips(mana_cost: str) -> dict[str, float]:
+    """Only the single-color symbols: the colors a card can't be cast without."""
+    out: dict[str, float] = {}
+    for sym in re.findall(r"\{([^}]+)\}", mana_cost or ""):
+        if sym in COLORS:
+            out[sym] = out.get(sym, 0.0) + 1.0
+    return out
+
+
+def resolve_pips(f: CardFacts, firm: dict[str, int]) -> dict[str, float]:
+    """A card's pips in a deck whose firm colors are ``firm`` (color -> cards needing it).
+
+    Hybrid {B/R} is paid with whichever half the deck already plays, so Carnage Interpreter adds no
+    black to a red deck. Phyrexian {G/P} can be paid with life, so it only counts in a deck already
+    playing that color. With no cost on record (old caches) the plain pips are used.
+    """
+    if not f.cost:
+        return f.pips
+    out: dict[str, float] = {}
+    for sym in re.findall(r"\{([^}]+)\}", f.cost):
+        parts = sym.split("/")
+        colored = [p for p in parts if p in COLORS]
+        if not colored:
+            continue
+        if len(parts) == 1:
+            add = {colored[0]: 1.0}
+        elif "P" in parts:
+            add = {c: 0.5 for c in colored if c in firm}
+        elif len(colored) == len(parts):  # {B/R}
+            have = [c for c in colored if c in firm]
+            add = {max(have, key=lambda c: firm[c]): 1.0} if have else {c: 1.0 / len(colored) for c in colored}
+        else:  # {2/W}
+            add = {c: 1.0 / len(parts) for c in colored}
+        for c, v in add.items():
+            out[c] = out.get(c, 0.0) + v
     return out
 
 
@@ -103,6 +142,7 @@ def from_scryfall(name: str, card: dict, tags: list[str] | None = None) -> CardF
                if t in type_line],
         cmc=float(card.get("cmc") or 0),
         pips=parse_pips(front.get("mana_cost") or card.get("mana_cost") or ""),
+        cost=front.get("mana_cost") or card.get("mana_cost") or "",
         power=power,
         text=text,
         tags=list(tags or []),
@@ -204,7 +244,13 @@ def mana_report(deck: dict[str, int], facts: dict[str, CardFacts]) -> ManaReport
             continue
         spells.append((f, n))
         lands_and_rocks.append((f, n))
-        for col in f.pips:
+    firm: dict[str, int] = {}
+    for f, n in spells:
+        for col in (firm_pips(f.cost) if f.cost else f.pips):
+            firm[col] = firm.get(col, 0) + n
+    pips = {f.name: resolve_pips(f, firm) for f, _ in spells}
+    for f, n in spells:
+        for col in pips[f.name]:
             color_count[col] = color_count.get(col, 0) + n
     colors = "".join(c for c in COLORS if color_count.get(c))
     sources = {c: 0.0 for c in COLORS}
@@ -222,7 +268,7 @@ def mana_report(deck: dict[str, int], facts: dict[str, CardFacts]) -> ManaReport
     miss = []
     for f, n in spells:
         worst = 0.0
-        for col, p in f.pips.items():
+        for col, p in pips[f.name].items():
             t = source_target(p, f.cmc)
             needed[col] = max(needed.get(col, 0.0), t)
             if t:

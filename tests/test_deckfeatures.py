@@ -85,3 +85,18 @@ def test_roles_source_is_consistent():
         data = json.loads(path.read_text(encoding="utf-8"))
         for lane, items in RS.ROLES.items():
             assert set(data["lanes"][str(lane)]["roles"]) == {n for n, _, _ in items}
+
+
+def test_hybrid_and_phyrexian_follow_the_deck():
+    facts = {
+        "Lightning Bolt": card("Lightning Bolt", "Instant", "{R}", 1),
+        "Carnage Interpreter": card("Carnage Interpreter", "Artifact Creature", "{1}{B/R}{B/R}", 3),
+        "Mutagenic Growth": card("Mutagenic Growth", "Instant", "{G/P}", 1),
+        "Mountain": card("Mountain", "Basic Land — Mountain", produced=["R"]),
+    }
+    rep = dfx.mana_report({"Lightning Bolt": 1, "Carnage Interpreter": 1, "Mutagenic Growth": 1, "Mountain": 8}, facts)
+    assert rep.colors == "R"  # hybrid paid with red, phyrexian with life
+    alone = dfx.mana_report({"Carnage Interpreter": 1, "Mountain": 8}, facts)
+    assert alone.colors == "BR"  # no firm color: either half could be the plan
+    old = dfx.CardFacts(name="x", types=["Instant"], cmc=1, pips={"G": 0.5})
+    assert dfx.resolve_pips(old, {}) == {"G": 0.5}  # cached facts without a cost keep their pips
