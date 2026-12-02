@@ -218,9 +218,17 @@ def _ours_needs_factory(cube: Cube, rng: random.Random) -> Bot:
     return factory(cube, rng)
 
 
+def _ours_running_factory(cube: Cube, rng: random.Random) -> Bot:
+    """ours_needs plus the running-deck value (cubebot.running)."""
+    from cubebot.draftmodel.needs_bot import running_factory
+
+    return running_factory(cube, rng)
+
+
 BOTS: dict[str, Callable[[Cube, random.Random], Bot]] = {
     "ours": _ours_factory,
     "ours_needs": _ours_needs_factory,
+    "ours_running": _ours_running_factory,
     "ours_sheet": _ours_sheet_factory,
     "cubecobra": _cubecobra_factory,
     "heuristic": lambda cube, rng: HeuristicBot(),

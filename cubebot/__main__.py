@@ -21,6 +21,7 @@
     python -m cubebot expert-fetch USER   # an expert's own 17Lands cube drafts (data/<name>_17lands/, gitignored)
     python -m cubebot theme-checks        # expert's deck-building themes tested against 17Lands win rates
     python -m cubebot judge-batch FILE    # add the deck judge's take (call, scores, flags, key cards) to a batch
+    python -m cubebot running-eval        # agreement of the running-deck bot (17Lands + local expert set)
     python -m cubebot card-images         # CDN image URLs for labeling/viewer pages (labeling/card_images.json)
     python -m cubebot train-model         # train + evaluate our draft model vs Cube Cobra's
     python -m cubebot auto-sheets         # cube sheets for arena/lsv/vintage from the NMF lanes
@@ -627,6 +628,13 @@ def cmd_judge_batch(args: argparse.Namespace) -> None:
         print(f"judged {len(ids)} items in {p}: calls {dict(calls)}")
 
 
+def cmd_running_eval(args: argparse.Namespace) -> None:
+    from cubebot import running_eval
+
+    res = running_eval.run()
+    print(json.dumps(res, indent=1, default=str))
+
+
 def cmd_card_images(args: argparse.Namespace) -> None:
     from cubebot import cardimages
 
@@ -832,6 +840,7 @@ def main(argv: list[str] | None = None) -> None:
         ("model-data", cmd_model_data),
         ("train-model", cmd_train_model),
         ("card-images", cmd_card_images),
+        ("running-eval", cmd_running_eval),
         ("judge-batch", cmd_judge_batch),
         ("theme-checks", cmd_theme_checks),
         ("expert-fetch", cmd_expert_fetch),
