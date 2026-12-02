@@ -80,6 +80,7 @@ class Judge:
 
     def raw(self, deck: dict[str, int]) -> dict:
         from cubebot.evaluators import goldfish as GF
+        from cubebot.evaluators import cohesion
         from cubebot.evaluators.outcome import HIGH_SKILL, deck_features, feature_names
         from cubebot.needs import _main_lane, deck_counts, lane_class
 
@@ -105,7 +106,7 @@ class Judge:
             "shortfall": mana.shortfall, "colors": mana.colors, "splash": mana.splash_colors, "lands": lands,
             "easy_casts": -mana.hard, "hard_casts": mana.hard, **self.drops(deck),
             "lane": lane, "cls": deck_class(lane_class(lane), pl["plans"]), "synergy": ctx.lane_class.get(lane) == "synergy",
-            "counts": dict(cnt), "win_rate": float(self.om.predict(x[None, :])[0]),
+            "counts": dict(cnt), "win_rate": float(self.om.predict(x[None, :])[0]) + cohesion.win_rate_adjustment(deck, ctx),
         }
 
     def drops(self, deck: dict[str, int]) -> dict:
@@ -126,57 +127,22 @@ class Judge:
                 cheap += k
         return {"p1": p[1], "p2": p[2], "p3": p[3], "early_threats": float(p[1] + p[2]), "cheap_spells": cheap}
 
-    def plans(self, deck: dict[str, int], lift_min: float = 1.3, plan_min: int = 4) -> dict:
-        """Competing game plans: each nonland card goes to the lane it is most characteristic of (lane
-        profile / average profile >= ``lift_min``); a plan is a lane with ``plan_min``+ such cards.
-        ``top2_share`` = share of those cards in the two biggest plans (a two-color deck usually has two)."""
-        ctx = self.ctx
-        c: Counter = Counter()
-        for n, k in deck.items():
-            f = ctx.facts.get(n)
-            p = ctx.lane_profile.get(n)
-            if f is None or f.is_land or p is None or self.lane_base is None:
-                continue
-            lift = p / np.maximum(self.lane_base, 1e-9)
-            j = int(np.argmax(lift))
-            if lift[j] >= lift_min:
-                c[j + 1] += k
-        tot = sum(c.values())
-        top = c.most_common()
-        incoherent = []
-        plan_ids = {j for j, k in top if k >= plan_min}
-        for lane, roles in ctx.roles.items():
-            if lane not in plan_ids:  # only packages the deck is actually pursuing
-                continue
-            rc = dfx.role_counts(deck, roles)
-            if (rc["enabler"] >= 2 and rc["payoff"] == 0) or (rc["payoff"] >= 2 and rc["enabler"] == 0):
-                incoherent.append(ctx.lane_names[lane - 1].split(":")[0])
-        from cubebot.autosheet import LANE_CLASS
+    def plans(self, deck: dict[str, int]) -> dict:
+        """Competing game plans and half-built packages (``evaluators.cohesion``, shared with the outcome model)."""
+        from cubebot.evaluators import cohesion
 
-        return {"combo_plan": any(LANE_CLASS.get(j) == "combo" and k >= 3 for j, k in top),
-                "plans": sum(1 for _, k in top if k >= plan_min),
-                "plan_lanes": [ctx.lane_names[j - 1].split(":")[0] for j, k in top if k >= plan_min],
-                "top2_share": round(sum(k for _, k in top[:2]) / tot, 3) if tot else 1.0,
-                "incoherent": incoherent}
+        return cohesion.plans(deck, self.ctx)
 
     @staticmethod
     def reanimation_unsupported(re_: dict) -> bool:
-        """A reanimation plan with nothing to bring back: 2+ pure reanimation spells and no big target.
-        One Reanimate or Animate Dead is a fine support card on incidental targets (Jonathan), so it
-        isn't a flaw on its own."""
-        return re_["spells"] >= 2 and re_["targets"] == 0
+        from cubebot.evaluators import cohesion
+
+        return cohesion.reanimation_unsupported(re_)
 
     def reanimation(self, deck: dict[str, int]) -> dict:
-        """Pure reanimation spells (non-creature enablers that need a target in the graveyard) and the
-        deck's targets: role-list payoffs plus any big creature (mana value 6+ or power 6+)."""
-        from cubebot.theme_checks import _reanimation_sets
+        from cubebot.evaluators import cohesion
 
-        spells, payoffs = _reanimation_sets()
-        facts = self.ctx.facts
-        n_sp = sum(k for n, k in deck.items() if n in spells and n in facts and "Creature" not in facts[n].types)
-        n_tg = sum(k for n, k in deck.items() if n in facts and "Creature" in facts[n].types
-                   and (n in payoffs or facts[n].cmc >= 6 or (facts[n].power or 0) >= 6))
-        return {"spells": n_sp, "targets": n_tg}
+        return cohesion.reanimation(deck, self.ctx.facts)
 
     def _pct(self, cls: str, feat: str, v: float) -> float:
         ref = (self.ref or {}).get(cls) or {}

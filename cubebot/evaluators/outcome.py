@@ -94,7 +94,11 @@ class OutcomeModel:
         return self.model.predict(X)
 
     def score_deck(self, deck: dict[str, int], ctx: CardContext, skill: float = HIGH_SKILL) -> float:
-        return float(self.predict(deck_features(deck, ctx, skill)[None, :])[0])
+        """Predicted game win rate, plus the cohesion adjustment for half-built synergy packages
+        (``evaluators.cohesion.win_rate_adjustment``)."""
+        from cubebot.evaluators import cohesion
+
+        return float(self.predict(deck_features(deck, ctx, skill)[None, :])[0]) + cohesion.win_rate_adjustment(deck, ctx)
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
