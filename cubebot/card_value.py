@@ -299,3 +299,36 @@ def deck_pitfalls(lr: dict) -> list[dict]:
             out.append({"pitfall": f"control deck with {x['bin']} finisher(s)", "decks": x["decks"],
                         "vs_expected_pts": x["vs_expected_pts"], "se_pts": x["se_pts"]})
     return out
+
+
+def skilled_fit(min_skill: float = 0.60, path=None, log=print) -> dict:
+    """The same card-contribution ridge refit on decks of ``min_skill``+ drafters only (same penalty,
+    so values are shrunk more than the pooled fit's). Writes ``card_value_60plus.json``:
+    {"min_skill", "decks", "alpha", "cards": {name: pts}}. Used by the deck judge to keep only negative
+    key cards that are negative for strong drafters too."""
+    from cubebot import deckfeatures as dfx
+    from cubebot.decks import read_jsonl
+
+    runs = [r for r in read_jsonl(config.DERIVED_DIR / "runs_17lands.jsonl") if r.get("games")]
+    counts = defaultdict(int)
+    for r in runs:
+        for n in r["maindeck"]:
+            counts[n] += 1
+    cards = sorted(n for n, k in counts.items() if n not in dfx.BASIC_COLOR and k >= 30)
+
+    def sk(r):
+        try:
+            return float(r["skill"])
+        except (TypeError, ValueError):
+            return -1.0
+
+    sub = [r for r in runs if sk(r) >= min_skill]
+    alpha = json.loads((config.DERIVED_DIR / "card_value.json").read_text(encoding="utf-8"))["method"]["ridge_alpha"]
+    X, C, y, w = design(sub, cards)
+    beta = fit_contrib(X, C, y, w, alpha)
+    out = {"min_skill": min_skill, "decks": len(sub), "alpha": alpha,
+           "cards": {c: round(float(b) * 100, 3) for c, b in zip(cards, beta)}}
+    path = path or config.DERIVED_DIR / "card_value_60plus.json"
+    path.write_text(json.dumps(out, indent=1), encoding="utf-8")
+    log(f"skilled fit: {len(sub)} decks, {len(cards)} cards -> {path}")
+    return out
