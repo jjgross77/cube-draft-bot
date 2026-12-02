@@ -48,8 +48,10 @@ def test_cohesion_capped_by_competing_plans_and_half_built_packages():
     assert j.scores(r)["cohesion"] == 2          # 3 plans at the median: 3, minus 1 half-built package
     r2 = {**r, "plans": 4, "incoherent": []}
     assert j.scores(r2)["cohesion"] <= 2
-    r3 = {**r, "plans": 2, "incoherent": [], "reanimation": {"spells": 1, "targets": 0}}
+    r3 = {**r, "plans": 2, "incoherent": [], "reanimation": {"spells": 2, "targets": 0}}
     assert j.scores(r3)["cohesion"] == 3         # 2 plans at the median: 4, minus 1 for reanimation without targets
+    r4 = {**r3, "reanimation": {"spells": 1, "targets": 0}}
+    assert j.scores(r4)["cohesion"] == 4         # one Reanimate is a support card, not a broken plan
 
 
 def test_reanimation_counts_only_pure_spells_and_big_targets():

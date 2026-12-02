@@ -152,6 +152,13 @@ class Judge:
                 "top2_share": round(sum(k for _, k in top[:2]) / tot, 3) if tot else 1.0,
                 "incoherent": incoherent}
 
+    @staticmethod
+    def reanimation_unsupported(re_: dict) -> bool:
+        """A reanimation plan with nothing to bring back: 2+ pure reanimation spells and no big target.
+        One Reanimate or Animate Dead is a fine support card on incidental targets (Jonathan), so it
+        isn't a flaw on its own."""
+        return re_["spells"] >= 2 and re_["targets"] == 0
+
     def reanimation(self, deck: dict[str, int]) -> dict:
         """Pure reanimation spells (non-creature enablers that need a target in the graveyard) and the
         deck's targets: role-list payoffs plus any big creature (mana value 6+ or power 6+)."""
@@ -189,7 +196,7 @@ class Judge:
             coh = 2 + (q >= 0.5)
         else:
             coh = 1 + (q >= 0.5)
-        coh -= len(r["incoherent"]) + (1 if r["reanimation"]["spells"] and r["reanimation"]["targets"] < 2 else 0)
+        coh -= len(r["incoherent"]) + (1 if self.reanimation_unsupported(r["reanimation"]) else 0)
         out["cohesion"] = max(1, coh)
         return out
 
@@ -246,7 +253,7 @@ class Judge:
         if chk["draw7_unsupported"]:
             fl.append({"id": "draw7_unsupported", "sev": "bad", "text": "draw-sevens without enough cheap cards to empty the hand"})
         re_ = r["reanimation"]
-        if re_["spells"] and re_["targets"] < 2:
+        if self.reanimation_unsupported(re_):
             fl.append({"id": "reanimation_no_targets", "sev": "bad",
                        "text": f"{re_['spells']} reanimation spell(s) but {re_['targets']} big target(s)"})
         if r["plans"] >= 3:
