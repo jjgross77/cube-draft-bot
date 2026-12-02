@@ -29,11 +29,15 @@ import numpy as np
 
 from cubebot import config
 from cubebot import deckfeatures as dfx
+from cubebot.evaluators import cohesion as _cohesion
 
 NEEDS = ("drop1", "drop2", "drop3", "interaction", "finisher", "fixing", "enabler", "payoff")
 CLASSES = ("aggro", "tempo", "value", "control", "combo")
 PATH = config.DERIVED_DIR / "needs.json"
 SCHEDULE = (0.25, 0.75, 1.0)  # lambda multiplier by pack (pack 1 small, packs 2-3 larger)
+# Bonus (win-rate points) for a pick that completes a half-built synergy package: the measured cost of
+# such a package, cohesion.HALF_BUILT_PENALTY (-4.9 pts per package, cross-fitted 17Lands test).
+PACKAGE_PTS = round(_cohesion.HALF_BUILT_PENALTY * 100, 3)
 
 
 def lane_class(lane: int) -> str:
@@ -145,6 +149,9 @@ class Needs:
         role lists, and the payoff/enabler shortfall is the pool's imbalance between the two."""
         self.ctx = ctx
         self.sheet = sheet
+        import os
+
+        self.packages = os.environ.get("CUBEBOT_NEEDS_PACKAGES", "1") != "0"  # off only for A/B evaluation
         self.sheet_anchors = [(a, a.anchors()) for a in sheet.archetypes] if sheet is not None else []
         p = params or json.loads(PATH.read_text(encoding="utf-8"))
         self.targets, self.rates = p["targets"], p["pick_rates"]
@@ -211,6 +218,35 @@ class Needs:
                 out[i] += self.w.get(n, 0.0) * short[n]
             if f is not None and pick_index >= 15 and len(top3) == 3 and set(f.pips) - top3:
                 out[i] += self.four  # fitted (negative) value of a 4th/5th color
+        if self.packages:
+            out += self.package_bonus(pack, pool, main)
+        return out
+
+    def package_bonus(self, pack: list[str], pool: list[str], main: int) -> np.ndarray:
+        """Completing a half-built package in a synergy main lane (``evaluators.cohesion`` rule: ramp lanes
+        aren't packages; one reanimation spell isn't a plan): 2+ enablers and no payoff -> payoffs get the
+        bonus; 2+ payoffs and no enabler -> enablers; 2+ reanimation spells and no big target -> big
+        targets. The bonus is the measured cost of the half-built package (PACKAGE_PTS)."""
+        from cubebot import deckfeatures as dfx
+        from cubebot.evaluators import cohesion
+
+        ctx = self.ctx
+        out = np.zeros(len(pack))
+        if ctx.lane_class.get(main) != "synergy" or not (1 <= main <= len(ctx.lane_names)):
+            return out
+        if ctx.lane_names[main - 1].lower().startswith(cohesion.NOT_A_PACKAGE):
+            return out
+        roles = ctx.roles.get(main, {})
+        poolc = Counter(pool)
+        rc = dfx.role_counts(poolc, roles)
+        want = "payoff" if rc["enabler"] >= 2 and rc["payoff"] == 0 else                "enabler" if rc["payoff"] >= 2 and rc["enabler"] == 0 else None
+        re_ = cohesion.reanimation(poolc, ctx.facts)
+        need_target = cohesion.reanimation_unsupported(re_)
+        for i, name in enumerate(pack):
+            if want and roles.get(name) == want:
+                out[i] += PACKAGE_PTS
+            elif need_target and cohesion.reanimation({name: 1}, ctx.facts)["targets"]:
+                out[i] += PACKAGE_PTS
         return out
 
 
