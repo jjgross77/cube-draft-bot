@@ -1,6 +1,6 @@
 {
  "batch": "batch_003",
- "saved": "2026-12-02T02:14:59+00:00",
+ "saved": "2026-12-02T02:33:22+00:00",
  "n_items": 30,
  "labels": [
   {
@@ -24,6 +24,39 @@
    },
    "timestamp": "2026-12-02T02:00:05.281Z",
    "ms": 396003
+  },
+  {
+   "id": "batch_003-003",
+   "choice": "A",
+   "reason": "I like the consistency of A, I think it's stronger. Winds of abandon is a pretty bad card in aggro though, and the curve could improve to have fewer 3 drops and an extra 2-drop and 4-drop. Carnage interpreter has no synergy and looks mediocre. Ghostfire slice is only kinda okay removal, but still worth running since it's removal light. I'd definitely run detective's phoenix and probably also lion sash. \n\nB has some strong cards but it suffers from a lack of focus. Mox diamond not looking great with only 16 lands, I'd cut the talisman for a land. I don't see any synergies for balance and there are no gamebreaking reanimate targets. I'd rather see this deck built more towards midrange with some juicier 3-4 drops. Ivora looks extremely strong and should not be in the sideboard, and I'd also run unexpectedly absent for good removal. Even wrath of god is probably solid here. The stoneforge/kaldra combo is also unreliable and there are no backup equipment targets so I wouldn't bother running that. \n\nA could use a better curve but 1.0 seems too harsh. Galvanic discharge is solid removal. A isn't splashing B, as carnage interpreter is hybrid mana. Cohesion in A is decent but not as good as 5.0. I wouldn't consider B even an aggro deck. I actually kinda like ephemerate in B because of both solitude and fury are super high value targets, though I could see it being a bit narrow.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "critique": {
+    "call": null,
+    "marks": {
+     "a:score:curve": "disagree",
+     "a:card:Galvanic Discharge": "disagree",
+     "a:score:interaction": "agree",
+     "a:score:mana": "disagree",
+     "a:score:cohesion": "disagree",
+     "b:score:cohesion": "agree",
+     "b:flag:curve_gap_3": "disagree",
+     "b:flag:reanimation_no_targets": "agree",
+     "b:flag:scattered_plans": "agree",
+     "b:card:Talisman of Indulgence": "agree",
+     "b:card:Parallax Wave": "agree",
+     "b:card:Collective Brutality": "agree",
+     "b:card:Mother of Runes": "agree",
+     "b:card:Fury": "agree",
+     "a:card:Mox Ruby": "agree",
+     "a:card:Lightning Bolt": "agree",
+     "a:card:Ragavan, Nimble Pilferer": "agree"
+    }
+   },
+   "timestamp": "2026-12-02T02:33:22.320Z",
+   "ms": 1102735
   }
  ]
 }
