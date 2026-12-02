@@ -596,6 +596,10 @@ def cmd_theme_checks(args: argparse.Namespace) -> None:
 def cmd_judge_batch(args: argparse.Namespace) -> None:
     from cubebot import judge as J
 
+    if not (config.DERIVED_DIR / "card_value_60plus.json").exists():
+        from cubebot import card_value
+
+        card_value.skilled_fit()
     j = J.Judge()
     if j.ref is None or args.rebuild_ref:
         J.build_ref(j)

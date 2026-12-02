@@ -64,3 +64,15 @@ def test_reanimation_counts_only_pure_spells_and_big_targets():
     assert j.reanimation({"Emperor of Bones": 1})["spells"] == 0          # good on its own: not counted
     assert j.reanimation({"Animate Dead": 1, "Griselbrand": 1}) == {"spells": 1, "targets": 1}
     assert j.reanimation({"Animate Dead": 1, "Griselbrand": 1, "Archon of Cruelty": 1})["targets"] == 2
+
+
+def test_negative_key_cards_need_both_fits():
+    j = _bare_judge()
+    j.value = {"Duress": -0.44, "Galvanic Discharge": -0.34, "Bolt": 0.71, "Noise": -0.5}
+    j.ci = {"Duress": [-0.62, -0.14], "Galvanic Discharge": [-0.5, -0.11], "Bolt": [0.49, 1.03], "Noise": [-0.9, 0.1]}
+    j.value_60 = {"Duress": -0.19, "Galvanic Discharge": 0.07, "Bolt": 0.26, "Noise": -0.3}
+    keys = {c["name"]: c for c in j._key_cards({"Duress": 1, "Galvanic Discharge": 1, "Bolt": 1, "Noise": 1})}
+    assert "Bolt" in keys and "Duress" in keys
+    assert "Galvanic Discharge" not in keys            # positive among 60%+ drafters
+    assert "Noise" not in keys                         # pooled interval includes 0
+    assert "-0.19 among 60%+ drafters" in keys["Duress"]["why"]
