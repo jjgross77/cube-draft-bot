@@ -986,7 +986,7 @@ def main(argv: list[str] | None = None) -> None:
             sp.add_argument("--remove", help="file of card names to take out of the cube")
         if name == "simulate":
             sp.add_argument("--cube", default="lsv", help="key of a sim-cube file (lsv, arena)")
-            sp.add_argument("--bots", default="ours_needs", help="bot or bots joined by + (cycled over 8 seats); ours_needs (lambda 0.5) is the production bot")
+            sp.add_argument("--bots", default="ours_running", help="bot or bots joined by + (cycled over 8 seats); ours_running (needs lambda 0.5 + running-deck mu 0.1) is the production bot")
             sp.add_argument("--seed", type=int, default=None)
             sp.add_argument("--packs", type=int, default=3)
             sp.add_argument("--pack-size", type=int, default=15)
