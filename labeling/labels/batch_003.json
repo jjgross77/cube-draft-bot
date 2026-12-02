@@ -1,6 +1,6 @@
 {
  "batch": "batch_003",
- "saved": "2026-12-02T03:25:54+00:00",
+ "saved": "2026-12-02T14:12:01+00:00",
  "n_items": 30,
  "labels": [
   {
@@ -113,6 +113,119 @@
    },
    "timestamp": "2026-12-02T03:25:54.525Z",
    "ms": 1473054
+  },
+  {
+   "id": "batch_003-006",
+   "choice": "A",
+   "reason": "I definitely like A better, it has a solid gameplan around nadu and disruption. But the mana base is too spread out with too many red cards that aren't adding a lot to the gameplan. Magda seems out of place. Elder Gargaroth is a mediocre finisher, and the talisman is weak. I'd cut the talisman and magda for thundertrap trainer and surrak. I don't know what Yavimaya is doing in this deck. \n\nB is weird. There's a bunch of good cards but the cohesion and synergy is quite low. Utopia sprawl plays bad with this few forests. I don't know why some of the dual lands are in the sideboard with this many colors; I'd just run the duals and cut fabled passage? No particular synergy for lingering souls, and there's limited synergies for omnath (titania or wrenn with fetchlands is a bit thin). I don't know what virtue of loyalty accomplishes here. I might at least speculate on exploration with omnath/nissa/wrenn/nantuko in the deck, though exploration is often a weak card. Chrome mox also probably underperforms in deck with this many colors.\n\nOn the bot's take: Brainstorm is fine in this archetype to dig for nadu combo, as well as jace. I disagree with the bot's take on cohesion, I think the burn and counters are the interaction that supports the combo. I disagree with the bot's cohesion rating for B, it's actually pretty incoherent especially since cards like lingering souls and virtue of loyalty aren't super big value by themselves and tend to do better with synergy.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "critique": {
+    "call": null,
+    "marks": {
+     "a:card:Brainstorm": "disagree",
+     "a:card:Talisman of Impulse": "agree",
+     "a:card:Jace, Vryn's Prodigy": "disagree",
+     "a:card:Mox Emerald": "agree",
+     "a:card:Oko, Thief of Crowns": "agree",
+     "a:flag:scattered_plans": "disagree",
+     "a:score:cohesion": "disagree",
+     "a:score:interaction": "disagree",
+     "b:card:Stomping Ground": "disagree",
+     "b:card:Ziatora's Proving Ground": "disagree",
+     "b:card:Chrome Mox": "agree",
+     "b:card:Fury": "agree",
+     "b:card:Oko, Thief of Crowns": "agree",
+     "b:card:Broadside Bombardiers": "agree",
+     "b:flag:four_plus_colors": "agree",
+     "b:score:cohesion": "disagree"
+    }
+   },
+   "timestamp": "2026-12-02T13:41:51.330Z",
+   "ms": 37196124,
+   "edited": "2026-12-02T13:45:55.082Z"
+  },
+  {
+   "id": "batch_003-007",
+   "choice": "B",
+   "reason": "It's interesting to characterize A as aggro, it looks a bit more midrange to me, with multiple colors and bigger plays. I'd play B any day here. \n\nThe mana base in A is pretty stretched to play a UU card like Subtlety. Big Nissa doesn't make any sense with this midrange and no-ramp gameplan. Snapcaster is only good when you draw ancestral recall and there's really no other targets, so I expect it to underperform. This deck is a bit split between proactive vs. reactive gameplans -- most of the 3-drops want to just come down but then there's tidebinder and counters which are purely reactive. \n\nB is severely lacking in 1-drops so I\"d definitely run the descendant of storms. Otherwise it's solid. Parallax wave is extremely good. The best games are when it draws the chrome mox to start with a 2-drop. It could probably cut a land for the descendant. \n\nThe bot doesn't need to penalize the lack of 1-drops in this 3-color midrange deck. I don't know why the bot is saying there's a mana-dork or lifegain plan in A. I'm not sure if luminarch aspirant is truly one of the cube's strongest cards. I also noticed the bot is counting pest infestation as a 1-drop, which it most certainly is not. And there's a big difference between proactive one-drops like the creatures and reactive one-drops like portable hole, which are for double-spelling later and not for turn 1. I'd penalize the curve on B for not having enough 1-drops, especially because of this point that path and swords don't come down turn 1. This makes me think the bot needs to think about the creature curve for aggro decks separately from the interaction, since aggro decks really want to get creatures out the first few turns. I think chrome mox is fine in B, which is happy spending a card for tempo.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "critique": {
+    "call": null,
+    "marks": {
+     "a:flag:curve_gap_1": "disagree",
+     "a:card:Ancestral Recall": "agree",
+     "a:card:Luminarch Aspirant": "disagree",
+     "a:card:Sage of the Skies": "agree",
+     "a:score:cohesion": "agree",
+     "a:score:curve": "disagree",
+     "b:score:curve": "disagree",
+     "b:card:Parallax Wave": "agree",
+     "b:card:Luminarch Aspirant": "disagree",
+     "b:flag:curve_gap_1": "agree",
+     "b:card:Ajani, Nacatl Pariah": "agree",
+     "b:card:Chrome Mox": "disagree"
+    }
+   },
+   "timestamp": "2026-12-02T13:55:50.612Z",
+   "ms": 595529
+  },
+  {
+   "id": "batch_003-008",
+   "choice": "B",
+   "reason": "Quick review. I like B better. A is an incoherent pile with far too many color requirements. B is a fairly straightforward UW control deck. \n\nPlan for B is underrated by bot. Mana base for A is overrated because of cards like cryptic command and omnath pushing the color requirements, and it's hard to get tamiyo down turn 1 as desired. Uro will be hard to escape. Even counterspell is tricky to support (because it's reactive and hard to plan mana for turns).",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "critique": {
+    "call": null,
+    "marks": {
+     "b:card:Treasure Cruise": "agree",
+     "b:card:Swords to Plowshares": "agree",
+     "b:flag:deep_interaction": "agree",
+     "b:card:Remand": "agree",
+     "b:flag:strong_mana": "agree",
+     "b:score:plan": "disagree",
+     "a:card:Pyrogoyf": "agree",
+     "a:card:Fractured Identity": "agree",
+     "a:card:Oko, Thief of Crowns": "agree",
+     "a:flag:deep_interaction": "agree",
+     "a:score:plan": "agree",
+     "a:score:mana": "disagree"
+    }
+   },
+   "timestamp": "2026-12-02T14:02:17.594Z",
+   "ms": 386982
+  },
+  {
+   "id": "batch_003-009",
+   "choice": "B",
+   "reason": "I don't really want to play either deck but I guess I pick B. Animate dead looks out of place here and the lingering souls / skullclamp stuff is a bit slow and grindy with no big payoffs for drawing a lot of cards. But there's some good interaction and I'm pretty satisfied with the core of parallax wave, swords/oust, and a decent creature package with highlights including phelia and death-greeter's and laelia. On A, my issue is that the curve is bad, the kaldra compleat combo is underwhelming, and there's not a ton of cards that get a huge benefit from lavaspur boots. Ocelot Pride and Ajani are nice but I just don't like the lack of cohesion. Lurrus is anemic here too. \n\nI'd build A as more of a RW deck, as there's a lot of excellent cards in the sideboard. Portable Hole should go in no matter what. Kellan, Fury, Magda, Bonecrusher are solid. More red mana is good for supporting phlage. Oh and Mana Tithe tends to be strong here too. This drafter also completely ignored lands at their peril. \n\nDisagreeing with the bot on cohesion/plan for A. And I agree that B is a little light on interaction but I think it's not as bad as a 1.0 -- aggro decks don't need as much interaction because they *demand* interaction by being proactive.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "critique": {
+    "call": null,
+    "marks": {
+     "a:card:Phlage, Titan of Fire's Fury": "agree",
+     "a:card:Ocelot Pride": "agree",
+     "a:card:Ajani, Nacatl Pariah": "agree",
+     "a:score:cohesion": "disagree",
+     "a:score:plan": "disagree",
+     "b:card:Phelia, Exuberant Shepherd": "agree",
+     "b:card:Parallax Wave": "agree",
+     "b:card:Laelia, the Blade Reforged": "agree"
+    }
+   },
+   "timestamp": "2026-12-02T14:09:03.717Z",
+   "ms": 406123
   }
  ]
 }
