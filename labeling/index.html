@@ -299,10 +299,10 @@
 
   // CDN image URLs resolved offline from Scryfall bulk data (cubebot.cardimages): no API calls at all
   // for the cards it covers, so images can't hit the rate limit.
-  const imagesReady = fetch("card_images.json").then((r) => (r.ok ? r.json() : {})).then((j) => {
+  const imagesReady = fetch("card_images.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : {})).then((j) => {
     Object.entries((j && j.images) || {}).forEach(([n, u]) => Object.entries(u).forEach(([v, url]) => { RESOLVED[n + "|" + v] = url; }));
   }).catch(() => {});
-  const namesReady = Promise.all([imagesReady, fetch("card_names.json").then((r) => (r.ok ? r.json() : {}))
+  const namesReady = Promise.all([imagesReady, fetch("card_names.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : {}))
     .then((j) => { NAME_MAP = (j && j.names) || {}; }).catch(() => {})]);
 
   function loadBatch(data, source) {
@@ -788,7 +788,7 @@
 
   const param = new URLSearchParams(location.search).get("batch");
   if (param) {
-    fetch(param).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    fetch(param, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then((d) => loadBatch(d, param))
       .catch((err) => { const e = $("#empty"); if (e) e.insertAdjacentHTML("beforeend",
         '<p class="warn">Could not load ' + esc(param) + " (" + esc(err.message) + "). If you opened this file directly, use “Open batch…” instead.</p>"); });
