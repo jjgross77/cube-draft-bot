@@ -296,7 +296,8 @@ def same_archetype(a: dict, cands: list[dict], group_of: dict[str, tuple], min_l
 def make_batch(decks: list[dict], info: dict[str, dict], batch_name: str, n: int, *,
                prior: Iterable[tuple[dict, dict]] = (), repeat_share: float = 0.10,
                near_share: float = 0.25, seed: int = 0, truth: str = "final-record",
-               group_of: dict[str, tuple] | None = None, low_wins: tuple[int, int] = (0, 1)) -> tuple[dict, dict]:
+               group_of: dict[str, tuple] | None = None, low_wins: tuple[int, int] = (0, 1),
+               facts: dict | None = None) -> tuple[dict, dict]:
     """Return (batch, truth).
 
     ``truth="final-record"``: ``decks`` are finished runs from ``decks.build_runs``.
@@ -323,8 +324,8 @@ def make_batch(decks: list[dict], info: dict[str, dict], batch_name: str, n: int
     for kind, a, b in pairs:
         diff = score(a) - score(b)
         better = None if kind == "near" else ("A" if diff > 0 else "B")
-        shown = {"a": decklist(a["maindeck"], info, a.get("sideboard")),
-                 "b": decklist(b["maindeck"], info, b.get("sideboard"))}
+        shown = {"a": decklist(a["maindeck"], info, a.get("sideboard"), facts),
+                 "b": decklist(b["maindeck"], info, b.get("sideboard"), facts)}
         extra = {}
         if group_of is not None:
             la, lb = group_of[a["key"]], group_of[b["key"]]
@@ -555,7 +556,7 @@ def _seats(path: Path) -> dict[tuple[int, int], dict]:
 
 def pods_batch(pods_dir: Path, plan: dict[str, int], info: dict[str, dict], batch_name: str, *,
                bot_a: str = "ours_needs", bot_b: str = "cubecobra", seed: int = 0,
-               close_share: float = 0.6) -> tuple[dict, dict]:
+               close_share: float = 0.6, facts: dict | None = None) -> tuple[dict, dict]:
     """Blind pairs from full-table pod runs of two bots on the same seeds: for each cube in ``plan``
     (cube -> pairs), the decks of the same seed and seat, one from each bot, shown as A/B in random
     order. Which bot built which deck is only in the truth file. ``close_share`` of the pairs are drawn
@@ -585,7 +586,7 @@ def pods_batch(pods_dir: Path, plan: dict[str, int], info: dict[str, dict], batc
         for side, (bot, st) in zip("ab", pair):
             main = Counter(st["deck"])
             side_cards = Counter(st.get("pool") or []) - Counter({n: c for n, c in main.items()})
-            shown[side] = decklist(dict(main), info, dict(side_cards))
+            shown[side] = decklist(dict(main), info, dict(side_cards), facts)
             truth[side] = {"bot": bot, "score": st["score"], "colors": st.get("colors"), "health": st.get("health"),
                            "gate_pass": st.get("gate_pass")}
         batch["items"].append({"id": iid, **shown})

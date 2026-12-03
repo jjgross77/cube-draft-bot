@@ -237,6 +237,13 @@ def cmd_build_decks(args: argparse.Namespace) -> None:
     _write_report("runs_17lands_summary.json", rsummary)
 
 
+def _batch_facts() -> dict:
+    """Card-context facts, so batches show cards at their usual curve slot (X, spree, free and evoke casts)."""
+    from cubebot.evaluators.context import load_or_build
+
+    return load_or_build(_raw_17l("game")).facts
+
+
 def cmd_make_batch(args: argparse.Namespace) -> None:
     from cubebot import decks, labeling
 
@@ -247,7 +254,8 @@ def cmd_make_batch(args: argparse.Namespace) -> None:
         plan = {c: int(k) for c, k in (x.split(":") for x in args.pods_plan.split(","))}
         name = args.name or labeling.next_batch_name(batch_dir)
         batch, truth = labeling.pods_batch(Path(args.from_pods), plan, _card_info(), name,
-                                           seed=args.seed if args.seed is not None else int(name.split("_")[1]))
+                                           seed=args.seed if args.seed is not None else int(name.split("_")[1]),
+                                           facts=_batch_facts())
         (batch_dir / f"{name}.json").write_text(json.dumps(batch, separators=(",", ":")), encoding="utf-8")
         (batch_dir / f"{name}.truth.json").write_text(json.dumps(truth, indent=1), encoding="utf-8")
         print(f"wrote {batch_dir / name}.json ({batch['n']} blind pairs: {plan}) and {name}.truth.json")
@@ -267,7 +275,8 @@ def cmd_make_batch(args: argparse.Namespace) -> None:
     batch, truth = labeling.make_batch(deck_list, _card_info(), name, args.n, truth=args.truth,
                                        prior=prior, seed=args.seed if args.seed is not None else int(name.split("_")[1]),
                                        near_share=args.near_share, group_of=group_of,
-                                       low_wins=tuple(int(x) for x in args.low_wins.split("-")))
+                                       low_wins=tuple(int(x) for x in args.low_wins.split("-")),
+                                       facts=_batch_facts())
     if args.judge:
         from cubebot import judge as J
 

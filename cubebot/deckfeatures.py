@@ -206,6 +206,8 @@ def alt_costs(card: dict) -> tuple:
     front = faces[0] if faces else card
     base = cost_cmc(front.get("mana_cost") or card.get("mana_cost") or "")
     front_types = front.get("type_line") or card.get("type_line") or ""
+    if "Land" in front_types.split(" // ")[0]:  # lands have no cast modes (hideaway activations aren't costs)
+        return ()
     out: list[AltCost] = []
     if layout == "split" and len(faces) >= 2:  # Fire // Ice: either half on its own (cmc is the combined total)
         for f in faces[1:]:
@@ -263,7 +265,7 @@ ALT_SHARE = {"free": 0.6, "alt": 0.6, "split": 0.5, "adventure": 0.4, "face": 0.
 CURVE_MODE_OVERRIDES: dict[str, float] = {
     "Valki, God of Lies": 0.1,      # Tibalt at 7 is rarely cast
     "Grief": 0.8,                   # usually evoked
-    "Solitude": 0.6, "Fury": 0.5, "Subtlety": 0.5, "Endurance": 0.4,
+    "Solitude": 0.6, "Fury": 0.5, "Subtlety": 0.5, "Endurance": 0.2,
     "Force of Will": 0.85,          # usually pitched (Jonathan: a 0-drop for curve purposes)
     "Force of Negation": 0.7,
     "Daze": 0.8,
@@ -325,7 +327,7 @@ def slot_weights(f: "CardFacts") -> dict[int, float]:
     if not alts:
         return {int(max(f.cmc, 0)): 1.0}
     if any(a.kind.startswith("spree") for a in alts):  # never just the base cost
-        share = {"spree1": 0.5, "spree2": 0.35, "spree_all": 0.15}
+        share = {"spree1": 0.75, "spree2": 0.2, "spree_all": 0.05}
         out: dict[int, float] = {}
         for a in alts:
             if a.kind in share:
