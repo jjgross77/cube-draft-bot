@@ -99,3 +99,32 @@ def test_load_scorer_rejects_unknown_backend(monkeypatch):
     assert outcome.load_scorer("outcome") == "om"
     with pytest.raises(ValueError):
         outcome.load_scorer("nope")
+
+
+def test_fit_adjustment_shape():
+    from cubebot.setmodel.fit import adjustment
+
+    assert adjustment(0.0) == 0.0 and adjustment(-0.9) == 0.0 and adjustment(0.9) == 0.0
+    assert adjustment(-2.0) == pytest.approx(-1.0)
+    assert adjustment(3.0) == pytest.approx(0.5)  # quarter slope above +1
+
+
+def test_builder_fit_flag_off_by_default(monkeypatch):
+    from cubebot.evaluators import builder as B
+
+    monkeypatch.delenv(B.FIT_ENV, raising=False)
+    assert not B.fit_enabled()
+    monkeypatch.setenv(B.FIT_ENV, "1")
+    monkeypatch.setenv(B.FIT_ENV + "_WEIGHT", "1.5")
+    assert B.fit_enabled() and B.fit_weight() == 1.5
+    monkeypatch.setenv(B.FIT_ENV, "0")
+    assert not B.fit_enabled()
+
+
+def test_scorer_standardize_ignores_constant_features():
+    from cubebot.setmodel.scorer import CLIP, SetScorer
+
+    sc = SetScorer.__new__(SetScorer)
+    sc.mu, sc.sd = np.array([0.0, 1.0, 0.0]), np.array([0.0, 2.0, 1e-3])
+    x = sc.standardize(np.array([[5.0, 3.0, 1.0]]))
+    assert x[0, 0] == 0.0 and x[0, 1] == pytest.approx(1.0) and x[0, 2] == CLIP
