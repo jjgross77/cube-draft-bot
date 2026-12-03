@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draft Table</title>
+<style>
+  :root {
+    --bg: #f4f3ef; --panel: #fff; --panel2: #faf9f6; --ink: #1d1d1f; --muted: #6b6b70; --line: #e2e0db;
+    --accent: #2f5fd0; --pick: #e0a100; --bar: #2f5fd0;
+    --W: #f3edd5; --U: #d3e4f5; --B: #d9d5d2; --R: #f5d3cb; --G: #d2e9d3; --M: #efe0b3; --C: #e4e4e6; --L: #e9e2d6;
+    --pW: #e9dfb3; --pU: #3d7fc4; --pB: #4a4340; --pR: #d2553b; --pG: #3c9a52;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #131316; --panel: #1d1d21; --panel2: #18181b; --ink: #ececef; --muted: #9a9aa2;
+      --line: #33333a; --accent: #7aa2ff; --bar: #7aa2ff;
+      --W: #4a4535; --U: #2b3d52; --B: #3a3634; --R: #533029; --G: #2c4630; --M: #4d4428; --C: #36363a; --L: #463f33; }
+  }
+  :root[data-theme="dark"] { --bg: #131316; --panel: #1d1d21; --panel2: #18181b; --ink: #ececef; --muted: #9a9aa2;
+      --line: #33333a; --accent: #7aa2ff; --bar: #7aa2ff;
+      --W: #4a4535; --U: #2b3d52; --B: #3a3634; --R: #533029; --G: #2c4630; --M: #4d4428; --C: #36363a; --L: #463f33; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 10; background: var(--panel); border-bottom: 1px solid var(--line);
+    padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  h1 { font-size: 16px; margin: 0; font-weight: 650; }
+  h2 { font-size: 15px; margin: 0 0 8px; font-weight: 650; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .muted { color: var(--muted); } .small { font-size: 12px; }
+  .grow { flex: 1; }
+  button, select, input[type=number], .filebtn { font: inherit; border: 1px solid var(--line); background: var(--panel);
+    color: var(--ink); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  input[type=number] { width: 90px; cursor: text; }
+  button:hover, .filebtn:hover { border-color: var(--muted); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .filebtn input { display: none; }
+  .controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  #scrub { width: min(360px, 60vw); }
+  #where { font-weight: 650; min-width: 120px; }
+  main { padding: 12px 16px 60px; max-width: 1600px; margin: 0 auto; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+  .layout { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 12px; align-items: start; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .layout > .stack:first-child { order: 2; } header { position: static; } }
+  .stack { display: grid; gap: 12px; min-width: 0; }
+
+  /* table of seats */
+  .seats { display: grid; gap: 6px; }
+  .seat { display: grid; grid-template-columns: 22px 1fr auto; gap: 2px 8px; align-items: center; text-align: left;
+    padding: 6px 8px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel2); width: 100%; }
+  .seat.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .seat .num { font-weight: 700; color: var(--muted); grid-row: span 2; }
+  .seat .bot { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seat .last { grid-column: 2 / 4; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pips { display: inline-flex; gap: 2px; align-items: center; }
+  .pip { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0,0,0,.25); }
+  .pip.W { background: var(--pW); } .pip.U { background: var(--pU); } .pip.B { background: var(--pB); }
+  .pip.R { background: var(--pR); } .pip.G { background: var(--pG); }
+  .pipbar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; grid-column: 2 / 4; background: var(--line); }
+  .pipbar span.W { background: var(--pW); } .pipbar span.U { background: var(--pU); } .pipbar span.B { background: var(--pB); }
+  .pipbar span.R { background: var(--pR); } .pipbar span.G { background: var(--pG); }
+  .dir { font-size: 12px; color: var(--muted); margin: 6px 2px 0; }
+
+  /* cards */
+  .card { position: relative; border-radius: 7px; overflow: hidden; background: var(--C); cursor: zoom-in; }
+  .card img { display: block; width: 100%; aspect-ratio: 488/680; object-fit: cover; }
+  .card .txt { display: none; padding: 4px 6px; font-size: 12px; line-height: 1.25; }
+  .card .txt b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .txt i { font-style: normal; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .noimg .card img, .card.broken img { display: none; }
+  .noimg .card .txt, .card.broken .txt { display: block; }
+  .card.cW { background: var(--W); } .card.cU { background: var(--U); } .card.cB { background: var(--B); }
+  .card.cR { background: var(--R); } .card.cG { background: var(--G); } .card.cM { background: var(--M); }
+  .card.cL { background: var(--L); }
+
+  .pack { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+  .noimg .pack { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .slot { min-width: 0; }
+  .slot.picked .card { outline: 3px solid var(--pick); outline-offset: 1px; }
+  .slot .badge { position: absolute; top: 6px; right: 6px; background: var(--pick); color: #000; font-weight: 700; font-size: 11px;
+    padding: 1px 6px; border-radius: 5px; z-index: 2; }
+  .score { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-top: 3px; color: var(--muted); }
+  .score .track { flex: 1; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .score .fill { height: 100%; background: var(--bar); }
+  .slot.picked .score .fill { background: var(--pick); }
+  .note { margin: 0 0 10px; color: var(--muted); }
+  .info { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin: -4px 0 10px; }
+  .info b { color: var(--ink); font-weight: 600; }
+
+  /* pool / deck as curve columns */
+  .curve { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .curve .col h3 { margin: 0 0 4px; font-size: 11.5px; color: var(--muted); font-weight: 600; text-align: center; }
+  .curve .col .card { margin-bottom: 0; }
+  .curve .col .card:not(:last-child) { aspect-ratio: 488/90; }
+  .curve .col .card:not(:last-child) img { aspect-ratio: auto; height: auto; }
+  .noimg .curve .col .card:not(:last-child) { aspect-ratio: auto; }
+  .noimg .curve .col .card { margin-bottom: 2px; }
+  .noimg .curve .card .txt i { display: none; }
+  .curve .col .card:hover { outline: 2px solid var(--accent); z-index: 3; }
+  .basics { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .side { margin-top: 8px; }
+  .side summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+  .side .curve { margin-top: 6px; opacity: .85; }
+
+  .decks { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 12px; }
+  @media (max-width: 640px) { .decks { grid-template-columns: 1fr; } .curve { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+  .log { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 12px; font-size: 12.5px; }
+  .log button { border: 0; background: none; padding: 2px 4px; text-align: left; border-radius: 5px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+  .log button:hover { background: var(--panel2); }
+  .log button.cur { background: var(--accent); color: #fff; }
+  .log button .k { color: var(--muted); display: inline-block; width: 46px; }
+  .log button.cur .k { color: #fff; }
+
+  #zoom { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: flex; align-items: center; justify-content: center; z-index: 50; cursor: zoom-out; }
+  #zoom img { max-width: min(92vw, 488px); max-height: 88vh; border-radius: 18px; }
+  #zoom .zt { background: var(--panel); padding: 16px 20px; border-radius: 12px; max-width: 360px; }
+  #zoom .zt p { white-space: pre-line; margin: 8px 0 0; }
+  /* drawn frame for custom cards without an image */
+  .frame { aspect-ratio: 488/680; display: flex; flex-direction: column; padding: 5px; gap: 3px; font-size: 9.5px; line-height: 1.25;
+    border: 3px solid rgba(0,0,0,.55); border-radius: 7px; color: #1d1d1f; }
+  .frame .fhead, .frame .ftype { display: flex; justify-content: space-between; gap: 4px; align-items: center;
+    background: rgba(255,255,255,.7); border-radius: 4px; padding: 2px 4px; }
+  .frame .fname { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .frame .ftype { justify-content: flex-start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .frame .fart { flex: 0 0 30%; border-radius: 4px; background: rgba(0,0,0,.12); display: flex; align-items: center;
+    justify-content: center; font-size: 9px; letter-spacing: .08em; color: rgba(0,0,0,.45); }
+  .frame .ftext { flex: 1; background: rgba(255,255,255,.75); border-radius: 4px; padding: 3px 4px; white-space: pre-line; overflow: hidden; }
+  .frame .fpt { align-self: flex-end; background: rgba(255,255,255,.85); border-radius: 4px; padding: 0 5px; font-weight: 700; }
+  .frame.big { width: min(92vw, 380px); font-size: 15px; padding: 10px; gap: 6px; border-width: 6px; border-radius: 16px; cursor: zoom-out; }
+  .frame.big .fart { font-size: 13px; }
+  .frame.cW { background: #efe6c4; } .frame.cU { background: #a9c9e8; } .frame.cB { background: #a59d98; }
+  .frame.cR { background: #eba58f; } .frame.cG { background: #9fcfa3; } .frame.cM { background: #e2c878; }
+  .frame.cL { background: #cbbfa8; } .frame { background: #c9c9cc; }
+  .cost { display: inline-flex; gap: 1px; flex: none; }
+  .ms { width: 1.25em; height: 1.25em; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+    font-size: .85em; font-weight: 700; background: #cfcac4; color: #222; border: 1px solid rgba(0,0,0,.3); }
+  .ms.W { background: #f8f3d8; } .ms.U { background: #4b8fd0; color: #fff; } .ms.B { background: #3b3533; color: #fff; }
+  .ms.R { background: #df6a4f; color: #fff; } .ms.G { background: #3f9f58; color: #fff; }
+  .badge-custom { position: absolute; bottom: 4px; left: 4px; font-size: 9px; background: #7a4fd0; color: #fff; padding: 0 4px; border-radius: 4px; z-index: 2; }
+  .empty { max-width: 640px; margin: 40px auto; }
+  .empty code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; }
+  form.new { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  .err { color: #c0392b; }
+  [hidden] { display: none !important; }
+  form.col { flex-direction: column; align-items: flex-start; }
+  input[type=text] { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; padding: 5px 10px; }
+  a.filebtn { text-decoration: none; }
+  #players { display: grid; gap: 6px; }
+  .ring { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+  .ring .s { border: 1px solid var(--line); border-radius: 9px; padding: 5px 8px; background: var(--panel2); font-size: 12.5px; }
+  .ring .s.me { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .ring .s.wait { border-color: var(--pick); }
+  .ring .s b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status { font-weight: 650; }
+  .slot.sel .card { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .slot .card { cursor: pointer; }
+  .slot .zbtn { position: absolute; bottom: 6px; right: 6px; z-index: 2; padding: 0 6px; font-size: 12px; opacity: .85; }
+  .slot { position: relative; }
+  .noimg .slot .zbtn { bottom: 3px; right: 3px; padding: 0 4px; font-size: 11px; }
+  .pickbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
+  .links { display: grid; gap: 4px; margin-top: 8px; }
+  .links code { user-select: all; word-break: break-all; }
+  .review { display: grid; gap: 4px; font-size: 13px; }
+  .review .row { display: grid; grid-template-columns: 52px 1fr 1fr; gap: 8px; padding: 3px 6px; border-radius: 6px; }
+  .review .row.diff { background: var(--panel2); }
+  .review .row span:first-child { color: var(--muted); }
+  .wr { font-size: 22px; font-weight: 700; }
+  .spinner { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--pick); animation: pulse 1s infinite; margin-right: 6px; }
+  @keyframes pulse { 50% { opacity: .2; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Draft Table</h1>
+  <span id="meta" class="muted small"></span>
+  <span class="grow"></span>
+  <div class="controls">
+    <button id="imgs" title="Card images on/off (i)">Images</button>
+    <a class="filebtn" href="./">Watch bot drafts</a>
+  </div>
+</header>
+<main id="app">
+  <div class="empty panel" id="setup" hidden>
+    <h2>Draft at a table of bots</h2>
+    <p class="muted">You take one seat and bots fill the rest. Add friends to seat them around the same table; each gets a link to join from their own browser.</p>
+    <form class="new col" id="newform">
+      <label>Cube <select id="f-cube"></select></label>
+      <label>Bots <select id="f-bots"></select></label>
+      <div id="players">
+        <label>Your name <input type="text" class="player" value="" placeholder="You" maxlength="24"></label>
+      </div>
+      <div class="controls">
+        <button type="button" id="addp">+ Add a friend</button>
+        <label>Seed <input id="f-seed" type="number" placeholder="random"></label>
+      </div>
+      <div class="controls"><button type="submit" class="on">Sit down</button><span id="f-status" class="muted"></span></div>
+    </form>
+  </div>
+  <div id="draft" hidden></div>
+</main>
+<div id="zoom" hidden></div>
+
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("dv." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("dv." + k, JSON.stringify(v)); } catch {} },
+};
+const COLORS = ["W", "U", "B", "R", "G"];
+const COLOR_NAMES = { W: "White", U: "Blue", B: "Black", R: "Red", G: "Green" };
+
+let L = { cards: {} };   // card details (same shape as a draft log's "cards")
+let showImgs = store.get("imgs", true);
+
+function cardInfo(name) { return (L && L.cards[name]) || {}; }
+function colorClass(name) {
+  const c = cardInfo(name);
+  if ((c.type || "").includes("Land")) return "cL";
+  const cols = c.colors || [];
+  return cols.length > 1 ? "cM" : cols.length === 1 ? "c" + cols[0] : "";
+}
+
+// Names Scryfall's exact lookup can't resolve (Arena-only renames etc.) -> Scryfall printing id.
+// Built by cubebot.cardnames into labeling/card_names.json.
+let NAME_MAP = {};
+function mappedId(name) { const m = NAME_MAP[name] || NAME_MAP[name.split(" // ")[0]]; return m ? m.id : null; }
+function exactUrl(name, version) {
+  return "https://api.scryfall.com/cards/named?exact=" + encodeURIComponent(name.split(" // ")[0]) + "&format=image&version=" + version;
+}
+function fuzzyUrl(name, version) {
+  return "https://api.scryfall.com/cards/named?fuzzy=" + encodeURIComponent(name.split(" // ")[0]) + "&format=image&version=" + version;
+}
+// On a failed image: mapped id -> exact name -> fuzzy name -> give up (returns false).
+function nextImg(img, name, version) {
+  const tried = (img.dataset.tried || "").split(",");
+  for (const [k, fn] of [["exact", exactUrl], ["fuzzy", fuzzyUrl]]) {
+    if (!tried.includes(k)) { img.dataset.tried = tried.concat(k).join(","); img.src = fn(name, version); return true; }
+  }
+  return false;
+}
+
+// CDN image URLs resolved offline from Scryfall bulk data (cubebot.cardimages): no rate-limited API calls.
+let IMAGES = {};
+fetch("card_images.json").then((r) => (r.ok ? r.json() : {})).then((j) => { IMAGES = (j && j.images) || {}; }).catch(() => {});
+function imgUrl(name, version = "normal") {
+  const c = cardInfo(name);
+  if (c.image && version === "normal") return c.image;
+  const cdn = IMAGES[name] || IMAGES[name.split(" // ")[0]];
+  if (cdn && cdn[version]) return cdn[version];
+  const id = mappedId(name);
+  return id ? "https://api.scryfall.com/cards/" + id + "?format=image&version=" + version : exactUrl(name, version);
+}
+fetch("card_names.json").then((r) => (r.ok ? r.json() : {})).then((j) => { NAME_MAP = (j && j.names) || {}; }).catch(() => {});
+function costEl(cost) {
+  return el("span", { class: "cost" }, (cost || "").match(/\{[^}]+\}/g)?.map(sym => {
+    const v = sym.slice(1, -1).toUpperCase();
+    const col = [...v].find(ch => "WUBRG".includes(ch)) || "";
+    if (v.includes("/")) {  // hybrid / phyrexian: split circle, no letters
+      const fill = { W: "#f8f3d8", U: "#4b8fd0", B: "#3b3533", R: "#df6a4f", G: "#3f9f58", P: "#cfcac4", 2: "#cfcac4", C: "#cfcac4" };
+      const [a, b] = v.split("/");
+      return el("span", { class: "ms", title: sym, style: `background:linear-gradient(135deg, ${fill[a] || "#cfcac4"} 50%, ${fill[b] || "#cfcac4"} 50%)` }, a === "2" ? "2" : "");
+    }
+    return el("span", { class: "ms " + col, title: sym }, v);
+  }) || []);
+}
+function frameEl(name, big = false) {
+  const c = cardInfo(name);
+  return el("div", { class: "frame " + colorClass(name) + (big ? " big" : "") },
+    el("div", { class: "fhead" }, el("span", { class: "fname" }, name), costEl(c.mana_cost)),
+    el("div", { class: "fart" }, "CUSTOM CARD"),
+    el("div", { class: "ftype" }, c.type || ""),
+    el("div", { class: "ftext" }, c.text || ""),
+    c.pt ? el("div", { class: "fpt" }, c.pt) : null);
+}
+function cardEl(name) {
+  const c = cardInfo(name);
+  const d = el("div", { class: "card " + colorClass(name), title: name, onclick: () => zoom(name) });
+  if (c.custom) d.append(el("span", { class: "badge-custom" }, "custom"));
+  if (showImgs && c.custom && !c.image) d.append(frameEl(name));
+  else if (showImgs) {
+    const img = el("img", { loading: "lazy", alt: name, src: imgUrl(name) });
+    img.dataset.tried = mappedId(name) || c.image ? "" : "exact";
+    img.addEventListener("error", () => { if (!nextImg(img, name, "normal")) d.classList.add("broken"); });
+    d.append(img);
+  }
+  const cost = c.colors && c.colors.length ? c.colors.join("") : "";
+  d.append(el("div", { class: "txt" }, el("b", {}, name),
+    el("i", {}, [(c.type || "").split(" — ")[0], (c.type || "").includes("Land") ? "" : (c.cmc ?? "") + (cost ? " " + cost : "")].filter(Boolean).join(" · "))));
+  return d;
+}
+function zoom(name) {
+  const z = $("#zoom"); z.replaceChildren();
+  const c = cardInfo(name);
+  if (showImgs && c.custom && !c.image) z.append(frameEl(name, true));
+  else if (showImgs) z.append(el("img", { src: imgUrl(name, "large"), alt: name }));
+  else z.append(el("div", { class: "zt" }, el("h2", {}, name, costEl(c.mana_cost)), el("div", {}, c.type || ""),
+    c.text ? el("p", {}, c.text) : null, c.pt ? el("div", {}, el("b", {}, c.pt)) : null,
+    el("div", { class: "muted" }, "Mana value " + (c.cmc ?? "?") + (c.elo ? " · ELO " + Math.round(c.elo) : "") + (c.custom ? " · custom card" : ""))));
+  z.hidden = false;
+}
+$("#zoom").addEventListener("click", () => ($("#zoom").hidden = true));
+
+
+function curve(names, highlight) {
+  const cols = [[], [], [], [], [], [], []]; // 0-1, 2, 3, 4, 5, 6+, lands
+  for (const n of names) {
+    const c = cardInfo(n);
+    if ((c.type || "").includes("Land")) { cols[6].push(n); continue; }
+    const v = Math.floor(c.cmc || 0);
+    cols[v <= 1 ? 0 : Math.min(v - 1, 5)].push(n);
+  }
+  const rank = n => { const k = colorClass(n); return ["cW", "cU", "cB", "cR", "cG", "cM", "", "cL"].indexOf(k); };
+  const heads = ["0–1", "2", "3", "4", "5", "6+", "Lands"];
+  const g = el("div", { class: "curve" });
+  cols.forEach((list, i) => {
+    list.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+    g.append(el("div", { class: "col" }, el("h3", {}, `${heads[i]} (${list.length})`), list.map(n => {
+      const c = cardEl(n);
+      if (n === highlight) c.style.outline = "2px solid var(--pick)";
+      return c;
+    })));
+  });
+  return g;
+}
+
+function pips(colors) { return el("span", { class: "pips" }, [...(colors || "")].map(c => el("span", { class: "pip " + c, title: COLOR_NAMES[c] }))); }
+
+// ------------------------------------------------------------ table client
+const Q = new URLSearchParams(location.search);
+let TID = Q.get("t"), TOKEN = Q.get("k");
+let S = null;          // latest seat state from the server
+let sel = null;        // selected card name in the pack
+let pollTimer = null, picking = false, lastKey = "";
+let REVIEW = null;     // the saved log, once the draft is over
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.status + " " + r.statusText);
+  return j;
+}
+
+async function setup() {
+  $("#setup").hidden = false;
+  let info;
+  try { info = await api("api/info"); } catch (e) { $("#f-status").textContent = "Start the server with python -m cubebot draft-viewer"; return; }
+  for (const c of info.cubes) $("#f-cube").append(el("option", { value: c.key }, `${c.name} (${c.cards})`));
+  for (const b of info.lineups) $("#f-bots").append(el("option", { value: b, selected: b === info.default_bots }, b));
+  if (!info.cubes.length) $("#f-status").textContent = "No cubes built yet: run python -m cubebot sim-cube";
+  const last = store.get("table.name", "");
+  $(".player").value = last;
+  $("#addp").onclick = () => {
+    const n = $("#players").children.length;
+    if (n >= info.seats) return;
+    $("#players").append(el("label", {}, `Friend ${n} `, el("input", { type: "text", class: "player", placeholder: "Friend " + n, maxlength: 24 })));
+  };
+  $("#newform").onsubmit = async e => {
+    e.preventDefault();
+    const st = $("#f-status"); st.className = "muted"; st.textContent = "Setting up the table…";
+    const players = [...document.querySelectorAll(".player")].map((i, k) => i.value.trim() || (k ? "Friend " + k : "You"));
+    store.set("table.name", $(".player").value.trim());
+    try {
+      const body = { cube: $("#f-cube").value, bots: $("#f-bots").value, players };
+      if ($("#f-seed").value) body.seed = +$("#f-seed").value;
+      const j = await api("api/table", body);
+      const me = j.players[0];
+      const others = j.players.slice(1).map(p => ({ name: p.name, url: location.origin + location.pathname + `?t=${j.id}&k=${p.token}` }));
+      store.set("table.links." + j.id, others);
+      location.search = `?t=${j.id}&k=${me.token}`;
+    } catch (err) { st.className = "err"; st.textContent = err.message; }
+  };
+}
+
+function schedule(ms) { clearTimeout(pollTimer); pollTimer = setTimeout(poll, ms); }
+async function poll() {
+  try { S = await api(`api/table/${TID}?token=${encodeURIComponent(TOKEN)}`); }
+  catch (e) { $("#draft").hidden = false; $("#draft").replaceChildren(el("div", { class: "panel empty" }, el("p", { class: "err" }, e.message), el("a", { href: "table" }, "Start a new table"))); return; }
+  const key = [S.pack_no, S.pick_no, S.pack.length, S.busy, S.done, S.waiting_for.join(), S.error].join("|");
+  if (key !== lastKey) { lastKey = key; if (S.pack.length && !S.pack.includes(sel)) sel = null; render(); }
+  if (S.done && S.saved_as && !REVIEW) loadReview();
+  if (!S.done && (!S.pack.length || S.busy)) schedule(700);
+  else if (!S.done) schedule(4000);
+}
+
+async function take(name) {
+  if (picking || !name) return;
+  picking = true;
+  try { await api(`api/table/${TID}/pick`, { token: TOKEN, card: name }); sel = null; S.pack = []; S.busy = true; render(); schedule(250); }
+  catch (e) { alert(e.message); }
+  finally { picking = false; }
+}
+
+async function loadReview() {
+  try { REVIEW = await (await fetch(S.saved_as)).json(); render(); } catch {}
+}
+
+function ring() {
+  const waiting = new Set(S.waiting_for);
+  return el("div", { class: "ring" }, S.seats.map(s => el("div", { class: "s" + (s.seat === S.seat ? " me" : "") + (waiting.has(s.name) ? " wait" : "") },
+    el("b", {}, `${s.seat + 1}. ${s.name}`), el("span", { class: "muted" }, s.human ? (waiting.has(s.name) ? "picking…" : "human") : "bot"))));
+}
+
+function packPanel() {
+  const passTo = S.direction === "left" ? "left" : "right";
+  const head = el("h2", {}, `Pack ${S.pack_no} · Pick ${S.pick_no}`, el("span", { class: "muted small" }, `passing ${passTo}`));
+  if (S.error) return el("div", { class: "panel" }, head, el("p", { class: "err" }, S.error));
+  if (!S.pack.length) {
+    const who = S.waiting_for.length ? "Waiting for " + S.waiting_for.join(", ") : "The bots are picking";
+    return el("div", { class: "panel" }, head, el("p", { class: "status" }, el("span", { class: "spinner" }),
+      S.picked_this_round ? `You took ${S.picked_this_round}. ${who}…` : who + "…"));
+  }
+  const bar = el("div", { class: "pickbar" },
+    el("button", { class: "on", disabled: !sel, onclick: () => take(sel) }, sel ? `Take ${sel}` : "Pick a card"),
+    el("span", { class: "muted small" }, "Click a card to select it, then click again or press Enter. 🔍 zooms."));
+  const pack = el("div", { class: "pack" }, S.pack.map(name => {
+    const slot = el("div", { class: "slot" + (name === sel ? " sel" : "") }, cardEl(name),
+      el("button", { class: "zbtn", title: "Zoom", onclick: e => { e.stopPropagation(); zoom(name); } }, "🔍"));
+    slot.addEventListener("click", e => {
+      if (e.target.closest(".zbtn")) return;
+      e.stopPropagation();
+      if (sel === name) take(name); else { sel = name; render(); }
+    }, true);
+    return slot;
+  }));
+  return el("div", { class: "panel" }, head, bar, pack);
+}
+
+function deckPanel(d) {
+  const basics = Object.entries(d.basics || {}).map(([b, n]) => `${n} ${b}`).join(", ");
+  const total = d.main.length + Object.values(d.basics || {}).reduce((a, b) => a + b, 0);
+  return el("div", { class: "panel" },
+    el("h2", {}, "Your deck", pips(d.colors), el("span", { class: "muted small" }, `${total} cards, built by the bot's deckbuilder`)),
+    d.predicted_wr !== undefined ? el("p", {}, el("span", { class: "wr" }, (100 * d.predicted_wr).toFixed(1) + "%"),
+      el("span", { class: "muted" }, " predicted game win rate for a strong pilot")) : null,
+    d.note ? el("p", { class: "note" }, d.note) : null,
+    curve(d.main),
+    basics ? el("div", { class: "basics" }, "Basics: " + basics) : null,
+    d.side && d.side.length ? el("details", { class: "side" }, el("summary", {}, `Sideboard (${d.side.length})`), curve(d.side)) : null);
+}
+
+function reviewPanel() {
+  if (!REVIEW) return null;
+  const mine = REVIEW.picks.filter(p => p.seat === S.seat);
+  const diff = mine.filter(p => p.advice && p.advice.picked !== p.picked).length;
+  const hasAdvice = mine.some(p => p.advice);
+  const table = REVIEW.decks.map(d => {
+    const s = REVIEW.seats[d.seat];
+    return el("div", { class: "row" }, el("span", {}, `${d.seat + 1}`), el("span", {}, s.name || s.bot),
+      el("span", {}, (d.colors || "C") + (d.predicted_wr !== undefined ? ` · ${(100 * d.predicted_wr).toFixed(1)}%` : "")));
+  });
+  return el("div", { class: "stack" },
+    el("div", { class: "panel" }, el("h2", {}, "The table's decks", el("a", { href: "./?log=" + encodeURIComponent(S.saved_as), class: "small" }, "watch every seat's picks →")),
+      el("div", { class: "review" }, table)),
+    hasAdvice ? el("div", { class: "panel" },
+      el("h2", {}, "Your picks vs the bot's", el("span", { class: "muted small" }, `${mine.length - diff} of ${mine.length} the same`)),
+      el("p", { class: "muted small" }, "Where you and the bot disagreed. Use \u201cwatch every seat's picks\u201d to see each pack and the bot's scores."),
+      el("div", { class: "review" },
+        el("div", { class: "row" }, el("span", {}, ""), el("b", {}, "You took"), el("b", {}, "Bot would take")),
+        mine.filter(p => p.advice && p.advice.picked !== p.picked).map(p => el("div", { class: "row diff" },
+          el("span", {}, `P${p.pack}p${p.pick}`), el("span", {}, p.picked), el("span", {}, p.advice.picked)))),
+      el("details", { class: "side" }, el("summary", {}, "All your picks"), el("div", { class: "review" },
+        mine.map(p => el("div", { class: "row" }, el("span", {}, `P${p.pack}p${p.pick}`), el("span", {}, p.picked),
+          el("span", { class: "muted" }, p.advice ? p.advice.picked : "–")))))) : null);
+}
+
+function render() {
+  document.body.classList.toggle("noimg", !showImgs);
+  $("#imgs").classList.toggle("on", showImgs);
+  if (!S) return;
+  Object.assign(L.cards, S.cards);
+  if (REVIEW) Object.assign(L.cards, REVIEW.cards);
+  $("#meta").textContent = `${S.cube.name} · seat ${S.seat + 1} of ${S.n_seats} · seed ${S.seed}`;
+  document.title = S.done ? "Draft Table · your deck" : `P${S.pack_no}p${S.pick_no} · Draft Table`;
+  const links = store.get("table.links." + TID, []);
+  const invite = links.length && !S.done ? el("div", { class: "panel" }, el("h2", {}, "Invite links", el("span", { class: "muted small" }, "send each friend their own link")),
+    el("div", { class: "links" }, links.map(l => el("div", {}, el("b", {}, l.name + ": "), el("code", {}, l.url))))) : null;
+  const tablePanel = el("div", { class: "panel" }, el("h2", {}, "Table"), ring());
+  const pool = el("div", { class: "panel" }, el("h2", {}, "Your picks", el("span", { class: "muted small" }, S.pool.length + " cards")), curve(S.pool));
+  const main = S.done
+    ? el("div", { class: "stack" }, S.deck ? deckPanel(S.deck) : null, reviewPanel(), el("a", { href: "table" }, "Start another draft"))
+    : el("div", { class: "stack" }, packPanel(), pool);
+  $("#draft").hidden = false;
+  $("#draft").replaceChildren(el("div", { class: "layout" }, el("div", { class: "stack" }, tablePanel, invite), main));
+}
+
+$("#zoom").addEventListener("click", () => ($("#zoom").hidden = true));
+$("#imgs").onclick = () => { showImgs = !showImgs; store.set("imgs", showImgs); render(); };
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input, select")) return;
+  if (e.key === "Escape") $("#zoom").hidden = true;
+  else if (e.key === "Enter" && sel) take(sel);
+  else if (e.key === "i") $("#imgs").click();
+});
+
+if (TID && TOKEN) poll(); else setup();
+render();
+</script>
+</body>
+</html>

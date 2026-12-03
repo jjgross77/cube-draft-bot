@@ -12,7 +12,7 @@
     python -m cubebot score-labels FILE   # labels exported by labeling/index.html vs truth
     python -m cubebot sim-cube            # cube files for the draft simulator
     python -m cubebot simulate --cube lsv # one 8-bot draft -> data/derived/drafts/*.json
-    python -m cubebot draft-viewer        # local draft viewer (watch bots draft)
+    python -m cubebot draft-viewer        # draft simulator: watch bots draft, or draft at a table of bots
     python -m cubebot lsv-decks           # LSVCube built decks from the Cube Cobra export
     python -m cubebot card-features       # Scryfall oracle data, tags, text embeddings
     python -m cubebot lanes               # archetype lanes across both cubes + report
@@ -788,10 +788,12 @@ def _sim_custom_cube(args: argparse.Namespace) -> None:
 def cmd_simulate(args: argparse.Namespace) -> None:
     from cubebot.sim.cube import Cube
     from cubebot.sim.engine import run_draft
-    from cubebot.sim.server import CUBES_DIR, lineup, save_log
+    from cubebot.sim.server import CUBES_DIR, builder_for, lineup, save_log, score_decks
 
     cube = Cube.load(CUBES_DIR / f"{args.cube}.json")
-    log = run_draft(cube, lineup(args.bots), seed=args.seed, packs=args.packs, pack_size=args.pack_size)
+    log = run_draft(cube, lineup(args.bots), seed=args.seed, packs=args.packs, pack_size=args.pack_size,
+                    builder=builder_for(cube))
+    score_decks(log)
     path = save_log(log, Path(args.out_dir) if args.out_dir else config.DERIVED_DIR / "drafts")
     print(f"{cube.name}: seed {log['seed']}, {len(log['picks'])} picks in {log['elapsed_s']}s -> {path}")
     for d in log["decks"]:
@@ -803,7 +805,7 @@ def cmd_simulate(args: argparse.Namespace) -> None:
 def cmd_draft_viewer(args: argparse.Namespace) -> None:
     from cubebot.sim.server import serve
 
-    serve(port=args.port, open_browser=not args.no_open)
+    serve(port=args.port, open_browser=not args.no_open, host=args.host)
 
 
 def cmd_review_bundle(args: argparse.Namespace) -> None:
@@ -1003,6 +1005,8 @@ def main(argv: list[str] | None = None) -> None:
         if name == "draft-viewer":
             sp.add_argument("--port", type=int, default=8766)
             sp.add_argument("--no-open", action="store_true", help="don't open a browser")
+            sp.add_argument("--host", default="127.0.0.1",
+                            help="0.0.0.0 lets friends on your network join a table")
     args = p.parse_args(argv)
     args.fn(args)
 

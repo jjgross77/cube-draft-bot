@@ -166,11 +166,13 @@
     <button id="imgs" title="Card images on/off (i)">Images</button>
     <label class="filebtn" title="Open a draft log JSON">Open log…<input id="file" type="file" accept=".json,application/json"></label>
     <button id="newbtn" hidden>New draft</button>
+    <a class="filebtn" id="tablelink" href="table" hidden style="text-decoration:none">Draft at a table…</a>
   </div>
 </header>
 <main id="app">
   <div class="empty panel" id="empty">
     <h2>Watch a bot draft</h2>
+    <p id="tablehint" hidden>Want to draft yourself? <a href="table">Sit down at a table of bots</a>, alone or with friends.</p>
     <p>Open a draft log made by <code>python -m cubebot simulate</code>, or drop one on this page.
     Run <code>python -m cubebot draft-viewer</code> to start drafts from here.</p>
     <form class="new" id="newform" hidden>
@@ -398,10 +400,10 @@ function renderSeats(upto, current) {
 function renderPick() {
   const cur = rounds[t - 1];
   const p = cur[seat];
-  const scores = p.scores || {};
+  const scores = p.scores || (p.advice && p.advice.scores) || {};  // human seats: the advisor bot's scores
   const max = Math.max(1e-9, ...Object.values(scores));
   const order = p.cards.map((name, i) => ({ name, i, s: scores[name] }));
-  if (p.scores) order.sort((a, b) => (b.s ?? -1) - (a.s ?? -1));
+  if (Object.keys(scores).length) order.sort((a, b) => (b.s ?? -1) - (a.s ?? -1));
   let pickedShown = false;
   const pack = el("div", { class: "pack" }, order.map(({ name, s }) => {
     const isPick = name === p.picked && !pickedShown;
@@ -422,9 +424,11 @@ function renderPick() {
   const left = el("div", { class: "stack" }, renderSeats(t, cur));
   const right = el("div", { class: "stack" },
     el("div", { class: "panel" },
-      el("h2", {}, `Seat ${seat + 1} · ${L.seats[seat].bot}`, el("span", { class: "muted small" },
+      el("h2", {}, `Seat ${seat + 1} · ${L.seats[seat].name || L.seats[seat].bot}`, el("span", { class: "muted small" },
         `${label(t - 1)} · ${p.cards.length} card${p.cards.length === 1 ? "" : "s"} in pack · took `, el("b", {}, p.picked))),
-      p.note ? el("p", { class: "note" }, p.note) : null, info, pack),
+      p.note ? el("p", { class: "note" }, p.note) : null,
+      p.advice ? el("p", { class: "note" }, p.advice.picked === p.picked ? `${p.advice.bot} agrees with this pick.`
+        : el("span", {}, `${p.advice.bot} would have taken `, el("b", {}, p.advice.picked), ".")) : null, info, pack),
     el("div", { class: "panel" }, el("h2", {}, "Pool", el("span", { class: "muted small" }, pool.length + " cards, newest pick included")),
       curve(pool, p.picked)),
     el("div", { class: "panel" }, el("h2", {}, "Pick history", el("span", { class: "muted small" }, "click to jump")), renderLog()));
@@ -470,8 +474,8 @@ function renderDecks() {
     const basics = Object.entries(d.basics || {}).map(([b, n]) => `${n} ${b}`).join(", ");
     const total = d.main.length + Object.values(d.basics || {}).reduce((a, b) => a + b, 0);
     grid.append(el("div", { class: "panel", id: "deck-" + d.seat },
-      el("h2", {}, `Seat ${d.seat + 1} · ${L.seats[d.seat].bot}`, pips(d.colors),
-        el("span", { class: "muted small" }, `${total} cards`)),
+      el("h2", {}, `Seat ${d.seat + 1} · ${L.seats[d.seat].name || L.seats[d.seat].bot}`, pips(d.colors),
+        el("span", { class: "muted small" }, `${total} cards` + (d.predicted_wr !== undefined ? ` · predicted ${(100 * d.predicted_wr).toFixed(1)}% win rate` : ""))),
       d.note ? el("p", { class: "note" }, d.note) : null,
       curve(d.main),
       basics ? el("div", { class: "basics" }, "Basics: " + basics) : null,
@@ -519,10 +523,12 @@ async function initServer() {
   try { const r = await fetch("api/info"); if (!r.ok) return; info = await r.json(); } catch { return; }
   const cubeSel = $("#f-cube"), botSel = $("#f-bots");
   for (const c of info.cubes) cubeSel.append(el("option", { value: c.key }, c.name));
-  for (const b of info.lineups) botSel.append(el("option", { value: b }, b));
+  for (const b of info.lineups) botSel.append(el("option", { value: b, selected: b === info.default_bots }, b));
   if (!info.cubes.length) { $("#f-status").textContent = "No cubes built yet: run python -m cubebot sim-cube"; }
   $("#newform").hidden = false;
   $("#newbtn").hidden = false;
+  $("#tablelink").hidden = false;
+  $("#tablehint").hidden = false;
   $("#newbtn").onclick = () => { stop(); $("#empty").hidden = false; [...$("#app").children].forEach(c => { if (c.id !== "empty") c.remove(); }); };
   $("#newform").onsubmit = async e => {
     e.preventDefault();
