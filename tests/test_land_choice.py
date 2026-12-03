@@ -201,3 +201,28 @@ def test_surveil_dual_is_not_utility():
     f = dfx.CardFacts("Hedge Maze", ["Land"], 0, produces="GU",
                       text="({T}: Add {G} or {U}.)\nHedge Maze enters tapped.\nWhen Hedge Maze enters, surveil 1.")
     assert not dfx.land_utility(f, "UB")
+
+
+def test_wasteland_can_take_a_spell_slot():
+    """Jonathan: Wasteland is disruption and can take a spell's place (Strip Mine even more so)."""
+    import numpy as np
+
+    from cubebot.evaluators.builder import build
+
+    C = dfx.CardFacts
+    tight = {f"u{i}": C(f"u{i}", ["Creature"], 2, {"U": 2}, power=2, cost="{U}{U}") for i in range(14)}
+    tight |= {f"r{i}": C(f"r{i}", ["Creature"], 2, {"R": 2}, power=2, cost="{R}{R}") for i in range(14)}
+    ctx = _ctx(tight)
+    ctx.facts["Island"] = C("Island", ["Land"], 0, produces="U")
+    ctx.facts["Mountain"] = C("Mountain", ["Land"], 0, produces="R")
+    ctx.lane_profile = {n: np.ones(1) for n in tight}
+    ctx.lane_class, ctx.enabler_target, ctx.roles = {}, {}, {}
+    ctx.power = lambda n: 0.55
+    vals = {n: 1.0 + i / 100 for i, n in enumerate(tight)}
+    without = build(list(tight), vals, ctx)
+    b = build(list(tight) + ["Wasteland"], vals | {"Wasteland": 0.9}, ctx)
+    assert "Wasteland" in b.lands and b.basics == without.basics  # no basic lost: colors still stretched
+    assert len(b.spells) == len(without.spells) - 1
+    assert len(b.spells) + len(b.lands) + sum(b.basics.values()) == 40
+    weak = build(list(tight) + ["Wasteland"], vals | {"Wasteland": 0.2}, ctx)
+    assert "Wasteland" not in weak.lands
