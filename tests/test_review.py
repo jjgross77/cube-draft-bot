@@ -218,3 +218,22 @@ def test_review_has_lessons(reviewer):
     main = {"Bolt": 2, "Guide": 4, "Ogre": 4, "Filler": 6, "Dragon": 2, "Shock": 5, "Mountain": 17}
     r = reviewer.review(main, {}, cube="test")
     assert isinstance(r["lessons"], list) and r["principle"]
+
+
+def test_sources_lesson_ignores_reanimation_targets():
+    """A black reanimator deck with Atraxa isn't short on white and blue: Atraxa is reanimated, not cast."""
+    from cubebot.review.lessons import lessons
+
+    C = dfx.CardFacts
+    facts = {"Reanimate": C("Reanimate", ["Sorcery"], 1, {"B": 1}),
+             "Atraxa": C("Atraxa", ["Creature"], 7, {"W": 1, "U": 1, "B": 1, "G": 1}, power=7, cost="{3}{G}{W}{U}{B}"),
+             "Swamp": C("Swamp", ["Land"], 0, produces="B"),
+             **{f"b{i}": C(f"b{i}", ["Creature"], 2, {"B": 1}, power=2, cost="{1}{B}") for i in range(22)}}
+    main = {"Reanimate": 1, "Atraxa": 1, "Swamp": 16, **{f"b{i}": 1 for i in range(22)}}
+    got = {x["key"]: x for x in lessons(main, {}, facts)}
+    assert "sources" not in got
+    # white cards that must be cast do raise the note, listed hardest first; Atraxa still isn't one of them
+    facts.update({f"w{i}": C(f"w{i}", ["Creature"], 2, {"W": 2}, power=2, cost="{W}{W}") for i in range(6)})
+    main2 = {**{k: v for k, v in main.items() if k not in [f"b{i}" for i in range(6)]}, **{f"w{i}": 1 for i in range(6)}}
+    got2 = {x["key"]: x for x in lessons(main2, {}, facts)}
+    assert "sources" in got2 and got2["sources"]["cards"][0].startswith("w") and "Atraxa" not in got2["sources"]["cards"]
