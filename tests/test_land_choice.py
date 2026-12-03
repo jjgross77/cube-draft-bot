@@ -17,3 +17,31 @@ def test_land_utility():
     for name, text, prod, dc, want in CASES:
         f = dfx.CardFacts(name, ["Land"], 0, text=text, produces=prod)
         assert dfx.land_utility(f, dc) == want, name
+
+
+def test_cheats_need_targets():
+    from collections import Counter
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from cubebot.evaluators import cohesion
+    from cubebot.evaluators.builder import _fix_cheats
+
+    C = dfx.CardFacts
+    facts = {"Show and Tell": C("Show and Tell", ["Sorcery"], 3, {"U": 1}),
+             "Griselbrand": C("Griselbrand", ["Creature"], 8, {"B": 4}, power=7),
+             "Tinker": C("Tinker", ["Sorcery"], 3, {"U": 1}),
+             "Channel": C("Channel", ["Sorcery"], 2, {"G": 2}),
+             "Walking Ballista": C("Walking Ballista", ["Artifact", "Creature"], 0, cost="{X}{X}"),
+             **{f"x{i}": C(f"x{i}", ["Creature"], 2, {"U": 1}, power=2) for i in range(5)}}
+    assert cohesion.unsupported_cheats(Counter(["Show and Tell", "x1"]), facts) == ["Show and Tell"]
+    assert cohesion.unsupported_cheats(Counter(["Show and Tell", "Griselbrand"]), facts) == []
+    assert cohesion.unsupported_cheats(Counter(["Channel", "Walking Ballista"]), facts) == []
+    ctx = SimpleNamespace(facts=facts)
+    vals = {"x0": 1, "x1": .9, "x2": .1, "Show and Tell": .8, "Tinker": .8, "Griselbrand": .5, "x3": .4}
+    notes = []
+    out = _fix_cheats(["Show and Tell", "x0", "x1", "x2"], ["Griselbrand", "x3"], vals, ctx, notes)
+    assert "Griselbrand" in out and "x2" not in out  # target in for the weakest card
+    out = _fix_cheats(["Tinker", "x0", "x1"], ["x3"], vals, ctx, [])
+    assert "Tinker" not in out and "x3" in out  # no artifact target anywhere: cut it

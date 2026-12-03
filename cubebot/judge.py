@@ -106,6 +106,7 @@ class Judge:
             "finishers": float(cnt.get("finisher", 0)), "threats": float(threats), "balance": f("main_balance"),
             "lane_focus": f("lane_focus"), **pl,
             "reanimation": self.reanimation(deck),
+            "cheats_unsupported": cohesion.unsupported_cheats(deck, self.ctx.facts),
             # context, not scored
             "shortfall": mana.shortfall, "colors": mana.colors, "splash": mana.splash_colors, "lands": lands,
             "easy_casts": -mana.hard, "hard_casts": mana.hard, **self.drops(deck),
@@ -176,7 +177,7 @@ class Judge:
             # concentration add nothing beyond card power (scattered ones lose because their cards are
             # weaker), so only half-built packages move it off neutral.
             out["cohesion"] = max(1, 3 + (q >= 0.75) - len(r["incoherent"])
-                                  - (1 if self.reanimation_unsupported(r["reanimation"]) else 0))
+                                  - (1 if self.reanimation_unsupported(r["reanimation"]) else 0) - len(r.get("cheats_unsupported", [])))
             return out
         if r["plans"] <= 2:
             coh = 3 + (q >= 0.5) + (q >= 0.75)
@@ -184,7 +185,7 @@ class Judge:
             coh = 2 + (q >= 0.5)
         else:
             coh = 1 + (q >= 0.5)
-        coh -= len(r["incoherent"]) + (1 if self.reanimation_unsupported(r["reanimation"]) else 0)
+        coh -= len(r["incoherent"]) + (1 if self.reanimation_unsupported(r["reanimation"]) else 0) + len(r.get("cheats_unsupported", []))
         out["cohesion"] = max(1, coh)
         return out
 
@@ -241,6 +242,8 @@ class Judge:
         if chk["draw7_unsupported"]:
             fl.append({"id": "draw7_unsupported", "sev": "bad", "text": "draw-sevens without enough cheap cards to empty the hand"})
         re_ = r["reanimation"]
+        for cheat in r.get("cheats_unsupported", []):
+            fl.append({"id": "cheat_no_targets", "sev": "bad", "text": f"{cheat} with nothing worth putting into play"})
         if self.reanimation_unsupported(re_):
             fl.append({"id": "reanimation_no_targets", "sev": "bad",
                        "text": f"{re_['spells']} reanimation spell(s) but {re_['targets']} big target(s)"})
