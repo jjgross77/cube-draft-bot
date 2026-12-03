@@ -29,10 +29,22 @@ def test_half_built_counts_pursued_package_and_unsupported_reanimation():
 def test_win_rate_adjustment_only_for_synergy_decks():
     ctx = _ctx()
     deck = {"e1": 1, "e2": 1, "x1": 1, "x2": 1, "x3": 1, "x4": 1}      # main lane 1, one half-built package
+    bonus = cohesion.COHESION_WEIGHT * (cohesion.plans(deck, ctx)["top2_share"] - cohesion.COHESION_CENTER)
     ctx.lane_class = {1: "synergy", 2: "good-stuff"}
-    assert abs(cohesion.win_rate_adjustment(deck, ctx) + cohesion.HALF_BUILT_PENALTY) < 1e-12
+    assert abs(cohesion.win_rate_adjustment(deck, ctx) - (bonus - cohesion.HALF_BUILT_PENALTY)) < 1e-12
     ctx.lane_class = {1: "good-stuff", 2: "good-stuff"}
-    assert cohesion.win_rate_adjustment(deck, ctx) == 0.0
+    assert abs(cohesion.win_rate_adjustment(deck, ctx) - bonus) < 1e-12
+
+
+def test_cohesion_bonus_rewards_focused_decks(monkeypatch):
+    """A deck whose lane cards sit in two plans scores above one spread over four (same everything else)."""
+    ctx = _ctx()
+    ctx.lane_class = {1: "good-stuff", 2: "good-stuff"}
+    monkeypatch.setattr(cohesion, "plans", lambda deck, ctx_: {"top2_share": deck["share"], "incoherent": [], "plans": 2})
+    focused = cohesion.win_rate_adjustment({"share": 1.0, "x1": 1}, ctx)
+    spread = cohesion.win_rate_adjustment({"share": 0.5, "x1": 1}, ctx)
+    assert abs((focused - spread) - 0.5 * cohesion.COHESION_WEIGHT) < 1e-12
+    assert cohesion.win_rate_adjustment({"share": cohesion.COHESION_CENTER, "x1": 1}, ctx) == 0.0
 
 
 def test_outcome_features_unchanged_by_cohesion():

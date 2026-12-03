@@ -155,8 +155,22 @@ def main_lane(deck: dict[str, int], ctx) -> int:
     return int(np.argmax(lane)) + 1 if lane is not None and np.any(lane) else 0
 
 
+# Cohesion bonus (calibration on Jonathan's labels, eval-calibration): the share of the deck's lane cards in its
+# top two plans (plans()["top2_share"]) adds signal the outcome model misses. On 4,271 held-out 17Lands decks
+# (outcome-model test drafts), +COHESION_WEIGHT x (top2_share - COHESION_CENTER) raised the 6-7 vs 0-1 win AUC
+# 0.7257 -> 0.7293 (+0.0036, bootstrap 90% CI +0.0016 to +0.0058) and r with game win rate 0.277 -> 0.283, in
+# every subgroup (skill above/below 60%, synergy and other lanes). The weight was picked on Jonathan's labels
+# (34 decided pairs: 22 -> 24 agree in sample, 23 leave-one-batch-out: within noise), not on the 17Lands test set.
+# The center is the 17Lands mean, so the average deck's score doesn't move.
+COHESION_WEIGHT = 0.04
+COHESION_CENTER = 0.715
+
+
 def win_rate_adjustment(deck: dict[str, int], ctx) -> float:
-    """-HALF_BUILT_PENALTY per half-built package for decks whose main lane is a synergy lane; else 0."""
-    if ctx.lane_class.get(main_lane(deck, ctx)) != "synergy":
-        return 0.0
-    return -HALF_BUILT_PENALTY * half_built(deck, ctx)
+    """Cohesion bonus COHESION_WEIGHT x (top2_share - COHESION_CENTER) for every deck, and -HALF_BUILT_PENALTY
+    per half-built package for decks whose main lane is a synergy lane."""
+    pl = plans(deck, ctx)
+    adj = COHESION_WEIGHT * (pl["top2_share"] - COHESION_CENTER)
+    if ctx.lane_class.get(main_lane(deck, ctx)) == "synergy":
+        adj -= HALF_BUILT_PENALTY * half_built(deck, ctx, pl)
+    return adj
