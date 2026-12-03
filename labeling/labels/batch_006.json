@@ -1,6 +1,6 @@
 {
  "batch": "batch_006",
- "saved": "2026-12-03T02:47:09+00:00",
+ "saved": "2026-12-03T02:53:47+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -24,6 +24,17 @@
    },
    "timestamp": "2026-12-03T02:47:08.862Z",
    "ms": 771853
+  },
+  {
+   "id": "batch_006-003",
+   "choice": "B",
+   "reason": "Both decks are really bad, it's super close. B would be a clear winner with swapping out a few cards from the sideboard so that's probably drafted better and just built poorly. I guess I'll say B then. \n\nA definitely needs to run the two verges. Brain freeze has nothing to enable it. Enduring curiosity has very little synergy. The sheoldred+twister combo is a solid finisher for this control deck. But the curve is really bad too. Deathrite doesn't have enough enablers to get lands in the graveyard. \n\nB has a nice midrange disruption curve. Snapcaster will underperform without high-value targets. Green sun's zenith has only one target and is horrible. Yawgmoth's will is really bad. Yawgmoth has only a little bit of synergy but is nice with grist and preacher. Batterskull has absolutely no synergy and will play pretty bad. This deck could definitely run leovold and blooming marsh and uro.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T02:53:47.191Z",
+   "ms": 398328
   }
  ]
 }
