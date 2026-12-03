@@ -241,7 +241,14 @@ X_DEFAULT_SCALING = {1: 0.25, 2: 0.3, 3: 0.25, 4: 0.2}   # one X on a permanent:
 X_DEFAULT_SPELL = {1: 0.15, 2: 0.3, 3: 0.3, 4: 0.25}     # one X on an instant/sorcery (Fireball, Mind Spring)
 X_DEFAULT_DOUBLE = {2: 0.3, 3: 0.4, 4: 0.3}              # XX costs (Pest Infestation, Hangarback-style excepted)
 X_OVERRIDES: dict[str, dict[int, float]] = {
-    "Pest Infestation": {2: 0.25, 3: 0.4, 4: 0.35},
+    "Pest Infestation": {2: 0.5, 3: 0.35, 4: 0.15},
+    "Prismatic Ending": {1: 0.6, 2: 0.4},                     # X = colors spent
+    "Green Sun's Zenith": {1: 0.35, 2: 0.3, 3: 0.2, 4: 0.15},  # usually a dork or a 2-3 drop
+    "Finale of Devastation": {1: 0.2, 2: 0.3, 3: 0.3, 4: 0.2},
+    "Engineered Explosives": {0: 0.3, 1: 0.3, 2: 0.3, 3: 0.1},
+    "Unexpectedly Absent": {0: 0.6, 1: 0.2, 2: 0.2},           # X=0 puts it on top
+    "Conflagrate": {1: 0.45, 2: 0.4, 3: 0.15},
+    "Marketback Walker": {1: 0.4, 2: 0.4, 3: 0.2},
     "Walking Ballista": {1: 0.3, 2: 0.35, 3: 0.2, 4: 0.15},
     "Hangarback Walker": {1: 0.45, 2: 0.4, 3: 0.15},
     "Stonecoil Serpent": {1: 0.2, 2: 0.35, 3: 0.3, 4: 0.15},
