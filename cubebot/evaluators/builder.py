@@ -148,14 +148,21 @@ def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext
         chosen = chosen + bench[:1]
         spell_facts = [facts[n] for n in chosen]
     n_lands = 17 - rock_slot + max(0, spells_n + mdfc_slots + rock_slot - len(chosen)) - mdfc_slots
-    useful = []
+    useful, utility = [], []
     for n in lands_pool:
         src = dfx.mana_sources(facts[n], deck_colors)
         k = len([c for c in src if c in deck_colors])
-        if k:
+        util = dfx.land_utility(facts[n], deck_colors)
+        if k >= 2 or (k == 1 and (util or set(facts[n].produces) <= set(deck_colors))):
             useful.append((k, values.get(n, 0.0), n))
+        elif util:  # Wasteland, Library of Alexandria, Urza's Saga, colorless creature lands
+            utility.append((values.get(n, 0.0), n))
+        # else: an off-color dual is a basic with a downside (Stomping Ground with no red cards)
     useful.sort(reverse=True)
     nonbasics = [n for k, v, n in useful if k >= 2][:8] + [n for k, v, n in useful if k == 1][:2]
+    # colorless utility lands take a basic's slot when they're worth about a playable (max 2)
+    floor = min((values.get(n, 0.0) for n in chosen), default=0.0)
+    nonbasics += [n for v, n in sorted(utility, reverse=True)[:2] if v >= floor]
     nonbasics = nonbasics[:n_lands]
     nb_sources: dict[str, float] = {}
     for n in nonbasics + chosen:
