@@ -311,6 +311,23 @@ def wins_game(c: CardFacts, extra: set[str] | frozenset = frozenset()) -> bool:
     return is_finisher(c) or is_engine_finisher(c) or c.name in extra
 
 
+_MANA_ONLY = re.compile(r"^\s*(\{T\}(?:, Pay \d+ life)?: Add [^.]*\.|\(\{T\}: Add [^)]*\)|[^.]*enters (?:the battlefield )?tapped[^.]*\.|"
+                        r"As [^.]* enters[^.]*\.|[^.]*you may pay \d+ life[^.]*\.|If you don't, it enters tapped\.|"
+                        r"This land enters tapped unless[^.]*\.|Activate only if you control an? \w+ or an? \w+\.|[^.]*deals 1 damage to you\.?)\s*$", re.I)
+
+
+def land_utility(c: CardFacts, deck_colors: str) -> bool:
+    """A land that does something beyond making mana (Wasteland, Library, creature lands, Urza's Saga) and whose
+    abilities the deck can pay for. Restless Cottage in a deck without green has none; Stomping Ground has none."""
+    lines = [ln for ln in re.split(r"\n| // ", c.text or "") if ln.strip()]
+    sentences = [x for ln in lines for x in re.split(r"(?<=[.)])\s+(?=[A-Z({])", ln.strip()) if x.strip()]
+    extra = [x for x in sentences if not _MANA_ONLY.match(x) and not x.lower().startswith(("({t}", "{t}: add"))]
+    if not extra:
+        return False
+    need = {sym for x in extra for sym in re.findall(r"\{([WUBRG])\}", x)}
+    return need <= set(deck_colors)
+
+
 def mana_sources(c: CardFacts, deck_colors: str) -> dict[str, float]:
     """Colored sources this card provides to a deck of ``deck_colors``.
 
