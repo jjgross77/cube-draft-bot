@@ -144,7 +144,7 @@ def fit_head(H, P, M, X, y, w, tr, va, d, seed=0, epochs=200, lr=1e-3, wd=1e-2, 
 
 def run(encoder_name: str = "stage1", seeds: int = 5, log=print, mode: str = "full") -> dict:
     """mode: full (contextual embeddings), no_context (each card's own encoding: same inputs, no attention over the
-    deck), no_cards (deck features and the head only)."""
+    deck), no_cards (deck features and the head only), fit (full plus the encoder fit features in the deck term)."""
     dat = prepare(log)
     c = D.load_cards()
     text = torch.tensor(c["text"].astype(np.float32), device="cuda")
@@ -159,8 +159,21 @@ def run(encoder_name: str = "stage1", seeds: int = 5, log=print, mode: str = "fu
     log(f"embedded {len(idx)} decks")
     test = dat["test"]
     X = dat["X"].astype(np.float32)
+    Xhi = dat["Xhi"].astype(np.float32)
+    if mode == "fit":  # encoder fit features (cubebot.setmodel.fit) appended to the deck term's inputs
+        from cubebot.setmodel import fit as FT
+
+        ff_path = D.OUT / f"s2_fit_feats_{encoder_name}.npy"
+        if ff_path.exists():
+            FF = np.load(ff_path)
+        else:
+            FF = np.concatenate([FT.features_from_ids(FT.get(encoder_name), [list(map(int, d)) for d in dat["idx"][s0:s0 + 500]])
+                                 for s0 in range(0, len(dat["idx"]), 500)])
+            np.save(ff_path, FF)
+        log(f"fit features: mean {FF.mean(0).round(3).tolist()}")
+        X, Xhi = np.concatenate([X, FF], 1), np.concatenate([Xhi, FF], 1)
     mu, sd = X[~test].mean(0), X[~test].std(0) + 1e-6
-    Xs, Xhs = (X - mu) / sd, (dat["Xhi"].astype(np.float32) - mu) / sd
+    Xs, Xhs = (X - mu) / sd, (Xhi - mu) / sd
     pmu = P[M > 0].mean()
     Pc = (P - pmu) * 10 * M
     rng = np.random.default_rng(0)
@@ -181,19 +194,19 @@ def run(encoder_name: str = "stage1", seeds: int = 5, log=print, mode: str = "fu
     res = evaluate(dat, sm, sm_hi, rng)
     res["mode"] = mode
     tag = encoder_name + ("" if mode == "full" else "_" + mode)
-    if mode != "full":
+    if mode not in ("full", "fit"):
         (D.OUT / f"stage2_{tag}.json").write_text(json.dumps(res, indent=1))
         np.savez(D.OUT / f"s2_preds_{tag}.npz", sm=sm, sm_hi=sm_hi)
         log(json.dumps(res, indent=1))
         return res
     torch.save({"heads": [h.state_dict() for h in heads], "mu": mu, "sd": sd, "pmu": pmu, "encoder": encoder_name,
-                "d": enc.cfg.d, "n_deck": X.shape[1],
+                "d": enc.cfg.d, "n_deck": X.shape[1], "fit_feats": mode == "fit",
                 # for the ensemble backend: z-score both models on the test decks (high skill), average, map back
                 "ens": {"cur_mu": float(dat["base_hi"][test].mean()), "cur_sd": float(dat["base_hi"][test].std()),
                         "set_mu": float(sm_hi[test].mean()), "set_sd": float(sm_hi[test].std())}},
-               D.OUT / f"scorer_{encoder_name}.pt")
-    np.savez(D.OUT / f"s2_preds_{encoder_name}.npz", sm=sm, sm_hi=sm_hi)
-    (D.OUT / f"stage2_{encoder_name}.json").write_text(json.dumps(res, indent=1))
+               D.OUT / f"scorer_{tag}.pt")
+    np.savez(D.OUT / f"s2_preds_{tag}.npz", sm=sm, sm_hi=sm_hi)
+    (D.OUT / f"stage2_{tag}.json").write_text(json.dumps(res, indent=1))
     log(json.dumps(res, indent=1))
     return res
 

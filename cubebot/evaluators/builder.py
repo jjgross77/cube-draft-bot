@@ -14,6 +14,7 @@ the builder then applies the phase 3b deck requirements:
 
 from __future__ import annotations
 
+import os
 import re
 from collections import Counter
 from dataclasses import dataclass
@@ -33,6 +34,23 @@ SPLASH_MIN_SOURCES = 4
 UNSUPPORTED_COST = 1.0   # value lost per card the final deck can't support (support rules, cheats)
 MONO_FETCH_DISCOUNT = 1.0
 PARTIAL_COST = 0.5       # half that for partial support (LED with draw-sevens but no storm finisher)
+# Encoder fit (cubebot.setmodel.fit), behind CUBEBOT_BUILDER_FIT=1: how well the rest of the deck supports each card,
+# from the set encoder's masked likelihood net of the card's typical fit. Card values get FIT_WEIGHT x adjustment(z)
+# (a penalty below z = -1, a quarter-slope bonus above +1) and up to FIT_SWAPS cards are swapped against the bench.
+# The hand support rules stay on as the safety net. Weight picked by leave-one-family-out on the rule families and
+# Jonathan's batch_007 notes (cubebot.setmodel.fit_eval).
+FIT_ENV = "CUBEBOT_BUILDER_FIT"
+FIT_WEIGHT = 3.0
+FIT_SWAPS = 4
+FIT_BENCH = 10
+
+
+def fit_enabled() -> bool:
+    return os.environ.get(FIT_ENV, "") not in ("", "0")
+
+
+def fit_weight() -> float:
+    return float(os.environ.get(FIT_ENV + "_WEIGHT", FIT_WEIGHT))
 
 
 @dataclass
@@ -93,6 +111,19 @@ def allocate_basics(n: int, colors: str, spells: list[dfx.CardFacts], nonbasic_s
 
 
 def build(pool: list[str], values: dict[str, float], ctx: CardContext, spells_n: int = 23) -> Built:
+    if not fit_enabled():
+        return _build(pool, values, ctx, spells_n, False)
+    # encoder fit on: the hand rules stay the safety net. Keep the fit build only if it leaves no more cards the
+    # rules call unsupported (or cheats without a target) than the plain build does.
+    plain = _build(pool, values, ctx, spells_n, False)
+    fitted = _build(pool, values, ctx, spells_n, True)
+    if _rule_problems(fitted.maindeck(), ctx) > _rule_problems(plain.maindeck(), ctx):
+        plain.notes.append("fit build reverted: more unsupported cards")
+        return plain
+    return fitted
+
+
+def _build(pool: list[str], values: dict[str, float], ctx: CardContext, spells_n: int, fit: bool) -> Built:
     facts = ctx.facts
     known = [n for n in pool if n in facts]
     spells_pool = [n for n in known if not facts[n].is_land]
@@ -100,12 +131,12 @@ def build(pool: list[str], values: dict[str, float], ctx: CardContext, spells_n:
     best: Built | None = None
     candidates = [set(c) for k in (2, 1) for c in combinations(COLORS, k)]
     for base in candidates:
-        cand = _build_for(base, spells_pool, lands_pool, values, ctx, spells_n)
+        cand = _build_for(base, spells_pool, lands_pool, values, ctx, spells_n, fit=fit)
         if cand is None:
             continue
         # light splash: up to 3 strong cards of one more color if it can get 4+ sources
         for extra in (c for c in COLORS if c not in base and len(base) == 2):
-            sp = _build_for(base, spells_pool, lands_pool, values, ctx, spells_n, splash=extra)
+            sp = _build_for(base, spells_pool, lands_pool, values, ctx, spells_n, splash=extra, fit=fit)
             if sp is not None and sp.value > cand.value + 0.5:
                 cand = sp
         score = cand.value - (100 if cand.shortfall > MAX_SHORTFALL else 0) - 0.3 * (len(base) == 1)
@@ -118,7 +149,7 @@ def build(pool: list[str], values: dict[str, float], ctx: CardContext, spells_n:
 
 
 def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext, spells_n: int,
-               splash: str | None = None, _stretch_checked: bool = False) -> Built | None:
+               splash: str | None = None, _stretch_checked: bool = False, fit: bool = False) -> Built | None:
     facts = ctx.facts
     colors = set(base) | ({splash} if splash else set())
     on = [n for n in spells_pool if castable_in(facts[n], base)]
@@ -146,6 +177,9 @@ def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext
     chosen = _enforce_roles(chosen, [n for n in on if n not in chosen], values, ctx, notes, offcolor)
     chosen = _best_targets(chosen, [n for n in ranked if n not in chosen] + offcolor, values, ctx, notes)
     chosen = _fix_support(chosen, [n for n in ranked if n not in chosen], values, ctx, lands_pool, notes)
+    if fit and not _stretch_checked:  # (a stretch rebuild gets values that already carry the fit)
+        chosen, values = _fit_pass(chosen, [n for n in ranked if n not in chosen], values, ctx, lands_pool, notes)
+        ranked = sorted(on, key=lambda n: -values.get(n, 0))
     chosen = _trim_top_end(chosen, [n for n in ranked if n not in chosen], values, ctx, notes)
     chosen = _fill_curve_holes(chosen, [n for n in ranked if n not in chosen], values, ctx, lands_pool, notes)
     # spell // land cards and landcyclers fill part of a land slot: play that many fewer lands and more spells
@@ -346,6 +380,68 @@ def stretched(chosen: list[str], sources: dict[str, float], facts) -> list[str]:
         elif f.cmc <= 1 and "Creature" in f.types and any(sources.get(c, 0.0) < DORK_SOURCES for c in pips):
             out.append(n)
     return out
+
+
+def _rule_problems(cards, ctx: CardContext) -> int:
+    """Cards the hand rules call unsupported, plus cheats without a target (the fit pass may not add to these)."""
+    from cubebot.evaluators import cohesion, support
+
+    deck = Counter(cards)
+    return len(support.unsupported(deck, ctx.facts, getattr(ctx, "power", None))) + len(cohesion.unsupported_cheats(deck, ctx.facts))
+
+
+def _fit_pass(chosen: list[str], bench: list[str], values: dict[str, float], ctx: CardContext,
+              lands_pool: list[str], notes: list[str]) -> tuple[list[str], dict[str, float]]:
+    """Encoder fit: values gain FIT_WEIGHT x adjustment(z) (z from cubebot.setmodel.fit), then the chosen card with the
+    lowest adjusted value is swapped for the best bench card by adjusted value while either side's fit is past the
+    threshold (a poorly supported card out, or a strongly supported one in). Bench cards a hand rule says lack
+    support, and cheats, are never brought in. Returns the new spells and the fit-adjusted values."""
+    from cubebot.evaluators import cohesion, support
+    from cubebot.setmodel import fit as FT
+
+    F = FT.get()
+    w = fit_weight()
+    facts, power = ctx.facts, getattr(ctx, "power", None)
+    chosen = list(chosen)
+    bench = [n for n in sorted(bench, key=lambda n: -values.get(n, 0.0)) if n in facts and not facts[n].is_land]
+    adjusted = dict(values)
+    for _ in range(FIT_SWAPS + 1):
+        deck = chosen + list(lands_pool)
+        zc = F.z(deck, chosen)
+        adj = {n: values.get(n, 0.0) + w * float(FT.adjustment(zc[n])) for n in chosen}
+        adjusted.update(adj)
+        # never cut a card the rest of the deck leans on under the hand rules (a cheat's target, Stoneforge's equipment)
+        base_bad = _rule_problems(deck, ctx)
+        safe = [n for n in sorted(chosen, key=lambda n: adj[n])[:6]
+                if _rule_problems([m for m in deck if m != n], ctx) <= base_bad]
+        if not safe:
+            break
+        worst = safe[0]
+        rest = list(deck)
+        rest.remove(worst)
+        cands = [b for b in bench if b not in chosen and b not in cohesion.CHEATS
+                 and not support.needs_help(b, Counter(rest + [b]), facts, power)][:FIT_BENCH]
+        if not cands or _ == FIT_SWAPS:
+            break
+        zb = F.z(rest, cands)
+        adj_b = {b: values.get(b, 0.0) + w * float(FT.adjustment(zb[b])) for b in cands}
+        best = max(cands, key=lambda b: adj_b[b])
+        if adj_b[best] <= adj[worst] or not (zc[worst] < -FT.THRESHOLD or zb[best] > FT.THRESHOLD):
+            adjusted.update(adj_b)
+            break
+        adjusted.update(adj_b)
+        chosen[chosen.index(worst)] = best
+        bench.remove(best)
+        bench.append(worst)
+        notes.append(f"fit: {worst} (z {zc[worst]:+.1f}) swapped for {best} (z {zb[best]:+.1f})")
+    # later steps (top end, curve holes) rank by the adjusted values: a penalized card the hand rules protect keeps
+    # its plain value there
+    deck = chosen + list(lands_pool)
+    base_bad = _rule_problems(deck, ctx)
+    for n in chosen:
+        if adjusted.get(n, 0.0) < values.get(n, 0.0) and _rule_problems([m for m in deck if m != n], ctx) > base_bad:
+            adjusted[n] = values.get(n, 0.0)
+    return chosen, adjusted
 
 
 def _fix_support(chosen: list[str], bench: list[str], values: dict[str, float], ctx: CardContext,

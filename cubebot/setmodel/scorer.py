@@ -15,10 +15,13 @@ from cubebot.setmodel import data as D
 from cubebot.setmodel.model import ValueHead, load
 
 
+CLIP = 6.0
+
+
 class SetScorer:
-    def __init__(self, enc, heads, mu, sd, pmu, device, ens=None):
+    def __init__(self, enc, heads, mu, sd, pmu, device, ens=None, fit_feats=False, encoder_name="stage1"):
         self.enc, self.heads, self.mu, self.sd, self.pmu, self.device = enc, heads, mu, sd, pmu, device
-        self.ens = ens
+        self.ens, self.fit_feats, self.encoder_name = ens, fit_feats, encoder_name
         self.vidx = D.name_index()
 
     @classmethod
@@ -34,7 +37,13 @@ class SetScorer:
             h = ValueHead(ck["d"], ck["n_deck"]).to(device)
             h.load_state_dict(st)
             heads.append(h.eval())
-        return cls(enc, heads, ck["mu"], ck["sd"], ck["pmu"], device, ck.get("ens"))
+        return cls(enc, heads, ck["mu"], ck["sd"], ck["pmu"], device, ck.get("ens"), ck.get("fit_feats", False), ck["encoder"])
+
+    def standardize(self, x: np.ndarray) -> np.ndarray:
+        """As in training, but a feature that was constant on the 17Lands decks (sd ~ 0: a lane no 17Lands deck
+        plays) stays at 0, and the rest is clipped to +-CLIP sd, so decks from other cubes can't blow the score up."""
+        sd = np.where(self.sd < 1e-4, np.inf, self.sd)
+        return np.clip((x - self.mu) / sd, -CLIP, CLIP).astype(np.float32)
 
     def _cards(self, deck: dict[str, int], ctx):
         from cubebot import deckfeatures as dfx
@@ -80,7 +89,12 @@ class SetScorer:
             with torch.autocast(self.device, dtype=torch.bfloat16, enabled=self.device == "cuda"):
                 h = self.enc(it).float()
             if scores:
-                x = np.stack([(deck_features(d, ctx, skill) - self.mu) / self.sd for d in chunk]).astype(np.float32)
+                x = np.stack([deck_features(d, ctx, skill) for d in chunk]).astype(np.float32)
+                if self.fit_feats:
+                    from cubebot.setmodel import fit as FT
+
+                    x = np.concatenate([x, FT.features_from_ids(FT.get(self.encoder_name), [c[1] for c in cards])], 1)
+                x = self.standardize(x)
                 xt = T(x)
                 res = [head(h, pt, mt, xt) for head in self.heads]
                 sc = torch.stack([r[0] for r in res]).mean(0).cpu().numpy()
