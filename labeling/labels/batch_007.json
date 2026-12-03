@@ -1,6 +1,6 @@
 {
  "batch": "batch_007",
- "saved": "2026-12-03T05:18:54+00:00",
+ "saved": "2026-12-03T05:24:17+00:00",
  "n_items": 10,
  "labels": [
   {
@@ -24,6 +24,17 @@
    },
    "timestamp": "2026-12-03T05:18:54.480Z",
    "ms": 167507
+  },
+  {
+   "id": "batch_007-003",
+   "choice": "close",
+   "reason": "Both decks very obviously need to be running atraxa (this is a major deckbuilding issue), as atraxa is extremely strong target for both natural order and flash. Neither deck loves running questing beast, which is a midrange trap card in a ramp/combo deck like this (same for ulvenwald oddity, which is slightly better since it's a mana sink). I do think worldspine is probably worth running, though the data may disagree. Quantum riddler is good, but then also having the interaction of three steps ahead is good. I'm calling this too close to call.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T05:24:16.968Z",
+   "ms": 322488
   }
  ]
 }
