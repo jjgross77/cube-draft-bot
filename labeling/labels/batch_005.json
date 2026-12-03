@@ -1,6 +1,6 @@
 {
  "batch": "batch_005",
- "saved": "2026-12-03T00:46:43+00:00",
+ "saved": "2026-12-03T00:51:12+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -24,6 +24,17 @@
    },
    "timestamp": "2026-12-03T00:39:02.318Z",
    "ms": 584367
+  },
+  {
+   "id": "batch_005-003",
+   "choice": "B",
+   "reason": "Definitely liking B better but it's still pretty bad.\n\nA has a lot of problems. Mana doesn't support reliably playing 1-drop mana dorks and the BB and WW pip cards. Painter's servant is useless and entomb is useless without targets. There's no synergy for chain of smog. No real gameplan to win. Mana dorks ramp into almost nothing above 2-drops.\n\nB is a little better. Natural order is a little thin on both sac outlets and targets, and the reanimator strategy is poorly supported with only a corpse dance which has bad synergy with vaultborn tyrant.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T00:51:12.502Z",
+   "ms": 269242
   }
  ]
 }
