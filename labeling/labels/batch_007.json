@@ -1,6 +1,6 @@
 {
  "batch": "batch_007",
- "saved": "2026-12-03T05:47:58+00:00",
+ "saved": "2026-12-03T05:49:36+00:00",
  "n_items": 10,
  "labels": [
   {
@@ -90,6 +90,17 @@
    },
    "timestamp": "2026-12-03T05:47:58.001Z",
    "ms": 161866
+  },
+  {
+   "id": "batch_007-009",
+   "choice": "A",
+   "reason": "I don't love either pool but I'm going to go with A, the green plan seems better. A lot of poorly supported cards in the pool for B, including a low creature count for barrowgoyf and unlicensed hearse and jitte, and a low artifact count for kappa cannoneer, and not enough mana to exploit upheaval.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T05:49:35.960Z",
+   "ms": 97958
   }
  ]
 }
