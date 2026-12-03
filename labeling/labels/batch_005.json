@@ -1,6 +1,6 @@
 {
  "batch": "batch_005",
- "saved": "2026-12-03T00:51:12+00:00",
+ "saved": "2026-12-03T00:56:26+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -35,6 +35,17 @@
    },
    "timestamp": "2026-12-03T00:51:12.502Z",
    "ms": 269242
+  },
+  {
+   "id": "batch_005-004",
+   "choice": "A",
+   "reason": "Both decks are bad, but I like A better. At least it has a good win condition / mana sink in retrofitter foundry. \n\nThere are underwhelming targets for both tinker and channel. Lightning greaves and zuran orb look very low-value. Don't see amazing synergy for tamiyo either. I'd consider the myr battlesphere as a tinker/academy payoff, even though it's not the strongest of those. \n\nIn B it's criminal to run Urza's Saga in the sideboard with sol ring and multiple other targets. Zuran orb's not doing much here either. Echo of eons is pretty weak with so few enablers to get it into the graveyard. Stomping ground should be cut (noticing a pattern of these off-color duals with a downside).",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T00:56:26.327Z",
+   "ms": 313824
   }
  ]
 }
