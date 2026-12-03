@@ -185,6 +185,7 @@ _ALT_KEYWORDS = {  # keyword -> (returns, proactive)
     "spectacle": (False, True), "evoke": (False, False), "emerge": (False, True), "kicker": (False, True),
     "multikicker": (False, True), "bestow": (False, True),
 }
+_FREE_RE = re.compile(r"rather than pay this spell's mana cost|without paying (?:its|this spell's) mana cost if", re.I)
 _ALT_RE = re.compile(r"(?mi)^(Warp|Dash|Blitz|Prototype|Spectacle|Evoke|Emerge|Kicker|Bestow)\s*((?:\{[^}]+\})+)")
 
 
@@ -219,6 +220,9 @@ def alt_costs(card: dict) -> tuple:
             out.append(AltCost("adventure" if returns else "face", c, cost_cmc(c), returns,
                                "Creature" in tl or "Planeswalker" in tl))
     text = "\n".join(f.get("oracle_text", "") for f in (faces or [card]))
+    # free alternative costs (Force of Will, Daze, Snuff Out, Gush, Fury's evoke-free kin): a 0-mana play
+    if _FREE_RE.search(text):
+        out.append(AltCost("free", "", 0, False, False))
     for kw, c in _ALT_RE.findall(text):
         returns, proactive = _ALT_KEYWORDS[kw.lower()]
         m = cost_cmc(c)
@@ -237,12 +241,16 @@ def alt_costs(card: dict) -> tuple:
 # How often each alternative mode is the one played, by kind (an estimate; a card listed in
 # CURVE_MODE_OVERRIDES uses its own share). Jonathan: a multi-slot card is not a full card in each slot,
 # and most have a usual mode.
-ALT_SHARE = {"split": 0.5, "adventure": 0.4, "face": 0.4, "warp": 0.4, "dash": 0.3, "evoke": 0.4,
+ALT_SHARE = {"free": 0.6, "split": 0.5, "adventure": 0.4, "face": 0.4, "warp": 0.4, "dash": 0.3, "evoke": 0.4,
              "blitz": 0.25, "prototype": 0.3, "spectacle": 0.3, "emerge": 0.3, "kicker": 0.3,
              "multikicker": 0.2, "bestow": 0.3}
 # card name -> share of its alternative mode(s), where the kind default is off (cube play)
 CURVE_MODE_OVERRIDES: dict[str, float] = {
     "Valki, God of Lies": 0.1,      # Tibalt at 7 is rarely cast
+    "Force of Will": 0.85,          # usually pitched (Jonathan: a 0-drop for curve purposes)
+    "Force of Negation": 0.7,
+    "Daze": 0.8,
+    "Snuff Out": 0.7,
     "Life // Death": 0.8,           # Death (2) is the usual half
     "Burst Lightning": 0.15,        # kicked for 4 now and then
 }
