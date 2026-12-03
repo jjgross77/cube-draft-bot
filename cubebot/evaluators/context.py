@@ -179,7 +179,7 @@ def load_or_build(game_path: Path, log=print) -> CardContext:
         with open(path, "rb") as f:
             ctx = pickle.load(f)
         stale = (not getattr(ctx, "mdfc_marked", False) or not getattr(ctx, "costs_marked", False)
-                 or not getattr(ctx, "alts_marked", False))
+                 or not getattr(ctx, "alts_marked", False) or not getattr(ctx, "aliases_marked", False))
         if not getattr(ctx, "mdfc_marked", False):  # caches from before spell // land cards were flagged
             mark_mdfc(ctx.facts, log)
             ctx.mdfc_marked = True
@@ -189,6 +189,14 @@ def load_or_build(game_path: Path, log=print) -> CardContext:
         if not getattr(ctx, "alts_marked", False):  # caches from before multi-slot cards (adventure, warp, split)
             mark_alt_costs(ctx.facts, log)
             ctx.alts_marked = True
+        if not getattr(ctx, "aliases_marked", False):  # Arena-only renames had no facts (exact-name lookup)
+            from cubebot import cardfeatures as cf
+            from cubebot.lane_roles_run import alias_facts, raw_aliases
+
+            add = alias_facts(set(raw_aliases()) - set(ctx.facts), cf.download_oracle_cards(config.RAW_DIR / "scryfall"))
+            ctx.facts.update(add)
+            log(f"card context: facts for {len(add)} Arena-only renames from their paper cards")
+            ctx.aliases_marked = True
         if stale:
             with open(path.with_suffix(".tmp"), "wb") as f:
                 pickle.dump(ctx, f)

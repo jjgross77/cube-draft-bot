@@ -74,6 +74,27 @@ def build_roles(lane_names: list[str], facts: dict[str, dfx.CardFacts]) -> dict:
 # ---------------------------------------------------------------- card facts
 
 
+def raw_aliases() -> dict[str, str]:
+    """Arena-only rename -> paper name, as written in resources/card_aliases.json."""
+    import json
+    from pathlib import Path
+
+    p = Path(__file__).resolve().parent / "resources" / "card_aliases.json"
+    return json.loads(p.read_text(encoding="utf-8"))["aliases"] if p.exists() else {}
+
+
+def alias_facts(missing: set[str], src, tags: dict | None = None) -> dict[str, dfx.CardFacts]:
+    """Facts for Arena-only renames (Goben, Gene-Splice Savant...) from their paper card, under the Arena name."""
+    from cubebot import cardfeatures as cf
+
+    al = {a: p for a, p in raw_aliases().items() if a in missing}
+    if not al:
+        return {}
+    oracle = cf.load_oracle(src, set(al.values()))
+    return {a: dfx.from_scryfall(a, oracle[p], (tags or {}).get(a) or (tags or {}).get(p))
+            for a, p in al.items() if p in oracle}
+
+
 def load_facts(names: set[str], log=print) -> dict[str, dfx.CardFacts]:
     import pandas as pd
 
@@ -84,6 +105,7 @@ def load_facts(names: set[str], log=print) -> dict[str, dfx.CardFacts]:
     src = cf.download_oracle_cards(config.RAW_DIR / "scryfall")
     oracle = cf.load_oracle(src, names | set(dfx.BASIC_COLOR))
     facts = {n: dfx.from_scryfall(n, c, tags.get(n)) for n, c in oracle.items()}
+    facts.update(alias_facts(names - set(facts), src, tags))
     log(f"card facts for {len(facts)} of {len(names)} cards")
     return facts
 
