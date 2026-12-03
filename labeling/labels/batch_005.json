@@ -1,6 +1,6 @@
 {
  "batch": "batch_005",
- "saved": "2026-12-03T01:01:12+00:00",
+ "saved": "2026-12-03T01:07:31+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -57,6 +57,17 @@
    },
    "timestamp": "2026-12-03T01:01:11.937Z",
    "ms": 251731
+  },
+  {
+   "id": "batch_005-006",
+   "choice": "A",
+   "reason": "Definitely picking A, mostly because B has no win condition or gameplan.\n\nI think it's painful to have 3 tri-lands to slow down the mana curve in A, I'd aim to reduce the color requirements. I'd just cut the stoneforge/kaldra plan because that's honestly overrated without other equipment targets, and there's already a good tinker/academy gameplan to win. And ertai is a perfectly fine card but it's more at home in control and it's not an artifact, and it's the only black spell so I'd cut that. I'd also definitely run portal as a payoff (especially for tinker), and I'd also want to try to get mishra's workshop working, which would make me inclined to also toy with adding the off-color talisman or even coveted jewel. \n\nB is a hot mess. Underworld breach with no payoffs. Urza and legion extruder with few artifacts. Really no discernable win condition. And why is creeping tar pit in the sideboard? Definitely at least have to run tendrils to attempt to win with storm (though it's going to be hard to set up).",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T01:07:30.922Z",
+   "ms": 378985
   }
  ]
 }
