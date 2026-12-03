@@ -237,3 +237,15 @@ def test_sources_lesson_ignores_reanimation_targets():
     main2 = {**{k: v for k, v in main.items() if k not in [f"b{i}" for i in range(6)]}, **{f"w{i}": 1 for i in range(6)}}
     got2 = {x["key"]: x for x in lessons(main2, {}, facts)}
     assert "sources" in got2 and got2["sources"]["cards"][0].startswith("w") and "Atraxa" not in got2["sources"]["cards"]
+
+
+def test_suggestions_offer_one_basic_per_card_cut(reviewer, monkeypatch):
+    """'Forest for Ogre', not the same land swap once per basic type."""
+    main = {"Bolt": 2, "Guide": 4, "Ogre": 4, "Filler": 6, "Dragon": 2, "Shock": 5, "Mountain": 17}
+    cands = [("land", "Ogre", b) for b in ("Mountain", "Plains", "Swamp", "Forest")] + [("swap", "Filler", "Dragon")]
+    monkeypatch.setattr(reviewer, "swap_candidates", lambda m, s: cands if m == main else [])
+    gains = {"Mountain": 0.03, "Plains": 0.029, "Swamp": 0.028, "Forest": 0.027, "Dragon": 0.02}
+    monkeypatch.setattr(reviewer, "score_many",
+                        lambda decks: np.array([reviewer.score(main) + gains[c[2]] for c in cands[:len(decks)]]))
+    singles = reviewer.suggest(main, {"Dragon": 1})["singles"]
+    assert [(s["out"], s["in"]) for s in singles] == [("Ogre", "Mountain"), ("Filler", "Dragon")]
