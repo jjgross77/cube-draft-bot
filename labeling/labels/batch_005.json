@@ -1,6 +1,6 @@
 {
  "batch": "batch_005",
- "saved": "2026-12-03T00:56:26+00:00",
+ "saved": "2026-12-03T01:01:12+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -46,6 +46,17 @@
    },
    "timestamp": "2026-12-03T00:56:26.327Z",
    "ms": 313824
+  },
+  {
+   "id": "batch_005-005",
+   "choice": "A",
+   "reason": "I'm liking A better, mainly because it has a better mana curve. \n\nIn A, I don't love legion extruder with so few artifacts to sacrifice. It's pretty weak removal. Better to just run Magda, this deck could use another creature. \n\nIn B, I'm liking the card quality of fury and ajani. But the curve is too busy at 3 and it doesn't even have any 4-drops. It's not low curve enough to be aggro, but it's too underpowered to be midrange. I'd definitely run chandra and spectacular spider-man, and Monstrous Rage looks pretty underwhelming. Yet another unnecessary off-color land here.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T01:01:11.937Z",
+   "ms": 251731
   }
  ]
 }
