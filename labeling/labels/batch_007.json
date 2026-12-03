@@ -1,6 +1,6 @@
 {
  "batch": "batch_007",
- "saved": "2026-12-03T05:30:29+00:00",
+ "saved": "2026-12-03T05:33:53+00:00",
  "n_items": 10,
  "labels": [
   {
@@ -46,6 +46,17 @@
    },
    "timestamp": "2026-12-03T05:30:28.938Z",
    "ms": 371969
+  },
+  {
+   "id": "batch_007-005",
+   "choice": "B",
+   "reason": "I think B is the clear winning pool here. It even has an extra mox. But it's really the academy + cohesive synergy package with artifact sacrifice that seals the deal, that is quite strong. Some more deck building issues though, and B suffers from a lack of fixing to support 3 colors.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T05:33:53.270Z",
+   "ms": 131393
   }
  ]
 }
