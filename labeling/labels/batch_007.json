@@ -1,6 +1,6 @@
 {
  "batch": "batch_007",
- "saved": "2026-12-03T05:49:36+00:00",
+ "saved": "2026-12-03T05:54:16+00:00",
  "n_items": 10,
  "labels": [
   {
@@ -101,6 +101,17 @@
    },
    "timestamp": "2026-12-03T05:49:35.960Z",
    "ms": 97958
+  },
+  {
+   "id": "batch_007-010",
+   "choice": "B",
+   "reason": "I like the midrange BR / reanimator package in B, that tends to work well together. It really needs one more reanimate enabler though, and it doesn't really support monastery swiftspear very well. I'd probably run wheel of fortune with the graveyard synergies and mind twist to disrupt. \n\nA has a more clear gameplan but it's also not the most high-powered red aggro deck. The ajani splash is not well supported because it's a 2-drop and there's no fetchable white duals. \n\nOverall I'd pick B as the winner. A looks a bit more consistent but doesn't have the gas to win games.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T05:54:16.027Z",
+   "ms": 280067
   }
  ]
 }
