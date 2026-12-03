@@ -87,9 +87,52 @@ def reanimation_unsupported(re_: dict) -> bool:
     return re_["spells"] >= 2 and re_["targets"] == 0
 
 
+# Combo pieces that put something big onto the battlefield (Jonathan's batch_005 notes: Show and Tell, Channel,
+# Tinker, Entomb, Natural Order with nothing worth cheating in). name -> what counts as a target.
+CHEATS = {
+    "Show and Tell": "big", "Sneak Attack": "big_creature", "Through the Breach": "big_creature",
+    "Eureka": "big", "Oath of Druids": "big_creature", "Defense of the Heart": "big_creature",
+    "Elvish Piper": "big_creature", "Quicksilver Amulet": "big_creature", "Lurking Predators": "big_creature",
+    "Natural Order": "green_creature", "Tinker": "artifact", "Kuldotha Forgemaster": "artifact",
+    "Channel": "colorless", "Entomb": "grave", "Buried Alive": "grave",
+}
+
+
+def is_cheat_target(kind: str, f) -> bool:
+    if f is None or f.is_land or "{X}" in (getattr(f, "cost", "") or ""):
+        x_colorless = f is not None and not f.is_land and not f.pips and "{X}" in (getattr(f, "cost", "") or "")
+        return kind == "colorless" and x_colorless  # Channel into Walking Ballista / Stonecoil
+    big = f.cmc >= 6 or (f.power or 0) >= 6
+    creature = "Creature" in f.types
+    if kind == "big":
+        return big and any(t in f.types for t in ("Creature", "Planeswalker", "Artifact", "Enchantment"))
+    if kind == "big_creature":
+        return big and creature
+    if kind == "green_creature":
+        return creature and "G" in f.pips and (f.cmc >= 5 or (f.power or 0) >= 5)
+    if kind == "artifact":
+        return "Artifact" in f.types and f.cmc >= 6
+    if kind == "colorless":
+        return not f.pips and f.cmc >= 6
+    if kind == "grave":
+        return creature and big
+    return False
+
+
+def unsupported_cheats(deck: dict[str, int], facts) -> list[str]:
+    """Cheat/combo enablers in the deck with no target for them (the card itself doesn't count)."""
+    out = []
+    for n in deck:
+        kind = CHEATS.get(n)
+        if kind and not any(m != n and is_cheat_target(kind, facts.get(m)) for m in deck):
+            out.append(n)
+    return out
+
+
 def half_built(deck: dict[str, int], ctx, pl: dict | None = None) -> int:
     pl = pl or plans(deck, ctx)
-    return len(pl["incoherent"]) + int(reanimation_unsupported(reanimation(deck, ctx.facts)))
+    return (len(pl["incoherent"]) + int(reanimation_unsupported(reanimation(deck, ctx.facts)))
+            + len(unsupported_cheats(deck, ctx.facts)))
 
 
 # Win-rate adjustment for half-built packages in synergy decks, applied after the outcome model (which

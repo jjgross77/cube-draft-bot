@@ -225,7 +225,7 @@ def _enforce_roles(chosen: list[str], bench: list[str], values: dict[str, float]
             chosen[chosen.index(drop)] = add
             bench.remove(add)
             notes.append(f"control: swapped {drop} for finisher {add}")
-    return chosen
+    return _fix_cheats(chosen, bench, values, ctx, notes)
 
 
 def _complete_packages(chosen: list[str], bench: list[str], values: dict[str, float], ctx: CardContext,
@@ -271,6 +271,38 @@ def _complete_packages(chosen: list[str], bench: list[str], values: dict[str, fl
         chosen[chosen.index(drop)] = add
         bench.remove(add)
         notes.append(f"{why} {add} for {drop}")
+    return chosen
+
+
+def _fix_cheats(chosen: list[str], bench: list[str], values: dict[str, float], ctx: CardContext,
+                notes: list[str]) -> list[str]:
+    """Any deck: a cheat enabler (Show and Tell, Tinker, Channel, Entomb, Natural Order...) with nothing to
+    cheat in gets the best bench target in place of the weakest other card, or is cut for the best bench card."""
+    from collections import Counter
+
+    from cubebot.evaluators import cohesion
+
+    chosen = list(chosen)
+    for _ in range(3):
+        bad = cohesion.unsupported_cheats(Counter(chosen), ctx.facts)
+        if not bad:
+            break
+        cheat = bad[0]
+        kind = cohesion.CHEATS[cheat]
+        add = next((n for n in bench if cohesion.is_cheat_target(kind, ctx.facts.get(n))), None)
+        if add is not None:
+            drop = min((n for n in chosen if n not in cohesion.CHEATS), key=lambda n: values.get(n, 0), default=None)
+            if drop is None:
+                break
+            notes.append(f"{cheat}: added target {add} for {drop}")
+        else:
+            add = next((n for n in bench if n not in cohesion.CHEATS), None)
+            if add is None:
+                break
+            drop = cheat
+            notes.append(f"{cheat}: no target in the pool, cut for {add}")
+        chosen[chosen.index(drop)] = add
+        bench.remove(add)
     return chosen
 
 
