@@ -572,7 +572,7 @@ def pods_batch(pods_dir: Path, plan: dict[str, int], info: dict[str, dict], batc
     return batch, tr
 
 
-def h2h_stats(labels: list[dict], truth: dict[str, dict], ours: str = "ours_needs") -> dict | None:
+def h2h_stats(labels: list[dict], truth: dict[str, dict], ours: str | None = None) -> dict | None:
     """Blind bot-vs-bot items (truth kind "h2h"): which bot's deck the labeler picked, and whether the pick
     agrees with the outcome model's predicted win rate (the higher-scored deck)."""
     last: dict[str, dict] = {}
@@ -588,7 +588,8 @@ def h2h_stats(labels: list[dict], truth: dict[str, dict], ours: str = "ours_need
         ch = lab.get("choice")
         if ch in ("A", "B"):
             side = ch.lower()
-            who = "ours" if t[side]["bot"] == ours else "other"
+            bot = t[side]["bot"]
+            who = "ours" if (bot == ours if ours else bot.startswith("ours")) else "other"  # any of our bots
             picked[who] += 1
             by_cube[t.get("cube", "?")][who] += 1
             other = "b" if side == "a" else "a"
