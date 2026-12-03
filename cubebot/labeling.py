@@ -59,6 +59,47 @@ def card_info_from_carddict(carddict: dict[str, dict]) -> dict[str, dict]:
     return info
 
 
+_COLOR_NAME = {"W": "White", "U": "Blue", "B": "Black", "R": "Red", "G": "Green"}
+_ORACLE_INFO: dict[str, dict] | None = None
+
+
+def card_info_from_oracle(card: dict) -> dict:
+    """{type, cmc, color} for a Scryfall card object, shaped like Cube Cobra's carddict entries."""
+    faces = card.get("card_faces") or [card]
+    colors = card.get("colors") if card.get("colors") is not None else faces[0].get("colors") or []
+    tl = card.get("type_line") or faces[0].get("type_line", "")
+    color = ("Multicolored" if len(colors) > 1 else _COLOR_NAME[colors[0]] if colors
+             else "Lands" if "Land" in tl.split(" // ")[0] else "Colorless")
+    return {"type": tl, "cmc": card.get("cmc", 0) or 0, "color": color}
+
+
+def oracle_info(name: str) -> dict | None:
+    """Fallback for cards newer than the cached Cube Cobra card info (otherwise they show as 0-drops of
+    type Other): the local Scryfall oracle file, loaded once."""
+    global _ORACLE_INFO
+    if _ORACLE_INFO is None:
+        _ORACLE_INFO = {}
+        try:
+            from cubebot import config
+
+            src = config.RAW_DIR / "scryfall" / "oracle-cards.jsonl.gz"
+            if src.exists():  # never downloads here
+                import gzip
+
+                with gzip.open(src, "rt", encoding="utf-8") as f:
+                    text = f.read()
+                cards = (json.loads(text) if text.lstrip().startswith("[")
+                         else [json.loads(x) for x in text.splitlines() if x.strip()])
+                for c in cards:
+                    if c.get("layout") in ("art_series", "token", "double_faced_token", "emblem"):
+                        continue
+                    for n in {c["name"], c["name"].split(" // ")[0]}:
+                        _ORACLE_INFO.setdefault(n, card_info_from_oracle(c))
+        except Exception as e:  # no oracle file (tests, cloud): leave the card unknown
+            print(f"warning: no oracle fallback for card info ({e})")
+    return _ORACLE_INFO.get(name) or _ORACLE_INFO.get(name.split(" // ")[0])
+
+
 def main_type(type_line: str) -> str:
     """The section a card is listed under. Anything whose front face is a land (Urza's Saga,
     artifact lands, Dryad Arbor) goes with the lands; spell // land cards stay spells."""
@@ -87,7 +128,7 @@ def _cards(maindeck: dict[str, int], info: dict[str, dict]) -> dict:
         if name in BASICS:
             basics[name] = n
             continue
-        i = info.get(name) or info.get(name.split(" // ")[0]) or {}
+        i = info.get(name) or info.get(name.split(" // ")[0]) or oracle_info(name) or {}
         cmc = i.get("cmc", 0) or 0
         cards.append({
             "name": name, "count": n, "type": main_type(i.get("type", "")),
