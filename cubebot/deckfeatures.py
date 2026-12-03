@@ -484,6 +484,22 @@ class ManaReport:
     hard: float = 0.0                  # spell copies missing over a quarter of their colored sources
 
 
+def _without_offcolor_cheats(spells: list, deck: dict[str, int], facts) -> list:
+    """Drop cheat targets the deck never casts (batch_007: Atraxa under Natural Order or Flash in a two-color deck):
+    a card the deck's cheats put into play (evaluators.cohesion.cheated) that needs a color no other spell uses
+    doesn't count toward the deck's colors or castability."""
+    if not any(f.name not in BASIC_COLOR and f.cmc >= 5 for f, _ in spells):
+        return spells
+    from cubebot.evaluators.cohesion import cheated
+
+    ch = cheated(deck, facts)
+    if not ch:
+        return spells
+    used = {c for f, _ in spells if f.name not in ch for c in (firm_pips(f.cost) if f.cost else f.pips)}
+    return [(f, n) for f, n in spells
+            if not (f.name in ch and any(c not in used for c in (firm_pips(f.cost) if f.cost else f.pips)))]
+
+
 def mana_report(deck: dict[str, int], facts: dict[str, CardFacts]) -> ManaReport:
     spells, lands_and_rocks = [], []
     color_count: dict[str, int] = {}
@@ -498,6 +514,7 @@ def mana_report(deck: dict[str, int], facts: dict[str, CardFacts]) -> ManaReport
             continue
         spells.append((f, n))
         lands_and_rocks.append((f, n))
+    spells = _without_offcolor_cheats(spells, deck, facts)
     firm: dict[str, int] = {}
     for f, n in spells:
         for col in (firm_pips(f.cost) if f.cost else f.pips):
