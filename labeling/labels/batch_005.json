@@ -1,0 +1,18 @@
+{
+ "batch": "batch_005",
+ "saved": "2026-12-03T00:29:18+00:00",
+ "n_items": 15,
+ "labels": [
+  {
+   "id": "batch_005-001",
+   "choice": "B",
+   "reason": "There are some serious problems with both of these decks, but B is better. \n\nFor one, A is illegal at 39 cards. It's playing show and tell with no targets, which is an unplayable card. Channel has essentially no targets as well. Time warp looks very weak. Upheaval is its best chance at winning. Nadu is good but there's no premium enablers. This is a classic \"ramp into nothing\" bad deck. Stomping ground has no purpose since there's no red cards. Wasteland would be worth running.\n\nB has two main problems: brain freeze and urza have no enablers/synergy. Restless Cottage is useless with no green spells and no green mana to enable it. Mana Crypt is a very strong card in general but it significantly underperforms in control decks that need many turns to close out games. Demonic tutor will likely underperform as well, since it stretches the mana base and there's no game-winning combo targets for it. Creeping tar pit is a strict improvement over restless cottage. I also don't know why bleachbone verge and shadowy backstreet are in the sideboard. Sheoldred's edict would be a fine interaction spell. Control decks also tend to do well with library of alexandria.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T00:29:17.951Z",
+   "ms": 496230
+  }
+ ]
+}
