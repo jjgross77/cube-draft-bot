@@ -1,0 +1,18 @@
+{
+ "batch": "batch_007",
+ "saved": "2026-12-03T05:16:07+00:00",
+ "n_items": 10,
+ "labels": [
+  {
+   "id": "batch_007-001",
+   "choice": "A",
+   "reason": "I like A for the better curve and average card quality. But B has better fixing. Stoneforge mystic is bad with just cori-steel cutter to fetch. But B has even more bad cards like winds of abandon and batterskull.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T05:16:06.972Z",
+   "ms": 227433
+  }
+ ]
+}
