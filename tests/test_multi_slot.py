@@ -67,3 +67,15 @@ def test_goldfish_uses_stomp_on_turn_two():
     no_alts = [gf.GCard(c.name, c.land, c.cmc, c.pips, c.makes, c.source) for c in cards]
     base = sum(gf.play_game(no_alts, random.Random(s), turns=3)[1] for s in range(50))
     assert curved > base
+
+
+def test_x_spells_never_x_zero():
+    pest = dfx.CardFacts("Pest Infestation", ["Sorcery"], 1, {"G": 1}, cost="{X}{X}{G}")
+    w = dfx.slot_weights(pest)
+    assert min(w) == 5 and abs(sum(w.values()) - 1) < 1e-9  # X >= 2
+    ballista = dfx.CardFacts("Walking Ballista", ["Artifact", "Creature"], 0, cost="{X}{X}")
+    assert min(dfx.slot_weights(ballista)) == 2
+    fireball = dfx.CardFacts("Fireball", ["Sorcery"], 1, {"R": 1}, cost="{X}{R}")
+    assert set(dfx.slot_weights(fireball)) == {2, 3, 4, 5}
+    g = gf.to_gcards({"Pest Infestation": 1}, {"Pest Infestation": pest})[0]
+    assert g.cmc == 5 and {a[0] for a in g.alts} == {7, 9}
