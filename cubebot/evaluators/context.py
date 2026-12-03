@@ -158,18 +158,37 @@ def mark_costs(facts: dict, log=print) -> int:
     return n
 
 
+def mark_alt_costs(facts: dict, log=print) -> int:
+    """Set ``alt_costs`` (adventure, split halves, warp, kicker...) on cached card facts from the oracle file."""
+    from cubebot import cardfeatures as cf
+    from cubebot import deckfeatures as dfx
+
+    oracle = cf.load_oracle(cf.download_oracle_cards(config.RAW_DIR / "scryfall"), set(facts))
+    n = 0
+    for name, f in facts.items():
+        if name in oracle:
+            f.alt_costs = dfx.alt_costs(oracle[name])
+            n += bool(f.alt_costs)
+    log(f"card context: {n} cards with another cast mode at a different curve slot")
+    return n
+
+
 def load_or_build(game_path: Path, log=print) -> CardContext:
     path = CACHE / "card_context.pkl"
     if path.exists():
         with open(path, "rb") as f:
             ctx = pickle.load(f)
-        stale = not getattr(ctx, "mdfc_marked", False) or not getattr(ctx, "costs_marked", False)
+        stale = (not getattr(ctx, "mdfc_marked", False) or not getattr(ctx, "costs_marked", False)
+                 or not getattr(ctx, "alts_marked", False))
         if not getattr(ctx, "mdfc_marked", False):  # caches from before spell // land cards were flagged
             mark_mdfc(ctx.facts, log)
             ctx.mdfc_marked = True
         if not getattr(ctx, "costs_marked", False):  # caches from before hybrid costs were resolved per deck
             mark_costs(ctx.facts, log)
             ctx.costs_marked = True
+        if not getattr(ctx, "alts_marked", False):  # caches from before multi-slot cards (adventure, warp, split)
+            mark_alt_costs(ctx.facts, log)
+            ctx.alts_marked = True
         if stale:
             with open(path.with_suffix(".tmp"), "wb") as f:
                 pickle.dump(ctx, f)

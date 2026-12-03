@@ -18,7 +18,7 @@ Per deck we report:
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -36,6 +36,7 @@ class GCard:
     makes: str                    # colors it can produce (lands/rocks/dorks)
     source: bool                  # nonland mana source
     land_face: str = ""           # spell // land card: colors of its land face ("" = not one)
+    alts: tuple = ()              # other cast modes: (cmc, pips, returns) -- Stomp, warp, split halves
 
 
 def to_gcards(deck: dict[str, int], facts: dict[str, dfx.CardFacts]) -> list[GCard]:
@@ -58,8 +59,22 @@ def to_gcards(deck: dict[str, int], facts: dict[str, dfx.CardFacts]) -> list[GCa
                 else:
                     src = dfx.mana_sources(f, deck_colors)
                     g = GCard(name, False, int(f.cmc), pips, "".join(src) if src else "", bool(src))
+                alts = tuple((a.cmc, {c: max(1, int(round(v))) for c, v in dfx.parse_pips(a.cost).items()}, a.returns)
+                             for a in getattr(f, "alt_costs", ()))
+                if any(a.kind == "split" for a in getattr(f, "alt_costs", ())) and f.cost:
+                    # a split card's printed cmc is both halves together; its own cost is the first half
+                    g = replace(g, cmc=dfx.cost_cmc(f.cost))
+                if alts:
+                    g = replace(g, alts=alts)
         out += [g] * n
     return out
+
+
+def _modes(card: GCard) -> list[GCard]:
+    """The card as printed plus one GCard per alternative mode (marked by ``alts`` = "returns" when the
+    card stays usable afterwards)."""
+    return [card] + [replace(card, cmc=m, pips=p, source=False, alts="returns" if ret else ())
+                     for m, p, ret in card.alts]
 
 
 def _castable(card: GCard, pool: list[str], total: int) -> bool:
@@ -147,18 +162,21 @@ def play_game(cards: list[GCard], rng: random.Random, turns: int = 4) -> tuple[b
         castable_any = False
         fit_but_blocked = False
         while True:
-            options = [c for c in hand if not c.land and _castable(c, pool, total - spent)]
+            # each card's printed mode plus its other modes (Stomp before Giant, a warp creature on turn 3)
+            options = [(c, m) for c in hand if not c.land for m in _modes(c) if _castable(m, pool, total - spent)]
             if not options:
                 break
             castable_any = True
-            best = max(options, key=lambda c: (c.cmc, c.source))
+            card, best = max(options, key=lambda o: (o[1].cmc, o[1].source))
             pool = _pay(best, pool)
             spent += best.cmc
-            hand.remove(best)
+            hand.remove(card)
+            if best is not card and best.alts == "returns":  # adventure / warp: castable again later, at full cost
+                hand.append(replace(card, alts=()))
             if best.source:
                 pending.append(best.makes)
         if not castable_any:
-            fit_but_blocked = any(not c.land and c.cmc <= total for c in hand)
+            fit_but_blocked = any(not c.land and min([c.cmc] + [a[0] for a in c.alts]) <= total for c in hand)
         if t >= 2 and fit_but_blocked:
             screw_turns += 1
         if (t == 1 and spent >= 1) or (t >= 2 and spent >= t - 1):

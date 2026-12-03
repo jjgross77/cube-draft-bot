@@ -124,12 +124,16 @@ class Judge:
                 continue
             if "{X}" in (getattr(f, "cost", "") or ""):
                 continue
+            # multi-slot cards (Bonecrusher Giant, warp creatures, split cards) fill each slot in part
+            w = dfx.slot_weights(f)
             if "Creature" in f.types or "Planeswalker" in f.types:
-                if f.cmc <= 3:
-                    p[int(max(f.cmc, 1))] += k
-            elif f.cmc <= 1 and not (f.produces and "Artifact" in f.types):
-                cheap += k
-        return {"p1": p[1], "p2": p[2], "p3": p[3], "early_threats": float(p[1] + p[2]), "cheap_spells": cheap}
+                for m, share in w.items():
+                    if m <= 3:
+                        p[int(max(m, 1))] += k * share
+            elif not (f.produces and "Artifact" in f.types):
+                cheap += k * sum(share for m, share in w.items() if m <= 1)
+        r = lambda v: round(v, 2)
+        return {"p1": r(p[1]), "p2": r(p[2]), "p3": r(p[3]), "early_threats": r(p[1] + p[2]), "cheap_spells": r(cheap)}
 
     def plans(self, deck: dict[str, int]) -> dict:
         """Competing game plans and half-built packages (``evaluators.cohesion``, shared with the outcome model)."""
@@ -198,8 +202,8 @@ class Judge:
             "mana": f"{r['lands']:.0f} lands, {r['fixers']:.0f} fixers, {len(r['colors'])} colors"
                     + (f", splash {r['splash']}" if r["splash"] else "") + f", shortfall {r['shortfall']:.2f}"
                     + (f", {r['hard_casts']:.0f} hard-to-cast spells" if r["hard_casts"] else ""),
-            "curve": f"{r['p1']}/{r['p2']}/{r['p3']} creature/planeswalker 1/2/3-drops"
-                     + (f" (+{r['cheap_spells']} cheap spells)" if r["cheap_spells"] else "")
+            "curve": f"{r['p1']:g}/{r['p2']:g}/{r['p3']:g} creature/planeswalker 1/2/3-drops"
+                     + (f" (+{r['cheap_spells']:g} cheap spells)" if r["cheap_spells"] else "")
                      + f", on curve {r['on_curve']:.0%} of turns",
             "interaction": f"{r['interaction']:.0f} interaction",
             "plan": f"{r['finishers']:.0f} finishers, {r['threats']:.0f} creatures/planeswalkers",
@@ -233,7 +237,7 @@ class Judge:
                 have, t, what = c.get(k, 0), tgt.get(k), label
             if t and have <= t - slack:
                 fl.append({"id": f"curve_gap_{k[-1]}", "sev": "bad",
-                           "text": f"only {have} {what} (winning {r['cls']} decks: ~{t:.0f})"})
+                           "text": f"only {have:g} {what} (winning {r['cls']} decks: ~{t:.0f})"})
         if chk["draw7_unsupported"]:
             fl.append({"id": "draw7_unsupported", "sev": "bad", "text": "draw-sevens without enough cheap cards to empty the hand"})
         re_ = r["reanimation"]
