@@ -158,7 +158,7 @@ def mark_costs(facts: dict, log=print) -> int:
     return n
 
 
-ALTS_VERSION = 3  # bump when dfx.alt_costs learns a new kind
+ALTS_VERSION = 4  # bump when dfx.alt_costs learns a new kind
 
 
 def mark_alt_costs(facts: dict, log=print) -> int:

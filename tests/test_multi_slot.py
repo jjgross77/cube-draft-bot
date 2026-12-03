@@ -109,3 +109,9 @@ def test_needs_use_usual_slot():
                         alt_costs=(dfx.AltCost("spree1", "", 3, False, False), dfx.AltCost("spree2", "", 5, False, False)))
     tags = needs.card_needs(tsa.name, tsa, "U", {})
     assert "drop1" not in tags and "drop3" in tags
+
+
+def test_lands_have_no_alt_modes():
+    shelldock = {"name": "Shelldock Isle", "layout": "normal", "cmc": 0, "mana_cost": "", "type_line": "Land",
+                 "oracle_text": "Hideaway 4\nThis land enters tapped.\n{T}: Add {U}.\n{U}, {T}: You may play the exiled card without paying its mana cost if a library has twenty or fewer cards in it."}
+    assert facts(shelldock).alt_costs == ()
