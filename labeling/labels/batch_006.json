@@ -1,6 +1,6 @@
 {
  "batch": "batch_006",
- "saved": "2026-12-03T04:06:28+00:00",
+ "saved": "2026-12-03T04:08:50+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -112,6 +112,17 @@
    },
    "timestamp": "2026-12-03T04:06:28.651Z",
    "ms": 229712
+  },
+  {
+   "id": "batch_006-011",
+   "choice": "B",
+   "reason": "Hmm, I think deck B has more synergy cohesion and I go with that. I don't think dualcaster mage or valakut exploration are supported at all. B has some good hand disruption and creature removal, and then good sacrifice and graveyard synergies. I'm not sure vengevine will trigger that often but it fits the plan.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T04:08:50.462Z",
+   "ms": 141810
   }
  ]
 }
