@@ -31,6 +31,7 @@ CONTROL_LANES = {4, 7, 11}
 MAX_SHORTFALL = 0.10
 SPLASH_MIN_SOURCES = 4
 UNSUPPORTED_COST = 1.0   # value lost per card the final deck can't support (support rules, cheats)
+MONO_FETCH_DISCOUNT = 1.0
 PARTIAL_COST = 0.5       # half that for partial support (LED with draw-sevens but no storm finisher)
 
 
@@ -183,7 +184,10 @@ def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext
     useful.sort(reverse=True)
     # three-color decks take more duals over basics (Jonathan, batch_006: two Verges left in the sideboard)
     duals_max = 10 if len(deck_colors) >= 3 else 8
-    nonbasics = [n for k, v, n in useful if k >= 2][:duals_max] + [n for k, v, n in useful if k == 1][:2]
+    # one-color lands: a fetch that finds only one deck color is about a basic (batch_007: "Otawara should definitely
+    # be played" over an Arid Mesa that finds only Plains), so it ranks MONO_FETCH_DISCOUNT lower
+    mono = sorted((t for t in useful if t[0] == 1), key=lambda t: -(t[1] - MONO_FETCH_DISCOUNT * bool(facts[t[2]].fetches)))
+    nonbasics = [n for k, v, n in useful if k >= 2][:duals_max] + [n for k, v, n in mono][:2]
     nonbasics = nonbasics[:n_lands]
 
     def lands_for(nb: list[str]) -> tuple[dict[str, int], float]:
@@ -225,16 +229,33 @@ def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext
     # support against the lands actually played (a Field of the Dead left in the sideboard is no Crop Rotation target)
     from cubebot.evaluators import support
 
-    for n in support.unsupported(b.maindeck(), facts, getattr(ctx, "power", None)):
-        if n in chosen:
-            playable = sorted((m for m in spells_pool if castable_in(facts[m], set(deck_colors))), key=lambda m: -values.get(m, 0))
-            alt = [m for m in _bench(playable, chosen, facts, nonbasics, _top_cap(chosen, ctx))
-                   if facts[m].land_share == facts[n].land_share and support.rule_for(facts[m]) is None]
-            alt = alt or [m for m in _bench(playable, chosen, facts, nonbasics, _top_cap(chosen, ctx))
-                          if facts[m].land_share == facts[n].land_share]
-            if alt:
-                chosen[chosen.index(n)] = alt[0]
-                notes.append(f"support: {support.describe(n, facts)}, swapped for {alt[0]}")
+    for _pass in range(2):  # a cut can leave another card unsupported (Timetwister out, then LED)
+        for n in support.unsupported(Built(deck_colors, chosen, nonbasics, basics, 0.0, 0.0, 0, []).maindeck(),
+                                     facts, getattr(ctx, "power", None)):
+            if n in chosen:
+                playable = sorted((m for m in spells_pool if castable_in(facts[m], set(deck_colors))), key=lambda m: -values.get(m, 0))
+                alt = [m for m in _bench(playable, chosen, facts, nonbasics, _top_cap(chosen, ctx))
+                       if facts[m].land_share == facts[n].land_share and support.rule_for(facts[m]) is None]
+                alt = alt or [m for m in _bench(playable, chosen, facts, nonbasics, _top_cap(chosen, ctx))
+                              if facts[m].land_share == facts[n].land_share]
+                if alt:
+                    chosen[chosen.index(n)] = alt[0]
+                    notes.append(f"support: {support.describe(n, facts)}, swapped for {alt[0]}")
+                elif n_lands < 17 and not facts[n].land_share:
+                    # nothing to swap in: one more land beats a blank (batch_007: "Otawara should definitely be played")
+                    spare = sorted((m for m in lands_pool if m not in nonbasics
+                                    and set(dfx.mana_sources(facts[m], deck_colors)) & set(deck_colors)),
+                                   key=lambda m: -values.get(m, 0.0))
+                    chosen.remove(n)
+                    if spare:
+                        nonbasics.append(spare[0])
+                    else:
+                        c = max(deck_colors or "C", key=lambda c: sum(c in facts[m].pips for m in chosen)) if deck_colors else None
+                        bn = BASIC_FOR.get(c, "Wastes")
+                        basics[bn] = basics.get(bn, 0) + 1
+                    n_lands += 1
+                    notes.append(f"support: {support.describe(n, facts)}, cut for a land ({spare[0] if spare else bn})")
+    b = Built(deck_colors, chosen, nonbasics, basics, 0.0, 0.0, 0, notes)
     rep = dfx.mana_report(b.maindeck(), facts)
     if splash and rep.sources.get(splash, 0.0) < SPLASH_MIN_SOURCES:
         return None
@@ -338,7 +359,7 @@ def _fix_support(chosen: list[str], bench: list[str], values: dict[str, float], 
 
     chosen = list(chosen)
     bench = sorted(bench, key=lambda n: -values.get(n, 0.0))
-    for _ in range(4):
+    for _ in range(8):
         deck = Counter(chosen + list(lands_pool))
         bad = [n for n in support.unsupported(deck, ctx.facts, getattr(ctx, "power", None)) if n in chosen]
         if not bad:
