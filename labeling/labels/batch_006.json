@@ -1,6 +1,6 @@
 {
  "batch": "batch_006",
- "saved": "2026-12-03T02:59:26+00:00",
+ "saved": "2026-12-03T03:03:06+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -46,6 +46,17 @@
    },
    "timestamp": "2026-12-03T02:59:26.539Z",
    "ms": 339348
+  },
+  {
+   "id": "batch_006-005",
+   "choice": "A",
+   "reason": "No contest, A is *way* better. Probably the strongest deck I've labeled yet. \n\nMy main criticism of A is that the flash combo is poorly supported. There isn't much card selection and there's only one target. Definitely run yavimaya to go with nissa. Craterhoof may be a worthwhile natural order target to immediately close games with all the mana dorks. Some land can be cut with all the mana dorks and the mox + sol ring. Expedition map is surely worth it for finding cradle too. Forget the elegant parlor. Tireless tracker will also overperform here with the mana generation and land drops. \n\nB looks brittle. Emrakul is awful. There are too many mediocre midrange cards which isn't coherent with the ramp / natural order strategy.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T03:03:06.029Z",
+   "ms": 219489
   }
  ]
 }
