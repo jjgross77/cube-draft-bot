@@ -14,6 +14,7 @@ the builder then applies the phase 3b deck requirements:
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from itertools import combinations
 from typing import Callable
@@ -132,7 +133,7 @@ def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext
     # spell // land cards fill part of a land slot: play that many fewer lands and more spells
     mdfc_slots = int(round(sum(facts[n].land_share for n in chosen if facts[n].mdfc_land)))
     if mdfc_slots:
-        bench = [n for n in ranked if n not in chosen]
+        bench = _bench(ranked, chosen, facts)
         chosen = chosen + bench[:mdfc_slots]
         mdfc_slots = min(mdfc_slots, len(bench))
     spell_facts = [facts[n] for n in chosen]
@@ -144,8 +145,7 @@ def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext
     # 3+ cheap mana sources: 16 lands and one more spell (it used to drop the land only, leaving 39 cards)
     rock_slot = 1 if cheap_sources >= 3 else 0
     if rock_slot:
-        bench = [n for n in ranked if n not in chosen]
-        chosen = chosen + bench[:1]
+        chosen = chosen + _bench(ranked, chosen, facts)[:1]
         spell_facts = [facts[n] for n in chosen]
     n_lands = 17 - rock_slot + max(0, spells_n + mdfc_slots + rock_slot - len(chosen)) - mdfc_slots
     useful, utility = [], []
@@ -160,15 +160,29 @@ def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext
         # else: an off-color dual is a basic with a downside (Stomping Ground with no red cards)
     useful.sort(reverse=True)
     nonbasics = [n for k, v, n in useful if k >= 2][:8] + [n for k, v, n in useful if k == 1][:2]
-    # colorless utility lands take a basic's slot when they're worth about a playable (max 2)
-    floor = min((values.get(n, 0.0) for n in chosen), default=0.0)
-    nonbasics += [n for v, n in sorted(utility, reverse=True)[:2] if v >= floor]
     nonbasics = nonbasics[:n_lands]
-    nb_sources: dict[str, float] = {}
-    for n in nonbasics + chosen:
-        for c, v in dfx.mana_sources(facts[n], deck_colors).items():
-            nb_sources[c] = nb_sources.get(c, 0.0) + v
-    basics = allocate_basics(n_lands - len(nonbasics), deck_colors, spell_facts, nb_sources)
+
+    def lands_for(nb: list[str]) -> tuple[dict[str, int], float]:
+        nb_sources: dict[str, float] = {}
+        for n in nb + chosen:
+            for c, v in dfx.mana_sources(facts[n], deck_colors).items():
+                nb_sources[c] = nb_sources.get(c, 0.0) + v
+        bs = allocate_basics(n_lands - len(nb), deck_colors, spell_facts, nb_sources)
+        return bs, dfx.mana_report(Built(deck_colors, chosen, nb, bs, 0.0, 0.0, 0, []).maindeck(), facts).shortfall
+
+    basics, short = lands_for(nonbasics)
+    # colorless utility lands (max 2) take a basic's slot when they're worth about a playable, the deck can use
+    # them (utility_land_groups), and the deck still meets its colored-source targets without that basic
+    floor = min((values.get(n, 0.0) for n in chosen), default=0.0)
+    added = 0
+    for group in utility_land_groups([n for _, n in utility], chosen, values, ctx):
+        if added + len(group) > 2 or len(nonbasics) + len(group) > n_lands:
+            continue
+        if min(values.get(n, 0.0) for n in group) < floor:
+            continue
+        bs, sh = lands_for(nonbasics + group)
+        if sh <= short + 1e-9:
+            nonbasics, basics, added = nonbasics + group, bs, added + len(group)
     b = Built(deck_colors, chosen, nonbasics, basics, 0.0, 0.0, 0, notes)
     rep = dfx.mana_report(b.maindeck(), facts)
     if splash and rep.sources.get(splash, 0.0) < SPLASH_MIN_SOURCES:
@@ -177,6 +191,77 @@ def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext
     b.value = float(sum(values.get(n, 0.0) for n in chosen) + 0.3 * sum(values.get(n, 0.0) for n in nonbasics))
     b.main_lane = _main_lane(chosen, ctx)
     return b
+
+
+def _bench(ranked: list[str], chosen: list[str], facts) -> list[str]:
+    """Unchosen cards in value order for extra spell slots, without cheat enablers the deck can't support
+    (a Tinker that _fix_cheats cut must not come back as the 24th spell)."""
+    from cubebot.evaluators import cohesion
+
+    out = []
+    for n in ranked:
+        if n in chosen:
+            continue
+        if n in cohesion.CHEATS and not any(cohesion.is_cheat_target(cohesion.CHEATS[n], facts.get(m)) for m in chosen):
+            continue
+        out.append(n)
+    return out
+
+
+# Lands gated on the deck (Jonathan's batch_005 notes, follow-up to #79). Colorless-mana lands are utility only
+# for decks of artifacts and colorless spells; Mishra's Workshop needs a real artifact count.
+DEPTHS_COMBO = ("Dark Depths", "Thespian's Stage")
+DEPTHS_ENABLERS = ("Vampire Hexmage",)
+WORKSHOP_ARTIFACTS = 6
+COLORLESS_MANA_SPELLS = 5
+_TWO_COLORLESS = re.compile(r"Add \{C\}\{C\}")
+_GRAVE_TEXT = re.compile(r"\b(?:dredge|flashback|escape|unearth|madness|retrace|jump-start)\b|from your graveyard", re.I)
+GRAVEYARD_LANE = "reanimate"
+
+
+def utility_land_ok(name: str, chosen: list[str], ctx: CardContext) -> bool:
+    """Whether this deck can use a colorless utility land (Dark Depths and Thespian's Stage go as a pair,
+    see ``utility_land_groups``)."""
+    facts = ctx.facts
+    f = facts.get(name)
+    if f is None:
+        return False
+    spells = [facts[n] for n in chosen if n in facts]
+    artifacts = sum("Artifact" in s.types for s in spells)
+    if name == "Mishra's Workshop":
+        return artifacts >= WORKSHOP_ARTIFACTS
+    if name == "Bazaar of Baghdad":
+        return _graveyard_plan(chosen, ctx)
+    if name == "Dark Depths":
+        return any(n in chosen for n in DEPTHS_ENABLERS)
+    if name == "Thespian's Stage":
+        return False  # only with Dark Depths
+    if _TWO_COLORLESS.search(f.text or ""):  # Ancient Tomb, City of Traitors, Eldrazi Temple
+        colorless = sum(1 for s in spells if "Artifact" in s.types or not s.pips)
+        return colorless >= COLORLESS_MANA_SPELLS or "Tinker" in chosen or "Mishra's Workshop" in chosen
+    return True
+
+
+def _graveyard_plan(chosen: list[str], ctx: CardContext) -> bool:
+    from collections import Counter
+
+    from cubebot.evaluators import cohesion
+
+    re_ = cohesion.reanimation(Counter(chosen), ctx.facts)
+    if re_["spells"] >= 1 or any(n in chosen for n in ("Entomb", "Buried Alive")):
+        return True
+    lane = _main_lane(chosen, ctx)
+    if lane and ctx.lane_names[lane - 1].lower().startswith(GRAVEYARD_LANE):
+        return True
+    return sum(1 for n in chosen if n in ctx.facts and _GRAVE_TEXT.search(ctx.facts[n].text or "")) >= 2
+
+
+def utility_land_groups(names: list[str], chosen: list[str], values: dict[str, float], ctx: CardContext) -> list[list[str]]:
+    """Utility lands this deck can use, best first, as groups that go in together (Dark Depths + Thespian's Stage)."""
+    groups = [[n] for n in names if utility_land_ok(n, chosen, ctx)]
+    if all(n in names for n in DEPTHS_COMBO) and not any(n in chosen for n in DEPTHS_ENABLERS):
+        groups.append(list(DEPTHS_COMBO))
+    return sorted(groups, key=lambda g: -min(values.get(n, 0.0) for n in g))
 
 
 def _main_lane(cards: list[str], ctx: CardContext) -> int:
@@ -283,22 +368,29 @@ def _fix_cheats(chosen: list[str], bench: list[str], values: dict[str, float], c
     from cubebot.evaluators import cohesion
 
     chosen = list(chosen)
-    for _ in range(3):
+
+    def supports_a_cheat(n: str) -> bool:  # don't drop Craterhoof for Channel's target if it's Natural Order's
+        return any(cohesion.is_cheat_target(cohesion.CHEATS[c], ctx.facts.get(n)) for c in chosen if c in cohesion.CHEATS and c != n)
+
+    for _ in range(6):
         bad = cohesion.unsupported_cheats(Counter(chosen), ctx.facts)
         if not bad:
             break
         cheat = bad[0]
         kind = cohesion.CHEATS[cheat]
         add = next((n for n in bench if cohesion.is_cheat_target(kind, ctx.facts.get(n))), None)
+        drop = None
         if add is not None:
-            drop = min((n for n in chosen if n not in cohesion.CHEATS), key=lambda n: values.get(n, 0), default=None)
-            if drop is None:
-                break
+            drop = min((n for n in chosen if n not in cohesion.CHEATS and not supports_a_cheat(n)),
+                       key=lambda n: values.get(n, 0), default=None)
+        if add is not None and drop is not None:
             notes.append(f"{cheat}: added target {add} for {drop}")
         else:
             add = next((n for n in bench if n not in cohesion.CHEATS), None)
-            if add is None:
-                break
+            if add is None:  # nothing left on the bench: play a land instead (the builder adds one per missing spell)
+                chosen.remove(cheat)
+                notes.append(f"{cheat}: no target in the pool, cut")
+                continue
             drop = cheat
             notes.append(f"{cheat}: no target in the pool, cut for {add}")
         chosen[chosen.index(drop)] = add

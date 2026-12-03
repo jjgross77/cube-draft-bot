@@ -45,3 +45,117 @@ def test_cheats_need_targets():
     assert "Griselbrand" in out and "x2" not in out  # target in for the weakest card
     out = _fix_cheats(["Tinker", "x0", "x1"], ["x3"], vals, ctx, [])
     assert "Tinker" not in out and "x3" in out  # no artifact target anywhere: cut it
+
+
+def test_chosen_color_land_is_a_source():
+    f = dfx.CardFacts("Multiversal Passage", ["Land"], 0, text="As this land enters, choose a basic land type. Then you may pay "
+                      "2 life. If you don't, it enters tapped.\nThis land is the chosen type.")
+    assert dfx.mana_sources(f, "UR") == {"U": 1.0, "R": 1.0}
+    assert not dfx.land_utility(f, "UR")
+
+
+def _ctx(spells):
+    from types import SimpleNamespace
+
+    C = dfx.CardFacts
+    facts = {n: C(n, ["Land"], 0, text=t) for n, t in LANDS.items()}
+    facts.update(spells)
+    return SimpleNamespace(facts=facts, lane_profile={}, lane_names=["reanimate / recursion: x"], roles={})
+
+
+LANDS = {
+    "Dark Depths": "Dark Depths enters with ten ice counters on it.\n{3}: Remove an ice counter from Dark Depths.",
+    "Thespian's Stage": "{T}: Add {C}.\n{2}, {T}: This land becomes a copy of target land, except it has this ability.",
+    "Mishra's Workshop": "{T}: Add {C}{C}{C}. Spend this mana only to cast artifact spells.",
+    "Bazaar of Baghdad": "{T}: Draw two cards, then discard three cards.",
+    "Ancient Tomb": "{T}: Add {C}{C}. This land deals 2 damage to you.",
+    "Wasteland": "{T}: Add {C}.\n{T}, Sacrifice Wasteland: Destroy target nonbasic land.",
+}
+
+
+def _spells(n_art=0, n_other=10, extra=()):
+    C = dfx.CardFacts
+    out = {f"a{i}": C(f"a{i}", ["Artifact"], 2) for i in range(n_art)}
+    out.update({f"s{i}": C(f"s{i}", ["Creature"], 2, {"U": 1}, power=2) for i in range(n_other)})
+    for n, types, text in extra:
+        out[n] = C(n, types, 3, {"B": 1}, text=text)
+    return out
+
+
+def test_utility_land_gates():
+    from cubebot.evaluators.builder import utility_land_groups, utility_land_ok
+
+    plain = _spells()
+    ctx = _ctx(plain)
+    chosen = list(plain)
+    assert utility_land_ok("Wasteland", chosen, ctx)
+    for n in ("Mishra's Workshop", "Bazaar of Baghdad", "Ancient Tomb", "Dark Depths", "Thespian's Stage"):
+        assert not utility_land_ok(n, chosen, ctx), n
+    arts = _spells(n_art=6)
+    assert utility_land_ok("Mishra's Workshop", list(arts), _ctx(arts))
+    assert utility_land_ok("Ancient Tomb", list(arts), _ctx(arts))
+    few = _spells(n_art=4)
+    assert not utility_land_ok("Mishra's Workshop", list(few), _ctx(few))
+    assert not utility_land_ok("Ancient Tomb", list(few), _ctx(few))
+    grave = _spells(extra=[("Reanimate", ["Sorcery"], "Put target creature card from a graveyard onto the battlefield."),
+                           ("Deep Analysis", ["Sorcery"], "Draw two cards.\nFlashback-{1}{U}, Pay 3 life."),
+                           ("Ghoulcaller", ["Creature"], "Return target creature card from your graveyard to your hand.")])
+    assert utility_land_ok("Bazaar of Baghdad", list(grave), _ctx(grave))
+    # Depths + Stage only as a pair; Depths alone with Vampire Hexmage
+    groups = utility_land_groups(["Dark Depths", "Thespian's Stage", "Wasteland"], chosen, {"Wasteland": 1.0}, ctx)
+    assert ["Dark Depths", "Thespian's Stage"] in groups and ["Dark Depths"] not in groups and ["Thespian's Stage"] not in groups
+    hex_ = {**plain, "Vampire Hexmage": dfx.CardFacts("Vampire Hexmage", ["Creature"], 2, {"B": 2}, power=2)}
+    assert utility_land_ok("Dark Depths", list(hex_), _ctx(hex_))
+
+
+def test_utility_land_keeps_source_targets():
+    """A utility land takes a basic only if the colored-source targets are still met."""
+    import numpy as np
+
+    from cubebot.evaluators.builder import build
+
+    C = dfx.CardFacts
+    # 23 blue spells with UU costs: needs 14+ blue sources out of 17 lands
+    spells = {f"u{i}": C(f"u{i}", ["Creature"], 2, {"U": 2}, power=2, cost="{U}{U}") for i in range(23)}
+    ctx = _ctx(spells)
+    ctx.facts["Island"] = C("Island", ["Land"], 0, produces="U")
+    ctx.lane_profile = {n: np.ones(1) for n in spells}
+    ctx.lane_class, ctx.enabler_target, ctx.roles = {}, {}, {}
+    ctx.power = lambda n: 0.55
+    vals = {n: 1.0 for n in spells} | {"Wasteland": 5.0}
+    b = build(list(spells) + ["Wasteland"], vals, ctx)
+    assert sum(b.basics.values()) + len(b.lands) == 17
+    assert "Wasteland" in b.lands  # 16 Islands still meet the 14-source target
+    # two colors with UU and RR costs can't both reach 14 sources: no basic to spare
+    tight = {f"u{i}": C(f"u{i}", ["Creature"], 2, {"U": 2}, power=2, cost="{U}{U}") for i in range(12)}
+    tight |= {f"r{i}": C(f"r{i}", ["Creature"], 2, {"R": 2}, power=2, cost="{R}{R}") for i in range(11)}
+    ctx.facts.update(tight)
+    ctx.facts["Mountain"] = C("Mountain", ["Land"], 0, produces="R")
+    ctx.lane_profile = {n: np.ones(1) for n in tight}
+    b = build(list(tight) + ["Wasteland"], vals | {n: 1.0 for n in tight}, ctx)
+    assert b.colors == "UR" and b.shortfall > 0
+    assert "Wasteland" not in b.lands
+
+
+def test_cut_cheat_does_not_come_back_and_targets_are_kept():
+    from types import SimpleNamespace
+
+    from cubebot.evaluators.builder import _bench, _fix_cheats
+
+    C = dfx.CardFacts
+    facts = {"Tinker": C("Tinker", ["Sorcery"], 3, {"U": 1}),
+             "Natural Order": C("Natural Order", ["Sorcery"], 4, {"G": 2}),
+             "Channel": C("Channel", ["Sorcery"], 2, {"G": 2}),
+             "Craterhoof Behemoth": C("Craterhoof Behemoth", ["Creature"], 8, {"G": 3}, power=5),
+             "Ulamog": C("Ulamog", ["Creature"], 10, {}, power=10),
+             **{f"x{i}": C(f"x{i}", ["Creature"], 2, {"G": 1}, power=2) for i in range(4)}}
+    # a cut Tinker is not offered again for an extra spell slot
+    assert "Tinker" not in _bench(["Tinker", "x3"], ["x0", "x1"], facts)
+    # Channel's target swap doesn't drop Natural Order's target
+    vals = {"Craterhoof Behemoth": 0.0, "x0": 1, "x1": 1, "x2": 0.5, "Ulamog": 0.1, "Natural Order": 1, "Channel": 1}
+    out = _fix_cheats(["Natural Order", "Channel", "x0", "x1", "x2"], ["Craterhoof Behemoth", "Ulamog"], vals,
+                      SimpleNamespace(facts=facts), [])
+    assert {"Craterhoof Behemoth", "Ulamog", "Natural Order", "Channel"} <= set(out)
+    # nothing on the bench: the cheat is cut (a land takes its place)
+    out = _fix_cheats(["Tinker", "x0", "x1"], [], vals, SimpleNamespace(facts=facts), [])
+    assert "Tinker" not in out
