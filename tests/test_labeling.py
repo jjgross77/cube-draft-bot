@@ -278,3 +278,17 @@ def test_within_archetype_batch_balances_lanes():
                                        group_of=lanes_of)
     per_lane = Counter(it["archetype"]["name"] for it in batch["items"])
     assert len(batch["items"]) == 12 and max(per_lane.values()) - min(per_lane.values()) <= 2, per_lane
+
+
+def test_oracle_info_shapes_like_carddict():
+    from cubebot import labeling
+
+    c = {"name": "Bonecrusher Giant // Stomp", "cmc": 3, "type_line": "Creature — Giant // Instant — Adventure",
+         "card_faces": [{"colors": ["R"], "type_line": "Creature — Giant"}, {"colors": ["R"]}]}
+    assert labeling.card_info_from_oracle(c) == {"type": "Creature — Giant // Instant — Adventure", "cmc": 3, "color": "Red"}
+    labeling._ORACLE_INFO = {"New Card": {"type": "Creature — Elf", "cmc": 2, "color": "Green"}}
+    try:
+        out = labeling.decklist({"New Card": 1, "Forest": 16}, {})
+        assert out["cards"][0]["cmc"] == 2 and out["cards"][0]["type"] == "Creature"
+    finally:
+        labeling._ORACLE_INFO = None

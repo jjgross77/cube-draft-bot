@@ -31,3 +31,19 @@ def test_builder_leaves_good_stuff_decks_alone():
     ctx.lane_class = {1: "good-stuff", 2: "good-stuff"}
     chosen = ["e1", "e2", "x1", "x2", "y1", "y2"]
     assert _complete_packages(chosen, ["p1"], {n: 1 for n in chosen + ["p1"]}, ctx, []) == chosen
+
+
+def test_rock_deck_is_still_40_cards():
+    """3+ cheap mana sources: 16 lands plus 24 spells, never 39 cards."""
+    from cubebot.evaluators.builder import build
+
+    facts = {f"c{i}": CardFacts(f"c{i}", ["Creature"], 2 + i % 3, {"G": 1}, power=2) for i in range(30)}
+    for i in range(4):
+        facts[f"dork{i}"] = CardFacts(f"dork{i}", ["Creature"], 1, {"G": 1}, power=0, text="{T}: Add {G}.", produces="G")
+    names = list(facts)
+    ctx = SimpleNamespace(facts=facts, lane_profile={n: np.array([1.0]) for n in names}, lane_class={1: "good-stuff"},
+                          roles={}, lane_names=["midrange: g"], enabler_target={})
+    b = build(names, {n: 2.0 if n.startswith("dork") else 1.0 for n in names}, ctx)
+    assert sum(1 for n in b.spells if n.startswith("dork")) == 4
+    main = b.maindeck()
+    assert sum(main.values()) == 40, main

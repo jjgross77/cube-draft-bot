@@ -141,7 +141,13 @@ def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext
         return None
     # lands: nonbasics that make a deck color (fixers first), then basics to source targets
     cheap_sources = sum(1 for f in spell_facts if dfx.mana_sources(f, deck_colors) and f.cmc <= 2)
-    n_lands = 17 - (1 if cheap_sources >= 3 else 0) + max(0, spells_n + mdfc_slots - len(chosen)) - mdfc_slots
+    # 3+ cheap mana sources: 16 lands and one more spell (it used to drop the land only, leaving 39 cards)
+    rock_slot = 1 if cheap_sources >= 3 else 0
+    if rock_slot:
+        bench = [n for n in ranked if n not in chosen]
+        chosen = chosen + bench[:1]
+        spell_facts = [facts[n] for n in chosen]
+    n_lands = 17 - rock_slot + max(0, spells_n + mdfc_slots + rock_slot - len(chosen)) - mdfc_slots
     useful = []
     for n in lands_pool:
         src = dfx.mana_sources(facts[n], deck_colors)
