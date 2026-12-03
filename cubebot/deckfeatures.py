@@ -221,8 +221,23 @@ def alt_costs(card: dict) -> tuple:
                                "Creature" in tl or "Planeswalker" in tl))
     text = "\n".join(f.get("oracle_text", "") for f in (faces or [card]))
     # free alternative costs (Force of Will, Daze, Snuff Out, Gush, Fury's evoke-free kin): a 0-mana play
-    if _FREE_RE.search(text):
-        out.append(AltCost("free", "", 0, False, False))
+    m_free = _FREE_RE.search(text)
+    if m_free:
+        # "You may pay {1}{B} rather than pay this spell's mana cost" (Baleful Mastery) is a cheaper cost, not free
+        sentence = text[: m_free.start()].rsplit(".", 1)[-1].rsplit("\n", 1)[-1]
+        paid = "".join(re.findall(r"\{[^}]+\}", sentence))
+        out.append(AltCost("alt" if paid else "free", paid, cost_cmc(paid), False, False))
+    # evoke by exiling a card (Solitude, Fury, Grief, Subtlety, Endurance): a 0-mana play
+    if re.search(r"(?mi)^Evoke\s*[—-]\s*(?!\{)", text):
+        out.append(AltCost("evoke", "", 0, False, False))
+    # spree (Three Steps Ahead): never cast for the base cost alone
+    spree = [cost_cmc(c) for c in re.findall(r"(?m)^\+\s*((?:\{[^}]+\})+)\s*[—-]", text)] if re.search(r"(?m)^Spree\b", text) else []
+    if spree:
+        spree.sort()
+        for k, kind in ((1, "spree1"), (2, "spree2"), (len(spree), "spree_all")):
+            m = base + sum(spree[:k])
+            if m != base:
+                out.append(AltCost(kind, "", m, False, False))
     for kw, c in _ALT_RE.findall(text):
         returns, proactive = _ALT_KEYWORDS[kw.lower()]
         m = cost_cmc(c)
@@ -241,12 +256,14 @@ def alt_costs(card: dict) -> tuple:
 # How often each alternative mode is the one played, by kind (an estimate; a card listed in
 # CURVE_MODE_OVERRIDES uses its own share). Jonathan: a multi-slot card is not a full card in each slot,
 # and most have a usual mode.
-ALT_SHARE = {"free": 0.6, "split": 0.5, "adventure": 0.4, "face": 0.4, "warp": 0.4, "dash": 0.3, "evoke": 0.4,
+ALT_SHARE = {"free": 0.6, "alt": 0.6, "split": 0.5, "adventure": 0.4, "face": 0.4, "warp": 0.4, "dash": 0.3, "evoke": 0.4,
              "blitz": 0.25, "prototype": 0.3, "spectacle": 0.3, "emerge": 0.3, "kicker": 0.3,
              "multikicker": 0.2, "bestow": 0.3}
 # card name -> share of its alternative mode(s), where the kind default is off (cube play)
 CURVE_MODE_OVERRIDES: dict[str, float] = {
     "Valki, God of Lies": 0.1,      # Tibalt at 7 is rarely cast
+    "Grief": 0.8,                   # usually evoked
+    "Solitude": 0.6, "Fury": 0.5, "Subtlety": 0.5, "Endurance": 0.4,
     "Force of Will": 0.85,          # usually pitched (Jonathan: a 0-drop for curve purposes)
     "Force of Negation": 0.7,
     "Daze": 0.8,
@@ -307,6 +324,14 @@ def slot_weights(f: "CardFacts") -> dict[int, float]:
     alts = [a for a in f.alt_costs]
     if not alts:
         return {int(max(f.cmc, 0)): 1.0}
+    if any(a.kind.startswith("spree") for a in alts):  # never just the base cost
+        share = {"spree1": 0.5, "spree2": 0.35, "spree_all": 0.15}
+        out: dict[int, float] = {}
+        for a in alts:
+            if a.kind in share:
+                out[int(a.cmc)] = out.get(int(a.cmc), 0.0) + share[a.kind]
+        tot = sum(out.values())
+        return {k: v / tot for k, v in out.items()}
     split = any(a.kind == "split" for a in alts)
     main = cost_cmc(f.cost) if (split and f.cost) else int(f.cmc)
     share = CURVE_MODE_OVERRIDES.get(f.name)

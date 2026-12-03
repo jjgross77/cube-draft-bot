@@ -126,11 +126,14 @@ def decklist(maindeck: dict[str, int], info: dict[str, dict], sideboard: dict[st
 
 
 def x_slot(name: str, type_line: str, cmc: float, facts: dict | None = None) -> float:
-    """The curve slot an X spell is shown at: its main (highest-weight) slot from ``deckfeatures.x_weights``,
-    using card facts when given, else the oracle mana cost. Other cards keep their mana value."""
+    """The curve slot a card is shown at: its main (highest-weight) slot from ``deckfeatures.slot_weights`` when
+    card facts are given; otherwise X spells via the oracle mana cost and other cards at their mana value."""
     from cubebot import deckfeatures as dfx
 
     f = (facts or {}).get(name)
+    if f is not None and not f.is_land and not f.mdfc_land:  # usual slot: Force of Will 0, Three Steps Ahead 3
+        w = dfx.slot_weights(f)
+        return max(w, key=lambda k: (w[k], -k)) if w else cmc
     if f is None:
         cost = (oracle_info(name) or {}).get("cost") or ""
         if "{X}" not in cost:
