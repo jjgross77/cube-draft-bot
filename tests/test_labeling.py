@@ -304,7 +304,7 @@ def test_x_spells_show_at_main_slot():
              "Lightning Bolt": dfx.CardFacts("Lightning Bolt", ["Instant"], 1, {"R": 1}, cost="{R}")}
     info = {n: {"type": "/".join(f.types), "cmc": f.cmc, "color": "Green"} for n, f in facts.items()}
     cards = {c["name"]: c["cmc"] for c in L.decklist({n: 1 for n in facts}, info, facts=facts)["cards"]}
-    assert cards["Pest Infestation"] == 7   # X=3 is its most common cast (X 2-4)
+    assert cards["Pest Infestation"] == 5   # X=2 is its most common cast (X_OVERRIDES)
     assert cards["Walking Ballista"] == 4
     assert cards["Mawloc"] == 2             # X=0 is a real play
     assert cards["Lightning Bolt"] == 1
