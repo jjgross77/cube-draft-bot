@@ -1,6 +1,6 @@
 {
  "batch": "batch_006",
- "saved": "2026-12-03T03:56:01+00:00",
+ "saved": "2026-12-03T04:00:51+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -79,6 +79,17 @@
    },
    "timestamp": "2026-12-03T03:56:01.548Z",
    "ms": 218184
+  },
+  {
+   "id": "batch_006-008",
+   "choice": "A",
+   "reason": "Definitely liking A better. Solid RG midrange deck with all the right pieces. It's heavy on mana generation and could maybe use one more big payoff. Eternal witness is probably not impressive, and magda isn't pulling weight against all the other acceleration, and sylvan safekeeper is light on synergy. Icetill is a nice value engine and can help find cradle for big plays. I would probably just run ulvenwald oddity to have one more way to spend big mana. \n\nB just has a bad mana base and lack of focus. Uro is going to be hard with to escape with the UU requirement. Trumpeting carnosaur is mediocre, and cori-steel cutter doesn't have a ton of two-spell potential compared to decks that draw more cards. Swiftspear will likely underperform since this deck isn't aggro enough and has a ton of creatures. Loot actually seems good here, I'd definitely run that.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T04:00:51.118Z",
+   "ms": 289570
   }
  ]
 }
