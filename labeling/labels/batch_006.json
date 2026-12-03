@@ -1,6 +1,6 @@
 {
  "batch": "batch_006",
- "saved": "2026-12-03T03:41:40+00:00",
+ "saved": "2026-12-03T03:52:23+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -57,6 +57,17 @@
    },
    "timestamp": "2026-12-03T03:03:06.029Z",
    "ms": 219489
+  },
+  {
+   "id": "batch_006-006",
+   "choice": "A",
+   "reason": "I prefer A. Much better curve and gameplan. It plays like a controlling midrange value deck IMO. Winds of abandon will underperform and get lost isn't the best removal. Could use a bit more fixing though.\n\nB suffers from lack of focus. Ugin doesn't have any support or ramp. The aggressive red cards are completely out of place. Not much support for oculus either.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T03:52:23.364Z",
+   "ms": 643005
   }
  ]
 }
