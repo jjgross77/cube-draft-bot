@@ -1,6 +1,6 @@
 {
  "batch": "batch_007",
- "saved": "2026-12-03T05:45:16+00:00",
+ "saved": "2026-12-03T05:47:58+00:00",
  "n_items": 10,
  "labels": [
   {
@@ -79,6 +79,17 @@
    },
    "timestamp": "2026-12-03T05:45:16.135Z",
    "ms": 317440
+  },
+  {
+   "id": "batch_007-008",
+   "choice": "A",
+   "reason": "These decks are incredibly close but I think A is slightly more on point. I don't see what witch's oven does, and spellseeker should be cut in both decks without any high-value targets. I don't think there's any support for thassa's oracle. Kaito shizuki should probably be in the deck for A.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T05:47:58.001Z",
+   "ms": 161866
   }
  ]
 }
