@@ -1,6 +1,6 @@
 {
  "batch": "batch_005",
- "saved": "2026-12-03T00:29:18+00:00",
+ "saved": "2026-12-03T00:39:02+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -13,6 +13,17 @@
    },
    "timestamp": "2026-12-03T00:29:17.951Z",
    "ms": 496230
+  },
+  {
+   "id": "batch_005-002",
+   "choice": "B",
+   "reason": "These decks are so much better than the last I labeled. I pick B mainly because of the mana curve, although I think A has stronger cards. Both decks are a bit too busy at 3-drops. \n\nMana curve counts a lot for these aggro decks and A has a glaring lack of 2-drops. I'd definitely run Magda in A, and I'd cut 1-2 lands because aggro decks don't need as many lands and there's mana crypt. Copperline gorge is strict downside with no green cards. Fireblast is probably worth including too. \n\nB needs to cut the black lands and play wasteland and also cut 1-2 lands. I'd try to push the curve lower here too and probably run Intrepid Adversary and maybe also Cathar Commando (which doubles as disruption and threat).",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T00:39:02.318Z",
+   "ms": 584367
   }
  ]
 }
