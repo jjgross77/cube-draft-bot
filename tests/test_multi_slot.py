@@ -86,3 +86,26 @@ def test_force_of_will_is_mostly_a_zero_drop():
            "oracle_text": "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.\\nCounter target spell."}
     w = dfx.slot_weights(facts(fow))
     assert w[0] > 0.8 and abs(sum(w.values()) - 1) < 1e-9
+
+
+def test_spree_evoke_and_paid_alt_costs():
+    tsa = {"name": "Three Steps Ahead", "layout": "normal", "cmc": 1, "mana_cost": "{U}", "type_line": "Instant",
+           "oracle_text": "Spree (Choose one or more additional costs.)\n+ {1}{U} — Counter target spell.\n"
+                          "+ {3} — Create a token that's a copy of target artifact or creature you control.\n"
+                          "+ {2} — Draw two cards, then discard a card."}
+    w = dfx.slot_weights(facts(tsa))
+    assert 1 not in w and max(w, key=w.get) == 3
+    grief = {"name": "Grief", "layout": "normal", "cmc": 4, "mana_cost": "{2}{B}{B}", "type_line": "Creature — Elemental Incarnation",
+             "oracle_text": "Menace\nWhen Grief enters, target opponent reveals their hand.\nEvoke—Exile a black card from your hand.", "power": "3"}
+    assert dfx.slot_weights(facts(grief))[0] >= 0.8
+    baleful = {"name": "Baleful Mastery", "layout": "normal", "cmc": 4, "mana_cost": "{3}{B}", "type_line": "Instant",
+               "oracle_text": "You may pay {1}{B} rather than pay this spell's mana cost.\nExile target creature or planeswalker."}
+    assert [(a.kind, a.cmc) for a in facts(baleful).alt_costs] == [("alt", 2)]
+
+
+def test_needs_use_usual_slot():
+    from cubebot import needs
+    tsa = dfx.CardFacts("Three Steps Ahead", ["Instant"], 1, {"U": 1}, cost="{U}",
+                        alt_costs=(dfx.AltCost("spree1", "", 3, False, False), dfx.AltCost("spree2", "", 5, False, False)))
+    tags = needs.card_needs(tsa.name, tsa, "U", {})
+    assert "drop1" not in tags and "drop3" in tags

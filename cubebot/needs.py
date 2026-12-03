@@ -59,8 +59,12 @@ def card_needs(name: str, f: dfx.CardFacts | None, colors: str | None, roles: di
         return out
     if not on_color(f, colors):
         return out
-    if not f.mdfc_land and f.cmc <= 3:
-        out.add(f"drop{int(max(f.cmc, 1))}")
+    if not f.mdfc_land:
+        # the slot it's usually cast at (dfx.slot_weights): Three Steps Ahead is a 3, Force of Will a 0,
+        # Pest Infestation a 5+; a card fills every slot with a sizable share (Bonecrusher: 3 and 2)
+        for m, w in dfx.slot_weights(f).items():
+            if w >= 0.35 and m <= 3:
+                out.add(f"drop{int(max(m, 1))}")
     if dfx.is_interaction(f):
         out.add("interaction")
     if dfx.wins_game(f, extra_finishers):
