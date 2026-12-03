@@ -370,7 +370,7 @@ def wins_game(c: CardFacts, extra: set[str] | frozenset = frozenset()) -> bool:
 
 _MANA_ONLY = re.compile(r"^\s*(\{T\}(?:, Pay \d+ life)?: Add [^.]*\.|\(\{T\}: Add [^)]*\)|[^.]*enters (?:the battlefield )?tapped[^.]*\.|"
                         r"As [^.]* enters[^.]*\.|[^.]*you may pay \d+ life[^.]*\.|If you don't, it enters tapped\.|"
-                        r"This land enters tapped unless[^.]*\.|This land is the chosen type\.|Activate only if you control an? \w+ or an? \w+\.|[^.]*deals 1 damage to you\.?)\s*$", re.I)
+                        r"This land enters tapped unless[^.]*\.|This land is the chosen type\.|Activate only if you control an? \w+ or an? \w+\.|[^.]*deals 1 damage to you\.?|When [^.]* enters, (?:surveil|scry) 1\.)\s*$", re.I)
 
 
 def land_utility(c: CardFacts, deck_colors: str) -> bool:
