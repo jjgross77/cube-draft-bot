@@ -159,3 +159,39 @@ def test_cut_cheat_does_not_come_back_and_targets_are_kept():
     # nothing on the bench: the cheat is cut (a land takes its place)
     out = _fix_cheats(["Tinker", "x0", "x1"], [], vals, SimpleNamespace(facts=facts), [])
     assert "Tinker" not in out
+
+
+def test_land_count_by_curve_and_cheap_mana():
+    from cubebot.evaluators.builder import land_count
+
+    C = dfx.CardFacts
+    two = [C(f"t{i}", ["Creature"], 2, {"R": 1}, cost="{1}{R}") for i in range(23)]
+    three = [C(f"h{i}", ["Creature"], 3, {"R": 1}, cost="{2}{R}") for i in range(23)]
+    four = [C(f"f{i}", ["Creature"], 4, {"R": 1}, cost="{3}{R}") for i in range(23)]
+    crypt = C("Mana Crypt", ["Artifact"], 0, text="{T}: Add {C}{C}.", cost="{0}")
+    elf = C("Llanowar Elves", ["Creature"], 1, {"G": 1}, produces="G", text="{T}: Add {G}.", cost="{G}")
+    assert land_count(three, "R") == 16                       # the default
+    assert land_count(two[:21] + [crypt, elf], "RG") == 15    # low curve + fast mana (Crypt counts double)
+    assert land_count(three[:20] + [elf, elf, elf, elf, elf], "RG") == 15   # lots of cheap mana
+    assert land_count(four, "R") == 18                        # top-heavy, no cheap mana
+    assert land_count(three[:16] + four[:7], "R") == 17       # mean 3.3, no cheap mana
+
+
+def test_build_uses_land_count_and_stays_40():
+    import numpy as np
+
+    from cubebot.evaluators.builder import build
+
+    C = dfx.CardFacts
+    spells = {f"r{i}": C(f"r{i}", ["Creature"], 1 if i < 12 else 2, {"R": 1}, power=2, cost="{R}" if i < 12 else "{1}{R}")
+              for i in range(30)}
+    spells["Mana Crypt"] = C("Mana Crypt", ["Artifact"], 0, text="{T}: Add {C}{C}.", cost="{0}")
+    spells["Sol Ring"] = C("Sol Ring", ["Artifact"], 1, text="{T}: Add {C}{C}.", cost="{1}")
+    ctx = _ctx(spells)
+    ctx.facts["Mountain"] = C("Mountain", ["Land"], 0, produces="R")
+    ctx.lane_profile = {n: np.ones(1) for n in spells}
+    ctx.lane_class, ctx.enabler_target, ctx.roles = {}, {}, {}
+    ctx.power = lambda n: 0.55
+    b = build(list(spells), {n: 1.0 for n in spells} | {"Mana Crypt": 3.0, "Sol Ring": 3.0}, ctx)
+    assert len(b.spells) + len(b.lands) + sum(b.basics.values()) == 40
+    assert len(b.lands) + sum(b.basics.values()) == 15 and len(b.spells) == 25

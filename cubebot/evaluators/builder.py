@@ -141,13 +141,15 @@ def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext
     if splash and splash not in deck_colors:
         return None
     # lands: nonbasics that make a deck color (fixers first), then basics to source targets
-    cheap_sources = sum(1 for f in spell_facts if dfx.mana_sources(f, deck_colors) and f.cmc <= 2)
-    # 3+ cheap mana sources: 16 lands and one more spell (it used to drop the land only, leaving 39 cards)
-    rock_slot = 1 if cheap_sources >= 3 else 0
-    if rock_slot:
-        chosen = chosen + _bench(ranked, chosen, facts)[:1]
-        spell_facts = [facts[n] for n in chosen]
-    n_lands = 17 - rock_slot + max(0, spells_n + mdfc_slots + rock_slot - len(chosen)) - mdfc_slots
+    n_target = land_count(spell_facts, deck_colors)
+    extra = 17 - n_target  # spells beyond 23 (or fewer, for 18 lands)
+    if extra > 0:
+        chosen = chosen + _bench(ranked, chosen, facts)[:extra]
+    elif extra < 0:
+        for _ in range(-extra):
+            chosen.remove(min(chosen, key=lambda n: values.get(n, 0.0)))
+    spell_facts = [facts[n] for n in chosen]
+    n_lands = n_target + max(0, spells_n + mdfc_slots + extra - len(chosen)) - mdfc_slots
     useful, utility = [], []
     for n in lands_pool:
         src = dfx.mana_sources(facts[n], deck_colors)
@@ -191,6 +193,45 @@ def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext
     b.value = float(sum(values.get(n, 0.0) for n in chosen) + 0.3 * sum(values.get(n, 0.0) for n in nonbasics))
     b.main_lane = _main_lane(chosen, ctx)
     return b
+
+
+# Land count (Jonathan's batch_005 notes; docs/land_count.md). On 17Lands decks of 60%+ drafters, cross-fitted
+# against the outcome model without its lands feature, 17 lands did 1.7 pts worse than 16 (90% CI -2.7 to -0.7)
+# and 15 the same as 16, in every curve x cheap-mana cell. So 16 is the default; 15 for low curves with cheap
+# mana; 17 (18) only for top-heavy decks with no cheap mana, as a castability guard where the data are thin.
+FAST_MANA = frozenset({"Mana Crypt", "Sol Ring", "Mox Pearl", "Mox Sapphire", "Mox Jet", "Mox Ruby", "Mox Emerald",
+                       "Black Lotus", "Mana Vault", "Grim Monolith", "Lotus Petal", "Chrome Mox", "Mox Diamond",
+                       "Mox Opal", "Mox Amber", "Jeweled Lotus"})
+
+
+def mean_mv(spell_facts) -> float:
+    """Mean curve slot of the nonland spells, multi-slot and X cards by their slot weights (spell // lands left out)."""
+    tot = n = 0.0
+    for f in spell_facts:
+        if f.mdfc_land:
+            continue
+        tot += sum(k * v for k, v in dfx.slot_weights(f).items())
+        n += 1
+    return tot / n if n else 3.0
+
+
+def cheap_mana(spell_facts, deck_colors: str) -> float:
+    """Cheap mana sources (mana value <= 2 rocks and dorks); fast mana (Crypt, Sol Ring, Moxen) counts double."""
+    return sum((2.0 if f.name in FAST_MANA else 1.0) for f in spell_facts
+               if f.name in FAST_MANA or (dfx.mana_sources(f, deck_colors) and f.cmc <= 2))
+
+
+def land_count(spell_facts, deck_colors: str) -> int:
+    mv, cheap = mean_mv(spell_facts), cheap_mana(spell_facts, deck_colors)
+    if cheap >= 5 or (mv <= 2.4 and cheap >= 2):
+        n = 15
+    elif mv > 3.5 and cheap == 0:
+        n = 18
+    elif mv > 3.0 and cheap == 0:
+        n = 17
+    else:
+        n = 16
+    return min(18, max(15, n))
 
 
 def _bench(ranked: list[str], chosen: list[str], facts) -> list[str]:

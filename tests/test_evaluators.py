@@ -70,7 +70,7 @@ def test_builder_picks_two_colors_and_mana():
     values = {n: (2.0 if n.startswith("Red") or n == "Big Red" else 1.0 if n.startswith("Blue") else 0.1)
               for n in pool}
     b = B.build(pool, values, ctx)
-    assert b.colors == "UR" and len(b.spells) == 23
+    assert b.colors == "UR" and len(b.spells) == 24  # 16 lands by default (builder.land_count)
     assert "Volcanic Island" in b.lands
     deck = b.maindeck()
     assert sum(deck.values()) == 40
