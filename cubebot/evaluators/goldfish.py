@@ -50,7 +50,7 @@ def to_gcards(deck: dict[str, int], facts: dict[str, dfx.CardFacts]) -> list[GCa
             if f is None:
                 g = GCard(name, False, 3, {}, "", False)
             elif f.is_land:
-                makes = set(f.produces) | (set(f.fetches if f.fetches != COLORS else deck_colors))
+                makes = set(dfx.mana_sources(f, deck_colors))  # incl. choose-a-type lands (Multiversal Passage)
                 g = GCard(name, True, 0, {}, "".join(c for c in COLORS if c in makes) or "C", False)
             else:
                 pips = {c: max(1, int(round(v))) for c, v in f.pips.items()}
