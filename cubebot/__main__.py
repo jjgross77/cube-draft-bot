@@ -503,10 +503,10 @@ def cmd_train_outcome(args: argparse.Namespace) -> None:
 
 def cmd_evaluate_pods(args: argparse.Namespace) -> None:
     from cubebot.evaluators import context, e2e
-    from cubebot.evaluators.outcome import OutcomeModel
+    from cubebot.evaluators.outcome import load_scorer
 
     ctx = context.load_or_build(_raw_17l("game"))
-    om = OutcomeModel.load()
+    om = load_scorer()
     gate = e2e.gate_from_winners(ctx)
     for cube in args.cubes.split(","):
         for bots in args.bots.split(","):

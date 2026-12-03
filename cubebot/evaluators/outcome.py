@@ -114,6 +114,30 @@ class OutcomeModel:
             return pickle.load(f)
 
 
+SCORER_ENV = "CUBEBOT_SCORER"   # outcome (default) | set | ensemble
+SET_MODEL_NAME = "stage1"
+
+
+def load_scorer(backend: str | None = None):
+    """The deck scorer behind ``score_deck``: the current outcome model (default), or, behind the flag
+    (``CUBEBOT_SCORER=set`` / ``ensemble`` or ``backend=``), the set model (cubebot.setmodel) or a 50/50 ensemble.
+    Falls back to the outcome model if the set model's files aren't there."""
+    import os
+
+    om = OutcomeModel.load()
+    backend = backend or os.environ.get(SCORER_ENV, "outcome")
+    if backend == "outcome":
+        return om
+    if backend not in ("set", "ensemble"):
+        raise ValueError(f"unknown scorer backend {backend!r}")
+    from cubebot.setmodel.scorer import ScorerBackend, SetScorer
+
+    try:
+        return ScorerBackend(om, SetScorer.load(SET_MODEL_NAME), backend)
+    except FileNotFoundError:
+        return om
+
+
 def auc(pos: np.ndarray, neg: np.ndarray) -> float:
     """P(score of a random positive > a random negative); ties count half."""
     from sklearn.metrics import roc_auc_score
