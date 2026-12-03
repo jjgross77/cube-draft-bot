@@ -1,6 +1,6 @@
 {
  "batch": "batch_007",
- "saved": "2026-12-03T05:24:17+00:00",
+ "saved": "2026-12-03T05:30:29+00:00",
  "n_items": 10,
  "labels": [
   {
@@ -35,6 +35,17 @@
    },
    "timestamp": "2026-12-03T05:24:16.968Z",
    "ms": 322488
+  },
+  {
+   "id": "batch_007-004",
+   "choice": "A",
+   "reason": "Noting some deckbuilding issues here. Zuran orb has no synergy in A. Mana vault is underwhelming in both decks. B needs to run atraxa for natural order. The channel+emrakul combo in A is not that well supported because there's not a lot of card selection or interaction. Stuff like Surrak doesn't help. But I do like that A has a cradle and ways to find it. B might have trouble casting mana drain for UU and although that's a super powerful card, B just doesn't have the reactive gameplan and wants to spend its mana, so mana drain is probably no good. Lightning greaves not doing a whole lot in A as well. \n\nOverall though, I'm going to pick A, I think the pool was drafted a little better because cradle is a real value engine. Natural order into atraxa is a good play in B, but I think cradle is a bigger edge than having the best natural order target.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T05:30:28.938Z",
+   "ms": 371969
   }
  ]
 }
