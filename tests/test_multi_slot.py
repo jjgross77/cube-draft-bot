@@ -115,3 +115,17 @@ def test_lands_have_no_alt_modes():
     shelldock = {"name": "Shelldock Isle", "layout": "normal", "cmc": 0, "mana_cost": "", "type_line": "Land",
                  "oracle_text": "Hideaway 4\nThis land enters tapped.\n{T}: Add {U}.\n{U}, {T}: You may play the exiled card without paying its mana cost if a library has twenty or fewer cards in it."}
     assert facts(shelldock).alt_costs == ()
+
+
+def test_impending_overlords():
+    # Jonathan: the Duskmourn Overlords are usually cast for impending
+    hauntwoods = {"name": "Overlord of the Hauntwoods", "layout": "normal", "cmc": 5, "mana_cost": "{3}{G}{G}",
+                  "type_line": "Enchantment Creature — Avatar Horror",
+                  "oracle_text": "Impending 4—{1}{G}{G} (If you cast this spell for its impending cost, it enters with four "
+                                 "time counters and isn't a creature until the last is removed.)\nWhenever this enters or attacks, "
+                                 "create a tapped colorless land token named Everywhere."}
+    mistmoors = {**hauntwoods, "name": "Overlord of the Mistmoors", "cmc": 7, "mana_cost": "{5}{W}{W}",
+                 "oracle_text": "Impending 4—{2}{W}{W}\nWhenever this enters or attacks, create two 2/1 white Insect creature tokens with flying."}
+    assert [(a.kind, a.cmc, a.proactive) for a in facts(hauntwoods).alt_costs] == [("impending", 3, True)]
+    w = dfx.slot_weights(facts(mistmoors))
+    assert set(w) == {4, 7} and w[4] >= 0.7

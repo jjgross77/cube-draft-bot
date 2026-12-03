@@ -173,7 +173,7 @@ def from_scryfall(name: str, card: dict, tags: list[str] | None = None) -> CardF
 class AltCost:
     """Another way to cast a card, so it fills another curve slot (Bonecrusher Giant's Stomp at 2,
     a warp creature at 3, Fire // Ice at 2 rather than its combined 4)."""
-    kind: str        # adventure / split / face / warp / evoke / dash / blitz / prototype / spectacle / emerge / kicker
+    kind: str        # adventure / split / face / warp / evoke / dash / blitz / prototype / spectacle / emerge / kicker / impending
     cost: str        # mana cost, e.g. "{1}{R}"
     cmc: int
     returns: bool    # the card is still usable afterwards (adventure, warp, dash): it can be cast again at full cost
@@ -240,6 +240,9 @@ def alt_costs(card: dict) -> tuple:
             m = base + sum(spree[:k])
             if m != base:
                 out.append(AltCost(kind, "", m, False, False))
+    # impending (Duskmourn Overlords): "Impending 4—{1}{G}{G}", an enchantment now that becomes the creature later
+    for c in re.findall(r"(?mi)^Impending\s*\d+\s*[—-]\s*((?:\{[^}]+\})+)", text):
+        out.append(AltCost("impending", c, cost_cmc(c), False, True))
     for kw, c in _ALT_RE.findall(text):
         returns, proactive = _ALT_KEYWORDS[kw.lower()]
         m = cost_cmc(c)
@@ -260,7 +263,8 @@ def alt_costs(card: dict) -> tuple:
 # and most have a usual mode.
 ALT_SHARE = {"free": 0.6, "alt": 0.6, "split": 0.5, "adventure": 0.4, "face": 0.4, "warp": 0.4, "dash": 0.3, "evoke": 0.4,
              "blitz": 0.25, "prototype": 0.3, "spectacle": 0.3, "emerge": 0.3, "kicker": 0.3,
-             "multikicker": 0.2, "bestow": 0.3}
+             "multikicker": 0.2, "bestow": 0.3,
+             "impending": 0.75}  # Jonathan: the Overlords are usually cast for impending
 # card name -> share of its alternative mode(s), where the kind default is off (cube play)
 CURVE_MODE_OVERRIDES: dict[str, float] = {
     "Valki, God of Lies": 0.1,      # Tibalt at 7 is rarely cast
