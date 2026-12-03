@@ -1,6 +1,6 @@
 {
  "batch": "batch_006",
- "saved": "2026-12-03T04:39:30+00:00",
+ "saved": "2026-12-03T04:41:44+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -156,6 +156,17 @@
    },
    "timestamp": "2026-12-03T04:39:30.553Z",
    "ms": 1341583
+  },
+  {
+   "id": "batch_006-015",
+   "choice": "B",
+   "reason": "I'm picking B here because I think it has a far more coherent storm gameplan. I don't know what darklight phoenix is doing in either deck. I just don't see much coherence in A and that's a big problem.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T04:41:44.526Z",
+   "ms": 133973
   }
  ]
 }
