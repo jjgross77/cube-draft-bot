@@ -1,6 +1,6 @@
 {
  "batch": "batch_007",
- "saved": "2026-12-03T05:33:53+00:00",
+ "saved": "2026-12-03T05:39:58+00:00",
  "n_items": 10,
  "labels": [
   {
@@ -57,6 +57,17 @@
    },
    "timestamp": "2026-12-03T05:33:53.270Z",
    "ms": 131393
+  },
+  {
+   "id": "batch_007-006",
+   "choice": "A",
+   "reason": "I'm seeing some major issues in B, partly deckbuilding. Flash has no targets and there's no enabler for emrakul. Necromancy does not work with Emrakul. This deck is incoherent and has too many different plans. There's also literally no fixing in B. \n\nSome serious issues in A as well. The curve is bad with nothing at 3 or 4. Memory jar seems terrible here, and shadowspear doesn't make sense. I wouldn't run vampiric tutor without any powerful combos to find. This deck should definintely be running tidebinder and counterspell and brazen borrower. I don't see any combo targets for hexmage. \n\nI think if we fix the deckbuilding issues, it's going to be a close call, but I think A has the more reasonable gameplan of disruption and tempo. B has potential but comes short of a playable combo deck.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T05:39:58.695Z",
+   "ms": 365425
   }
  ]
 }
