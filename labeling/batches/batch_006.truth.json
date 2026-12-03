@@ -1,0 +1,728 @@
+{
+ "batch": "batch_006",
+ "truth": "bot",
+ "design": "mixed_swapped",
+ "design_note": "Same seed, two tables: X seats alternate ours_running, cubecobra, ...; Y swaps them. A pair is one seat across X and Y: same first pack, and each deck's seat sits between two of the other bot. Both decks built by the builder of #81.",
+ "items": {
+  "batch_006-001": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "lsv",
+   "seed": 50,
+   "seat": 1,
+   "design": "mixed_swapped",
+   "a": {
+    "bot": "cubecobra",
+    "table": "X",
+    "bots": "ours_running+cubecobra",
+    "score": 0.6426,
+    "colors": "URG",
+    "main_lane": 5,
+    "health": {
+     "shortfall": 0.0335,
+     "colors": 3,
+     "drop1": 8,
+     "drop2": 7,
+     "drop3": 5,
+     "interaction": 9,
+     "finisher": 6,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "ours_running",
+    "table": "Y",
+    "bots": "cubecobra+ours_running",
+    "score": 0.6235,
+    "colors": "UB",
+    "main_lane": 7,
+    "health": {
+     "shortfall": 0.0613,
+     "colors": 2,
+     "drop1": 4,
+     "drop2": 7,
+     "drop3": 4,
+     "interaction": 11,
+     "finisher": 9,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_006-002": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "lsv",
+   "seed": 17,
+   "seat": 7,
+   "design": "mixed_swapped",
+   "a": {
+    "bot": "ours_running",
+    "table": "Y",
+    "bots": "cubecobra+ours_running",
+    "score": 0.6271,
+    "colors": "UR",
+    "main_lane": 1,
+    "health": {
+     "shortfall": 0.0036,
+     "colors": 2,
+     "drop1": 6,
+     "drop2": 5,
+     "drop3": 6,
+     "interaction": 8,
+     "finisher": 6,
+     "synergy_lane": true,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "cubecobra",
+    "table": "X",
+    "bots": "ours_running+cubecobra",
+    "score": 0.6364,
+    "colors": "UBR",
+    "main_lane": 2,
+    "health": {
+     "shortfall": 0.0487,
+     "colors": 3,
+     "drop1": 3,
+     "drop2": 9,
+     "drop3": 1,
+     "interaction": 11,
+     "finisher": 8,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": false
+   }
+  },
+  "batch_006-003": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 30,
+   "seat": 2,
+   "design": "mixed_swapped",
+   "a": {
+    "bot": "ours_running",
+    "table": "X",
+    "bots": "ours_running+cubecobra",
+    "score": 0.6782,
+    "colors": "WUB",
+    "main_lane": 7,
+    "health": {
+     "shortfall": 0.052,
+     "colors": 3,
+     "drop1": 0,
+     "drop2": 11,
+     "drop3": 3,
+     "interaction": 12,
+     "finisher": 5,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "cubecobra",
+    "table": "Y",
+    "bots": "cubecobra+ours_running",
+    "score": 0.5582,
+    "colors": "UBG",
+    "main_lane": 2,
+    "health": {
+     "shortfall": 0.044,
+     "colors": 3,
+     "drop1": 5,
+     "drop2": 7,
+     "drop3": 6,
+     "interaction": 15,
+     "finisher": 2,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_006-004": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 6,
+   "seat": 6,
+   "design": "mixed_swapped",
+   "a": {
+    "bot": "cubecobra",
+    "table": "Y",
+    "bots": "cubecobra+ours_running",
+    "score": 0.5822,
+    "colors": "WRG",
+    "main_lane": 4,
+    "health": {
+     "shortfall": 0.0243,
+     "colors": 3,
+     "drop1": 5,
+     "drop2": 4,
+     "drop3": 4,
+     "interaction": 8,
+     "finisher": 8,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": false
+   },
+   "b": {
+    "bot": "ours_running",
+    "table": "X",
+    "bots": "ours_running+cubecobra",
+    "score": 0.6568,
+    "colors": "WRG",
+    "main_lane": 5,
+    "health": {
+     "shortfall": 0.0691,
+     "colors": 3,
+     "drop1": 8,
+     "drop2": 3,
+     "drop3": 5,
+     "interaction": 11,
+     "finisher": 6,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_006-005": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 25,
+   "seat": 4,
+   "design": "mixed_swapped",
+   "a": {
+    "bot": "ours_running",
+    "table": "X",
+    "bots": "ours_running+cubecobra",
+    "score": 0.6399,
+    "colors": "URG",
+    "main_lane": 12,
+    "health": {
+     "shortfall": 0.0551,
+     "colors": 3,
+     "drop1": 7,
+     "drop2": 7,
+     "drop3": 3,
+     "interaction": 2,
+     "finisher": 6,
+     "synergy_lane": true,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "cubecobra",
+    "table": "Y",
+    "bots": "cubecobra+ours_running",
+    "score": 0.6119,
+    "colors": "WG",
+    "main_lane": 12,
+    "health": {
+     "shortfall": 0.0536,
+     "colors": 3,
+     "drop1": 7,
+     "drop2": 3,
+     "drop3": 5,
+     "interaction": 5,
+     "finisher": 10,
+     "synergy_lane": true,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_006-006": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 28,
+   "seat": 6,
+   "design": "mixed_swapped",
+   "a": {
+    "bot": "ours_running",
+    "table": "X",
+    "bots": "ours_running+cubecobra",
+    "score": 0.6054,
+    "colors": "WU",
+    "main_lane": 4,
+    "health": {
+     "shortfall": 0.0,
+     "colors": 2,
+     "drop1": 7,
+     "drop2": 6,
+     "drop3": 3,
+     "interaction": 16,
+     "finisher": 4,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "cubecobra",
+    "table": "Y",
+    "bots": "cubecobra+ours_running",
+    "score": 0.5947,
+    "colors": "WUR",
+    "main_lane": 4,
+    "health": {
+     "shortfall": 0.0183,
+     "colors": 3,
+     "drop1": 7,
+     "drop2": 3,
+     "drop3": 5,
+     "interaction": 15,
+     "finisher": 4,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_006-007": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 95,
+   "seat": 4,
+   "design": "mixed_swapped",
+   "a": {
+    "bot": "cubecobra",
+    "table": "Y",
+    "bots": "cubecobra+ours_running",
+    "score": 0.7209,
+    "colors": "UB",
+    "main_lane": 7,
+    "health": {
+     "shortfall": 0.002,
+     "colors": 2,
+     "drop1": 8,
+     "drop2": 4,
+     "drop3": 4,
+     "interaction": 7,
+     "finisher": 5,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "ours_running",
+    "table": "X",
+    "bots": "ours_running+cubecobra",
+    "score": 0.6357,
+    "colors": "WB",
+    "main_lane": 3,
+    "health": {
+     "shortfall": 0.002,
+     "colors": 2,
+     "drop1": 7,
+     "drop2": 6,
+     "drop3": 3,
+     "interaction": 8,
+     "finisher": 6,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_006-008": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 66,
+   "seat": 6,
+   "design": "mixed_swapped",
+   "a": {
+    "bot": "ours_running",
+    "table": "X",
+    "bots": "ours_running+cubecobra",
+    "score": 0.6732,
+    "colors": "RG",
+    "main_lane": 5,
+    "health": {
+     "shortfall": 0.0,
+     "colors": 2,
+     "drop1": 8,
+     "drop2": 5,
+     "drop3": 3,
+     "interaction": 7,
+     "finisher": 5,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "cubecobra",
+    "table": "Y",
+    "bots": "cubecobra+ours_running",
+    "score": 0.655,
+    "colors": "URG",
+    "main_lane": 5,
+    "health": {
+     "shortfall": 0.006,
+     "colors": 3,
+     "drop1": 9,
+     "drop2": 4,
+     "drop3": 5,
+     "interaction": 9,
+     "finisher": 5,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_006-009": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "synergy",
+   "seed": 20,
+   "seat": 0,
+   "design": "mixed_swapped",
+   "a": {
+    "bot": "cubecobra",
+    "table": "Y",
+    "bots": "cubecobra+ours_running",
+    "score": 0.6473,
+    "colors": "WUG",
+    "main_lane": 4,
+    "health": {
+     "shortfall": 0.0019,
+     "colors": 3,
+     "drop1": 8,
+     "drop2": 7,
+     "drop3": 6,
+     "interaction": 2,
+     "finisher": 6,
+     "synergy_lane": true,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "ours_running",
+    "table": "X",
+    "bots": "ours_running+cubecobra",
+    "score": 0.6437,
+    "colors": "BR",
+    "main_lane": 5,
+    "health": {
+     "shortfall": 0.0202,
+     "colors": 2,
+     "drop1": 12,
+     "drop2": 8,
+     "drop3": 2,
+     "interaction": 8,
+     "finisher": 9,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_006-010": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "lsv",
+   "seed": 20,
+   "seat": 0,
+   "design": "mixed_swapped",
+   "a": {
+    "bot": "ours_running",
+    "table": "X",
+    "bots": "ours_running+cubecobra",
+    "score": 0.6577,
+    "colors": "WU",
+    "main_lane": 3,
+    "health": {
+     "shortfall": 0.004,
+     "colors": 2,
+     "drop1": 8,
+     "drop2": 6,
+     "drop3": 6,
+     "interaction": 6,
+     "finisher": 3,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "cubecobra",
+    "table": "Y",
+    "bots": "cubecobra+ours_running",
+    "score": 0.6135,
+    "colors": "WU",
+    "main_lane": 4,
+    "health": {
+     "shortfall": 0.0,
+     "colors": 2,
+     "drop1": 5,
+     "drop2": 5,
+     "drop3": 8,
+     "interaction": 14,
+     "finisher": 5,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_006-011": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "synergy",
+   "seed": 77,
+   "seat": 0,
+   "design": "mixed_swapped",
+   "a": {
+    "bot": "cubecobra",
+    "table": "Y",
+    "bots": "cubecobra+ours_running",
+    "score": 0.637,
+    "colors": "WR",
+    "main_lane": 3,
+    "health": {
+     "shortfall": 0.0,
+     "colors": 2,
+     "drop1": 10,
+     "drop2": 9,
+     "drop3": 4,
+     "interaction": 10,
+     "finisher": 10,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "ours_running",
+    "table": "X",
+    "bots": "ours_running+cubecobra",
+    "score": 0.618,
+    "colors": "BRG",
+    "main_lane": 2,
+    "health": {
+     "shortfall": 0.0501,
+     "colors": 3,
+     "drop1": 10,
+     "drop2": 5,
+     "drop3": 3,
+     "interaction": 11,
+     "finisher": 10,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_006-012": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 61,
+   "seat": 5,
+   "design": "mixed_swapped",
+   "a": {
+    "bot": "ours_running",
+    "table": "Y",
+    "bots": "cubecobra+ours_running",
+    "score": 0.6492,
+    "colors": "UBR",
+    "main_lane": 2,
+    "health": {
+     "shortfall": 0.0301,
+     "colors": 3,
+     "drop1": 6,
+     "drop2": 5,
+     "drop3": 6,
+     "interaction": 7,
+     "finisher": 5,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "cubecobra",
+    "table": "X",
+    "bots": "ours_running+cubecobra",
+    "score": 0.6492,
+    "colors": "UBR",
+    "main_lane": 2,
+    "health": {
+     "shortfall": 0.0963,
+     "colors": 3,
+     "drop1": 4,
+     "drop2": 8,
+     "drop3": 5,
+     "interaction": 10,
+     "finisher": 5,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_006-013": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 12,
+   "seat": 5,
+   "design": "mixed_swapped",
+   "a": {
+    "bot": "cubecobra",
+    "table": "X",
+    "bots": "ours_running+cubecobra",
+    "score": 0.6094,
+    "colors": "WUG",
+    "main_lane": 1,
+    "health": {
+     "shortfall": 0.0888,
+     "colors": 3,
+     "drop1": 4,
+     "drop2": 6,
+     "drop3": 4,
+     "interaction": 11,
+     "finisher": 2,
+     "synergy_lane": true,
+     "half_built": 0
+    },
+    "gate_pass": false
+   },
+   "b": {
+    "bot": "ours_running",
+    "table": "Y",
+    "bots": "cubecobra+ours_running",
+    "score": 0.6142,
+    "colors": "UR",
+    "main_lane": 1,
+    "health": {
+     "shortfall": 0.0458,
+     "colors": 2,
+     "drop1": 4,
+     "drop2": 7,
+     "drop3": 6,
+     "interaction": 11,
+     "finisher": 2,
+     "synergy_lane": true,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_006-014": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "arena",
+   "seed": 27,
+   "seat": 4,
+   "design": "mixed_swapped",
+   "a": {
+    "bot": "cubecobra",
+    "table": "Y",
+    "bots": "cubecobra+ours_running",
+    "score": 0.6303,
+    "colors": "W",
+    "main_lane": 3,
+    "health": {
+     "shortfall": 0.0,
+     "colors": 1,
+     "drop1": 11,
+     "drop2": 6,
+     "drop3": 2,
+     "interaction": 9,
+     "finisher": 4,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "ours_running",
+    "table": "X",
+    "bots": "ours_running+cubecobra",
+    "score": 0.6327,
+    "colors": "WR",
+    "main_lane": 3,
+    "health": {
+     "shortfall": 0.0277,
+     "colors": 2,
+     "drop1": 10,
+     "drop2": 5,
+     "drop3": 4,
+     "interaction": 9,
+     "finisher": 2,
+     "synergy_lane": false,
+     "half_built": 0
+    },
+    "gate_pass": true
+   }
+  },
+  "batch_006-015": {
+   "kind": "h2h",
+   "better": null,
+   "cube": "synergy",
+   "seed": 33,
+   "seat": 0,
+   "design": "mixed_swapped",
+   "a": {
+    "bot": "cubecobra",
+    "table": "Y",
+    "bots": "cubecobra+ours_running",
+    "score": 0.6256,
+    "colors": "UBR",
+    "main_lane": 1,
+    "health": {
+     "shortfall": 0.08,
+     "colors": 3,
+     "drop1": 8,
+     "drop2": 10,
+     "drop3": 3,
+     "interaction": 2,
+     "finisher": 7,
+     "synergy_lane": true,
+     "half_built": 0
+    },
+    "gate_pass": true
+   },
+   "b": {
+    "bot": "ours_running",
+    "table": "X",
+    "bots": "ours_running+cubecobra",
+    "score": 0.5664,
+    "colors": "UBR",
+    "main_lane": 6,
+    "health": {
+     "shortfall": 0.0954,
+     "colors": 3,
+     "drop1": 13,
+     "drop2": 6,
+     "drop3": 1,
+     "interaction": 6,
+     "finisher": 4,
+     "synergy_lane": true,
+     "half_built": 0
+    },
+    "gate_pass": false
+   }
+  }
+ }
+}
