@@ -313,7 +313,7 @@ def wins_game(c: CardFacts, extra: set[str] | frozenset = frozenset()) -> bool:
 
 _MANA_ONLY = re.compile(r"^\s*(\{T\}(?:, Pay \d+ life)?: Add [^.]*\.|\(\{T\}: Add [^)]*\)|[^.]*enters (?:the battlefield )?tapped[^.]*\.|"
                         r"As [^.]* enters[^.]*\.|[^.]*you may pay \d+ life[^.]*\.|If you don't, it enters tapped\.|"
-                        r"This land enters tapped unless[^.]*\.|Activate only if you control an? \w+ or an? \w+\.|[^.]*deals 1 damage to you\.?)\s*$", re.I)
+                        r"This land enters tapped unless[^.]*\.|This land is the chosen type\.|Activate only if you control an? \w+ or an? \w+\.|[^.]*deals 1 damage to you\.?)\s*$", re.I)
 
 
 def land_utility(c: CardFacts, deck_colors: str) -> bool:
@@ -328,6 +328,15 @@ def land_utility(c: CardFacts, deck_colors: str) -> bool:
     return need <= set(deck_colors)
 
 
+# Lands that become a basic type or pick a color as they enter (Multiversal Passage, Thran Portal, Unclaimed
+# Territory): a source of any one deck color, though Scryfall lists no produced mana for them.
+_CHOOSE_COLOR = re.compile(r"choose a (?:basic land type|color)", re.I)
+
+
+def chosen_color_land(c: CardFacts) -> bool:
+    return c.is_land and not c.produces and bool(_CHOOSE_COLOR.search(c.text or ""))
+
+
 def mana_sources(c: CardFacts, deck_colors: str) -> dict[str, float]:
     """Colored sources this card provides to a deck of ``deck_colors``.
 
@@ -335,6 +344,8 @@ def mana_sources(c: CardFacts, deck_colors: str) -> dict[str, float]:
     rocks and mana creatures count 0.5 per color (they die or come late)."""
     out: dict[str, float] = {}
     if c.is_land:
+        if chosen_color_land(c):
+            return {col: 1.0 for col in deck_colors}
         for col in set(c.produces) | set(c.fetches if c.fetches != COLORS else deck_colors):
             out[col] = 1.0
         return out
