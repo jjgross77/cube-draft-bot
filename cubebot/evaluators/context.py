@@ -158,6 +158,9 @@ def mark_costs(facts: dict, log=print) -> int:
     return n
 
 
+ALTS_VERSION = 2  # bump when dfx.alt_costs learns a new kind
+
+
 def mark_alt_costs(facts: dict, log=print) -> int:
     """Set ``alt_costs`` (adventure, split halves, warp, kicker...) on cached card facts from the oracle file."""
     from cubebot import cardfeatures as cf
@@ -179,16 +182,16 @@ def load_or_build(game_path: Path, log=print) -> CardContext:
         with open(path, "rb") as f:
             ctx = pickle.load(f)
         stale = (not getattr(ctx, "mdfc_marked", False) or not getattr(ctx, "costs_marked", False)
-                 or not getattr(ctx, "alts_marked", False) or not getattr(ctx, "aliases_marked", False))
+                 or getattr(ctx, "alts_version", 0) < ALTS_VERSION or not getattr(ctx, "aliases_marked", False))
         if not getattr(ctx, "mdfc_marked", False):  # caches from before spell // land cards were flagged
             mark_mdfc(ctx.facts, log)
             ctx.mdfc_marked = True
         if not getattr(ctx, "costs_marked", False):  # caches from before hybrid costs were resolved per deck
             mark_costs(ctx.facts, log)
             ctx.costs_marked = True
-        if not getattr(ctx, "alts_marked", False):  # caches from before multi-slot cards (adventure, warp, split)
+        if getattr(ctx, "alts_version", 0) < ALTS_VERSION:  # multi-slot cards (adventure, warp, split; v2: free casts)
             mark_alt_costs(ctx.facts, log)
-            ctx.alts_marked = True
+            ctx.alts_version = ALTS_VERSION
         if not getattr(ctx, "aliases_marked", False):  # Arena-only renames had no facts (exact-name lookup)
             from cubebot import cardfeatures as cf
             from cubebot.lane_roles_run import alias_facts, raw_aliases

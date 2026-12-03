@@ -79,3 +79,10 @@ def test_x_spells_never_x_zero():
     assert set(dfx.slot_weights(fireball)) == {2, 3, 4, 5}
     g = gf.to_gcards({"Pest Infestation": 1}, {"Pest Infestation": pest})[0]
     assert g.cmc == 5 and {a[0] for a in g.alts} == {7, 9}
+
+
+def test_force_of_will_is_mostly_a_zero_drop():
+    fow = {"name": "Force of Will", "layout": "normal", "cmc": 5, "mana_cost": "{3}{U}{U}", "type_line": "Instant",
+           "oracle_text": "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.\\nCounter target spell."}
+    w = dfx.slot_weights(facts(fow))
+    assert w[0] > 0.8 and abs(sum(w.values()) - 1) < 1e-9
