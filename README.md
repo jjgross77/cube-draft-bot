@@ -75,6 +75,18 @@ python -m cubebot draft-viewer                   # opens http://127.0.0.1:8766, 
 python -m cubebot simulate --cube lsv --bots cubecobra --seed 7   # or make a log from the command line
 ```
 
+### Draft at a table of bots
+
+Open `http://127.0.0.1:8766/table` (or **Draft at a table…** in the viewer), pick a cube and the bots, and sit
+down. Add friends to seat them around the same table (2 players sit at seats 1 and 5); each gets an invite link
+to join from their own browser. Start the server with `--host 0.0.0.0` so friends on your network can reach it.
+Bots pick as soon as a pack arrives; packs pass once every player has picked. At the end you see your deck
+(built by the same deckbuilder as the bots, with its predicted win rate), every seat's deck, and where your picks
+differed from `ours_running`'s. The full log opens in the viewer, where human seats show the bot's scores.
+
+Decks are built with the real deckbuilder (`evaluators/builder.py`) and scored with the outcome model when the
+17Lands game file and model cache are on disk; without them the simple builder runs.
+
 `sim-cube` needs `fetch-cubes` (LSVCube) and, for the Arena cube, the 17Lands draft
 file plus Cube Cobra's `carddict.json`. Logs are saved in `data/derived/drafts/`; the
 viewer (`viewer/index.html`) can also open a log file directly or by drag and drop.

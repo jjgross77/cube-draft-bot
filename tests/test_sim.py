@@ -150,3 +150,74 @@ def test_deckbuild_short_pool_splashes_instead_of_going_wide():
     d = deckbuild.build_deck(pool)
     assert len(d.colors) <= 3
     assert len(d.main) + sum(d.basics.values()) == 40
+
+
+# ---------------------------------------------------------------- human seats (DraftTable)
+
+def test_table_with_humans_matches_structure():
+    from cubebot.sim.engine import HUMAN, DraftTable
+
+    cube = synthetic_cube()
+    t = DraftTable(cube, [HUMAN, "heuristic", "heuristic", "heuristic", HUMAN, "heuristic", "heuristic", "heuristic"],
+                   seed=4, advisor="heuristic", names=["Ann", None, None, None, "Bo"])
+    t.advance()
+    assert t.waiting() == [0, 4] and not t.done
+    st = t.seat_state(0)
+    assert st["name"] == "Ann" and len(st["pack"]) == 15 and st["waiting_for"] == ["Bo"]
+    assert all(n in st["cards"] for n in st["pack"])
+    with pytest.raises(ValueError):
+        t.pick(1, 0)  # a bot seat
+    t.pick(0, st["pack"][3])
+    assert t.waiting() == [4] and t.seat_state(0)["pack"] == [] and t.seat_state(0)["picked_this_round"] == st["pack"][3]
+    with pytest.raises(ValueError):
+        t.pick(0, 0)  # already picked this round
+    t.pick(4, 0)
+    assert t.waiting() == [0, 4] and t.p == 1
+    while not t.done:
+        for s in t.waiting():
+            t.pick(s, t.seat_state(s)["pack"][-1])
+    log = t.log()
+    assert len(log["picks"]) == 360 and len({p["picked"] for p in log["picks"]}) == 360
+    assert log["seats"][0] == {"seat": 0, "bot": "human", "name": "Ann"}
+    human = [p for p in log["picks"] if p["seat"] == 0]
+    assert all(p["advice"]["bot"] == "heuristic" and p["advice"]["picked"] in p["cards"] for p in human)
+    assert human[0]["picked"] == st["pack"][3]
+    for d in log["decks"]:
+        assert len(d["main"]) + sum(d["basics"].values()) == 40
+    assert t.seat_state(0)["deck"]["seat"] == 0
+    json.dumps(log)
+
+
+def test_run_draft_rejects_humans_and_stays_deterministic():
+    cube = synthetic_cube()
+    with pytest.raises(ValueError):
+        run_draft(cube, ["human"] + ["heuristic"] * 7, seed=1)
+    a = run_draft(cube, ["heuristic"] * 8, seed=11)
+    b = run_draft(cube, ["heuristic"] * 8, seed=11)
+    assert a["picks"] == b["picks"] and a["decks"] == b["decks"]
+
+
+def test_server_tables(tmp_path, monkeypatch):
+    from cubebot.sim import server
+
+    monkeypatch.setattr(server, "DRAFTS_DIR", tmp_path)
+    monkeypatch.setattr(server, "save_log", lambda log, out_dir=tmp_path: (tmp_path / "x.json"))
+    monkeypatch.setattr(server, "_eval", {"v": None})
+    assert server.human_seats(2) == [0, 4] and server.human_seats(1) == [0] and server.human_seats(3) == [0, 3, 5]
+    order, names = server.table_lineup("cubecobra+heuristic", ["Ann", "Bo"])
+    assert order[0] == order[4] == "human" and names[4] == "Bo" and order[1] == "heuristic"
+    tid, players = server.create_table(synthetic_cube(), "heuristic", ["Ann", "Bo"], seed=3, advisor="heuristic",
+                                       background=False)
+    assert [p["seat"] for p in players] == [0, 4]
+    table = server.TABLES[tid]
+    with pytest.raises(PermissionError):
+        server.table_pick(tid, "nope", "x", background=False)
+    while True:
+        states = [table.state(p["seat"]) for p in players]
+        if states[0]["done"]:
+            break
+        for p, st in zip(players, states):
+            if st["pack"]:
+                server.table_pick(tid, p["token"], st["pack"][0], background=False)
+    st = table.state(0)
+    assert st["deck"] and st["saved_as"] == "drafts/x.json" and not st["busy"] and st["error"] is None
