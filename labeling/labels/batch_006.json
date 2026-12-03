@@ -1,6 +1,6 @@
 {
  "batch": "batch_006",
- "saved": "2026-12-03T04:17:09+00:00",
+ "saved": "2026-12-03T04:39:30+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -145,6 +145,17 @@
    },
    "timestamp": "2026-12-03T04:17:08.969Z",
    "ms": 254387
+  },
+  {
+   "id": "batch_006-014",
+   "choice": "B",
+   "reason": "I'm going with B here. A suffers from a lack of coherence, I think the artifact theme is underwhelming. Mox opal often won't be active, nettlecyst isn't great without acceleration or a bigger artifact count, and there's not enough mana to fuel retrofitter. B has some mana issues though. The only fetchable dual comes into play tapped which is a huge downside in this deck full of 1-drops. But it's a straightforward and well supported aggro gameplan from the pool.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T04:39:30.553Z",
+   "ms": 1341583
   }
  ]
 }
