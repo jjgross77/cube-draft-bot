@@ -1,0 +1,18 @@
+{
+ "batch": "batch_006",
+ "saved": "2026-12-03T02:34:17+00:00",
+ "n_items": 15,
+ "labels": [
+  {
+   "id": "batch_006-001",
+   "choice": "A",
+   "reason": "I think I like A slightly better. \n\nA does have some build issues. The colors are stretched thin by having true-name and brazen borrower at double blue. I'd rather just build this as more of a midrange deck splashing timewalk and that means swapping brazen borrower and true-name for lotus cobra and ulvenwald oddity. Titania will underperform without land sacrifice outlets or fetchlands, which is likely a missed drafting opportunity. I'd also cut simian spirit guide (it's quite weak) and I guess outland liberator is better. \n\nB has even more build issues. Too many mana sources (18-19 depending on how you count the troll, which usually plays as a land). It's disappointing that troll can't fetch untapped UB dual. And the curve is bad with too many 4-drops. Karn underperforms without artifacts, definitely cut that. Memory deluge is a combo card (or control grindy value) and I think this deck is better built as a tempo/control hybrid. Definitely play bilbo with time walk. Sunset saboteur should go in, and maybe even brainstorm. Definitely cut karn and memory deluge, and probably also troll. Hedge maze doesn't help with no green cards. Oh and Narset will underperform without draw-7 or combo things.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T02:34:17.009Z",
+   "ms": 1002890
+  }
+ ]
+}
