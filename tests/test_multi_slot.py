@@ -1,0 +1,69 @@
+"""Cards that fill more than one curve slot (Jonathan): adventure, split, warp, kicker, spell // land."""
+import random
+
+from cubebot import deckfeatures as dfx
+from cubebot.evaluators import goldfish as gf
+
+BONECRUSHER = {"name": "Bonecrusher Giant", "layout": "adventure", "cmc": 3, "mana_cost": "{2}{R} // {1}{R}",
+               "type_line": "Creature — Giant // Instant — Adventure",
+               "card_faces": [{"name": "Bonecrusher Giant", "mana_cost": "{2}{R}", "type_line": "Creature — Giant",
+                               "oracle_text": "Whenever this becomes the target of a spell, it deals 2 damage to that spell's controller.", "power": "4"},
+                              {"name": "Stomp", "mana_cost": "{1}{R}", "type_line": "Instant — Adventure",
+                               "oracle_text": "Damage can't be prevented this turn. Stomp deals 2 damage to any target."}]}
+FIRE_ICE = {"name": "Fire // Ice", "layout": "split", "cmc": 4, "mana_cost": "{1}{R} // {1}{U}",
+            "type_line": "Instant // Instant",
+            "card_faces": [{"name": "Fire", "mana_cost": "{1}{R}", "type_line": "Instant", "oracle_text": "Fire deals 2 damage divided as you choose."},
+                           {"name": "Ice", "mana_cost": "{1}{U}", "type_line": "Instant", "oracle_text": "Tap target permanent. Draw a card."}]}
+WARP = {"name": "Warp Dragon", "layout": "normal", "cmc": 5, "mana_cost": "{3}{R}{R}", "type_line": "Creature — Dragon",
+        "oracle_text": "Flying, haste\nWarp {2}{R}", "power": "5"}
+KICKER = {"name": "Kicked Spell", "layout": "normal", "cmc": 2, "mana_cost": "{1}{U}", "type_line": "Sorcery",
+          "oracle_text": "Kicker {3}\nDraw a card."}
+ENCHANTER = {"name": "Witch Enchanter", "layout": "modal_dfc", "cmc": 4, "mana_cost": "{3}{W}",
+             "type_line": "Creature // Land",
+             "card_faces": [{"name": "Witch Enchanter", "mana_cost": "{3}{W}", "type_line": "Creature — Human Warlock", "oracle_text": ""},
+                            {"name": "Witch-Blessed Meadow", "mana_cost": "", "type_line": "Land", "oracle_text": "{T}: Add {W}."}]}
+
+
+def facts(card):
+    return dfx.from_scryfall(card["name"], card)
+
+
+def test_alt_costs_parsed():
+    b = facts(BONECRUSHER)
+    assert [(a.kind, a.cmc, a.returns) for a in b.alt_costs] == [("adventure", 2, True)]
+    assert [(a.kind, a.cmc, a.proactive) for a in facts(WARP).alt_costs] == [("warp", 3, True)]
+    assert [(a.kind, a.cmc) for a in facts(KICKER).alt_costs] == [("kicker", 5)]
+    assert [(a.kind, a.cmc) for a in facts(FIRE_ICE).alt_costs] == [("split", 2)]
+    assert facts(ENCHANTER).alt_costs == ()  # its land face is land_share, not a curve slot
+
+
+def test_slot_weights_not_a_full_card_each():
+    w = dfx.slot_weights(facts(BONECRUSHER))
+    assert set(w) == {2, 3} and w[3] > w[2] and abs(sum(w.values()) - 1) < 1e-9
+    assert dfx.slot_weights(facts(FIRE_ICE)) == {2: 1.0}  # both halves are 2s, not a 4
+    assert dfx.slot_weights(facts(KICKER))[2] > 0.5
+    dfx.CURVE_MODE_OVERRIDES["Warp Dragon"] = 0.8
+    try:
+        assert abs(dfx.slot_weights(facts(WARP))[3] - 0.8) < 1e-9
+    finally:
+        del dfx.CURVE_MODE_OVERRIDES["Warp Dragon"]
+
+
+def test_old_pickled_facts_have_no_alts():
+    f = dfx.CardFacts(name="x", types=["Creature"], cmc=2)
+    del f.__dict__["alt_costs"]  # as unpickled from a cache made before the field existed
+    assert f.alt_costs == () and dfx.slot_weights(f) == {2: 1.0}
+
+
+def test_goldfish_uses_stomp_on_turn_two():
+    fx = {"Bonecrusher Giant": facts(BONECRUSHER)}
+    deck = {"Bonecrusher Giant": 4, "Mountain": 3}
+    cards = gf.to_gcards(deck, fx)
+    curved = 0
+    for seed in range(50):
+        # land-heavy hand with Giants: turn 2 should Stomp (2 spent), turn 3 cast the Giant
+        _, on_curve, spent = gf.play_game(cards, random.Random(seed), turns=3)
+        curved += on_curve
+    no_alts = [gf.GCard(c.name, c.land, c.cmc, c.pips, c.makes, c.source) for c in cards]
+    base = sum(gf.play_game(no_alts, random.Random(s), turns=3)[1] for s in range(50))
+    assert curved > base

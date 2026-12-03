@@ -51,6 +51,9 @@ class CardFacts:
     fetches: str = ""           # colors a fetch/tutor land can find
     mdfc_land: bool = False     # spell // land (modal double-faced): a spell that can be played as a land
     cost: str = ""              # front-face mana cost, e.g. "{1}{B/R}{B/R}" (hybrid is resolved per deck)
+    # other ways to cast it at a different curve slot (adventure, split half, spell back face, warp, evoke, ...);
+    # a tuple so facts pickled before this field existed still read it (class attribute)
+    alt_costs: tuple = ()
 
     @property
     def is_land(self) -> bool:
@@ -149,7 +152,101 @@ def from_scryfall(name: str, card: dict, tags: list[str] | None = None) -> CardF
         produces=produced,
         fetches=fetch_colors(text) if "Land" in type_line else "",
         mdfc_land=is_mdfc_land(card),
+        alt_costs=alt_costs(card),
     )
+
+
+@dataclass(frozen=True)
+class AltCost:
+    """Another way to cast a card, so it fills another curve slot (Bonecrusher Giant's Stomp at 2,
+    a warp creature at 3, Fire // Ice at 2 rather than its combined 4)."""
+    kind: str        # adventure / split / face / warp / evoke / dash / blitz / prototype / spectacle / emerge / kicker
+    cost: str        # mana cost, e.g. "{1}{R}"
+    cmc: int
+    returns: bool    # the card is still usable afterwards (adventure, warp, dash): it can be cast again at full cost
+    proactive: bool  # puts a creature or planeswalker onto the battlefield
+
+
+_ALT_KEYWORDS = {  # keyword -> (returns, proactive)
+    "warp": (True, True), "dash": (True, True), "blitz": (False, True), "prototype": (False, True),
+    "spectacle": (False, True), "evoke": (False, False), "emerge": (False, True), "kicker": (False, True),
+    "multikicker": (False, True), "bestow": (False, True),
+}
+_ALT_RE = re.compile(r"(?mi)^(Warp|Dash|Blitz|Prototype|Spectacle|Evoke|Emerge|Kicker|Bestow)\s*((?:\{[^}]+\})+)")
+
+
+def cost_cmc(cost: str) -> int:
+    n = 0
+    for sym in re.findall(r"\{([^}]+)\}", cost or ""):
+        if sym.isdigit():
+            n += int(sym)
+        elif sym not in ("X", "Y", "Z"):
+            n += 1
+    return n
+
+
+def alt_costs(card: dict) -> tuple:
+    """Every other cast mode with a different mana value than the printed one, from Scryfall data."""
+    faces = card.get("card_faces") or []
+    layout = card.get("layout", "")
+    front = faces[0] if faces else card
+    base = cost_cmc(front.get("mana_cost") or card.get("mana_cost") or "")
+    front_types = front.get("type_line") or card.get("type_line") or ""
+    out: list[AltCost] = []
+    if layout == "split" and len(faces) >= 2:  # Fire // Ice: either half on its own (cmc is the combined total)
+        for f in faces[1:]:
+            c = f.get("mana_cost") or ""
+            out.append(AltCost("split", c, cost_cmc(c), False, False))
+    elif len(faces) >= 2 and layout in ("adventure", "modal_dfc", "omen", "prepare"):
+        for f in faces[1:]:
+            tl, c = f.get("type_line") or "", f.get("mana_cost") or ""
+            if not c or "Land" in tl:
+                continue
+            returns = layout != "modal_dfc"  # an adventure/omen leaves the card to cast later
+            out.append(AltCost("adventure" if returns else "face", c, cost_cmc(c), returns,
+                               "Creature" in tl or "Planeswalker" in tl))
+    text = "\n".join(f.get("oracle_text", "") for f in (faces or [card]))
+    for kw, c in _ALT_RE.findall(text):
+        returns, proactive = _ALT_KEYWORDS[kw.lower()]
+        m = cost_cmc(c)
+        if kw.lower() in ("kicker", "multikicker"):
+            m += base  # kicker is paid on top
+        proactive = proactive and ("Creature" in front_types or "Planeswalker" in front_types or kw.lower() == "bestow")
+        out.append(AltCost(kw.lower(), c, m, returns, proactive))
+    seen, res = set(), []
+    for a in out:
+        if (a.cmc != base or a.kind == "split") and (a.kind, a.cmc) not in seen:
+            seen.add((a.kind, a.cmc))
+            res.append(a)
+    return tuple(res)
+
+
+# How often each alternative mode is the one played, by kind (an estimate; a card listed in
+# CURVE_MODE_OVERRIDES uses its own share). Jonathan: a multi-slot card is not a full card in each slot,
+# and most have a usual mode.
+ALT_SHARE = {"split": 0.5, "adventure": 0.4, "face": 0.4, "warp": 0.4, "dash": 0.3, "evoke": 0.4,
+             "blitz": 0.25, "prototype": 0.3, "spectacle": 0.3, "emerge": 0.3, "kicker": 0.3,
+             "multikicker": 0.2, "bestow": 0.3}
+CURVE_MODE_OVERRIDES: dict[str, float] = {}  # card name -> share of its alternative mode(s)
+
+
+def slot_weights(f: "CardFacts") -> dict[int, float]:
+    """How much of each curve slot a card fills; the weights sum to 1. A card with no other cast mode fills
+    its printed mana value; Bonecrusher Giant is mostly a 3-drop and partly a 2-mana play; Fire // Ice is
+    half of each 2. Spell // land cards are handled by ``land_share`` and not here."""
+    alts = [a for a in f.alt_costs]
+    if not alts:
+        return {int(max(f.cmc, 0)): 1.0}
+    split = any(a.kind == "split" for a in alts)
+    main = cost_cmc(f.cost) if (split and f.cost) else int(f.cmc)
+    share = CURVE_MODE_OVERRIDES.get(f.name)
+    if share is None:
+        share = 1 - 1 / (len(alts) + 1) if split else max(ALT_SHARE.get(a.kind, 0.3) for a in alts)
+    out = {main: 1 - share}
+    for a in alts:
+        out[int(a.cmc)] = out.get(int(a.cmc), 0.0) + share / len(alts)
+    return out
+
 
 
 def is_mdfc_land(card: dict) -> bool:

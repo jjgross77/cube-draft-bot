@@ -71,8 +71,9 @@ def deck_features(deck: dict[str, int], ctx: CardContext, skill: float | None,
     for n, c in nonland:
         if n in facts and facts[n].mdfc_land:
             continue
-        cmc = facts[n].cmc if n in facts else 3
-        curve[min(int(max(cmc, 1)), 6) - 1] += c
+        # a multi-slot card (Bonecrusher Giant, split cards, warp) fills each slot in part (dfx.slot_weights)
+        for cmc, share in (dfx.slot_weights(facts[n]) if n in facts else {3: 1.0}).items():
+            curve[min(int(max(cmc, 1)), 6) - 1] += c * share
     sk_missing = skill is None
     return np.array(
         [np.mean(pw), np.mean(pw[:10]), np.mean(pw[-10:]), np.std(pw), unknown]
