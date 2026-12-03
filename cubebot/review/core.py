@@ -20,6 +20,8 @@ from cubebot import cards as cn
 from cubebot import deckfeatures as dfx
 from cubebot.evaluators import outcome as OC
 from cubebot.evaluators.context import CardContext
+from cubebot.review.lessons import PRINCIPLE
+from cubebot.review.lessons import lessons as lessons_for
 from cubebot.review.trees import Forest
 
 BASICS = dict(dfx.BASIC_COLOR)                       # Plains -> W
@@ -483,10 +485,18 @@ class Reviewer:
             "curve_win_share": self.meta["reference"]["curve_win_share"],
             "cards": self.card_info(list(main_r) + list(side_r)),
             "warnings": warnings(m, main_r),
+            "lessons": self.lessons(main_r, side_r),
+            "principle": PRINCIPLE,
         }
         if suggest:
             out["suggestions"] = self.suggest(main_r, side_r)
         return out
+
+    def lessons(self, main: dict[str, int], side: dict[str, int]) -> list[dict]:
+        try:
+            return lessons_for(main, side, self.ctx.facts, self.ctx.power, ctx=self.ctx)
+        except Exception:  # noqa: BLE001 - coaching is optional
+            return []
 
     def card_info(self, names: list[str]) -> dict[str, dict]:
         out = {}

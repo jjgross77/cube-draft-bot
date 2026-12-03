@@ -34,7 +34,8 @@ PKG = config.ROOT / "cubebot"
 PY_FILES = [
     "__init__.py", "config.py", "cards.py", "deckfeatures.py", "lanes.py",
     "evaluators/__init__.py", "evaluators/context.py", "evaluators/outcome.py",
-    "review/__init__.py", "review/core.py", "review/trees.py", "review/draft.py", "review/draftlog.py",
+    "evaluators/builder.py", "evaluators/cohesion.py", "evaluators/support.py",
+    "review/__init__.py", "review/core.py", "review/lessons.py", "review/trees.py", "review/draft.py", "review/draftlog.py",
     "review/arenalog.py", "review/pickmodel.py",
     "resources/__init__.py", "resources/card_aliases.json",
 ]
