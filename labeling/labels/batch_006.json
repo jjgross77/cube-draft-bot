@@ -1,6 +1,6 @@
 {
  "batch": "batch_006",
- "saved": "2026-12-03T04:02:39+00:00",
+ "saved": "2026-12-03T04:06:28+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -101,6 +101,17 @@
    },
    "timestamp": "2026-12-03T04:02:38.939Z",
    "ms": 107820
+  },
+  {
+   "id": "batch_006-010",
+   "choice": "A",
+   "reason": "I prefer A. Much better curve and clearer gameplan. Both decks can't make great use of retrofitter foundary. Urza is light on artifact support in both but especially in B, and kappa cannoneer is similarly not well supported. There are too many mediocre 3-drops in B which don't fit the plan and don't have synergy (oculus, infiltrator, true-name).",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T04:06:28.651Z",
+   "ms": 229712
   }
  ]
 }
