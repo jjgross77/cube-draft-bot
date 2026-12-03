@@ -1,6 +1,6 @@
 {
  "batch": "batch_006",
- "saved": "2026-12-03T02:53:47+00:00",
+ "saved": "2026-12-03T02:59:26+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -35,6 +35,17 @@
    },
    "timestamp": "2026-12-03T02:53:47.191Z",
    "ms": 398328
+  },
+  {
+   "id": "batch_006-004",
+   "choice": "A",
+   "reason": "Both decks have build issues but I think I like the green direction better and I'm going with A. \n\nIn A, I'd consider running field of the deadfor synergy with primeval titan. Crop rotation will underperform without cradle/academy, the titania synergy isn't enough. Legion extruder is bad. Nissa who shakes the world is underwhelming with a lower forest count. I don't like having to stretch the mana base for goldspan at RR, but both comet and M&B are strong enough to build around. Probably better build leaning more heavily into green with splashes so you can even run rofellos and utopia sprawl and get max benefit out of nissa who shakes the world.\n\nB is especially poorly built. The mana base doesn't support running out kytheon or birds as 1-drops. Jitte would probably overperform here. I'd treat it as a red-oriented midsrange deck with a double splash. Chariot is not worth splashing because there are already so many good 4-drops.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T02:59:26.539Z",
+   "ms": 339348
   }
  ]
 }
