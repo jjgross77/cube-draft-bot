@@ -1,6 +1,6 @@
 {
  "batch": "batch_006",
- "saved": "2026-12-03T04:12:54+00:00",
+ "saved": "2026-12-03T04:17:09+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -134,6 +134,17 @@
    },
    "timestamp": "2026-12-03T04:12:54.582Z",
    "ms": 244119
+  },
+  {
+   "id": "batch_006-013",
+   "choice": "close",
+   "reason": "Both poorly built decks. Tinker definitely wants to go with portal to phyrexia, that should go in. I don't see the value of the draw 7s and time warp in either deck, there isn't enough mana generation. Flash has no targets and does nothing in both decks and definitely needs to be cut. Sowing mycospawn has no valuable targets. Retrofitter is slow in both decks. Candelabra does nothing. Urza's saga definitely needs to be run with enough artifacts and at least 2-3 fetchable targets. \n\nI think I go with B because bomba+gut works quite well as an engine to win games and synergize with the artifacts package (especially coveted jewel). But B is also lacking fixing. This is really close. I wouldn't want to play either deck at all.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T04:17:08.969Z",
+   "ms": 254387
   }
  ]
 }
