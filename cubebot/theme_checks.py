@@ -20,6 +20,7 @@ Checks:
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -32,12 +33,17 @@ DRAW7 = {"Wheel of Fortune", "Timetwister", "Echo of Eons", "Windfall", "Time Sp
 ROLES = Path(__file__).resolve().parent / "resources" / "card_roles.json"
 
 
-def _reanimation_sets() -> tuple[set[str], set[str]]:
+def _reanimation_sets() -> tuple[frozenset[str], frozenset[str]]:
+    return _reanimation_sets_cached()
+
+
+@lru_cache(maxsize=1)
+def _reanimation_sets_cached() -> tuple[frozenset[str], frozenset[str]]:
     roles = json.loads(ROLES.read_text(encoding="utf-8"))["lanes"]["8"]["roles"]
     spells = {n for n, r in roles.items() if r["role"] == "enabler" and "reanimat" in r["why"].lower()
               or n in ("Recurring Nightmare", "Animate Dead", "Necromancy", "Reanimate", "Exhume")}
     targets = {n for n, r in roles.items() if r["role"] == "payoff"}
-    return spells, targets
+    return frozenset(spells), frozenset(targets)
 
 
 def checks(deck: dict[str, int], facts: dict[str, dfx.CardFacts], rean=None) -> dict[str, float]:

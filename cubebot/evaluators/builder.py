@@ -15,6 +15,7 @@ the builder then applies the phase 3b deck requirements:
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import dataclass
 from itertools import combinations
 from typing import Callable
@@ -29,6 +30,9 @@ BASIC_FOR = {"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain", "G": "
 CONTROL_LANES = {4, 7, 11}
 MAX_SHORTFALL = 0.10
 SPLASH_MIN_SOURCES = 4
+UNSUPPORTED_COST = 1.0   # value lost per card the final deck can't support (support rules, cheats)
+MONO_FETCH_DISCOUNT = 1.0
+PARTIAL_COST = 0.5       # half that for partial support (LED with draw-sevens but no storm finisher)
 
 
 @dataclass
@@ -129,9 +133,21 @@ def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext
     if len(chosen) < spells_n - 3:  # too thin for this color set
         return None
     notes: list[str] = []
-    chosen = _enforce_roles(chosen, [n for n in on if n not in chosen], values, ctx, notes)
+    traps = midrange_traps(chosen, ctx, on)
+    if traps:  # ramp / combo deck: value creatures at 4-5 mana lose MIDRANGE_PENALTY, then rank again
+        values = {**values, **{n: values.get(n, 0.0) - MIDRANGE_PENALTY for n in traps}}
+        ranked = sorted(on, key=lambda n: -values.get(n, 0))
+        chosen = ranked[: spells_n - len(splash_cards)] + splash_cards
+        gone = [n for n in traps if n not in chosen]
+        if gone:
+            notes.append("midrange trap: " + ", ".join(gone) + " out")
+    # cheats don't cast their targets, so a target may be any color (Atraxa under Natural Order in a UG deck)
+    offcolor = [n for n in spells_pool if n not in on and n not in splash_cards]
+    chosen = _enforce_roles(chosen, [n for n in on if n not in chosen], values, ctx, notes, offcolor)
+    chosen = _best_targets(chosen, [n for n in ranked if n not in chosen] + offcolor, values, ctx, notes)
     chosen = _fix_support(chosen, [n for n in ranked if n not in chosen], values, ctx, lands_pool, notes)
     chosen = _trim_top_end(chosen, [n for n in ranked if n not in chosen], values, ctx, notes)
+    chosen = _fill_curve_holes(chosen, [n for n in ranked if n not in chosen], values, ctx, lands_pool, notes)
     # spell // land cards and landcyclers fill part of a land slot: play that many fewer lands and more spells
     mdfc_slots = int(round(sum(facts[n].land_share for n in chosen)))
     if mdfc_slots:
@@ -153,9 +169,12 @@ def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext
     spell_facts = [facts[n] for n in chosen]
     n_lands = n_target + max(0, spells_n + mdfc_slots + extra - len(chosen)) - mdfc_slots
     useful, utility = [], []
+    hard_colors = {c for n in chosen for c in needs(facts[n])[0]}
     for n in lands_pool:
         src = dfx.mana_sources(facts[n], deck_colors)
         k = len([c for c in src if c in deck_colors])
+        if k == 2 and enters_tapped(facts[n]) and not {c for c in src if c in deck_colors} <= hard_colors:
+            continue  # Meticulous Archive when blue is only a hybrid cost: a tapped land for a color nothing needs
         util = dfx.land_utility(facts[n], deck_colors)
         if k >= 2 or (k == 1 and (util or set(facts[n].produces) <= set(deck_colors))):
             useful.append((k, values.get(n, 0.0), n))
@@ -165,7 +184,10 @@ def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext
     useful.sort(reverse=True)
     # three-color decks take more duals over basics (Jonathan, batch_006: two Verges left in the sideboard)
     duals_max = 10 if len(deck_colors) >= 3 else 8
-    nonbasics = [n for k, v, n in useful if k >= 2][:duals_max] + [n for k, v, n in useful if k == 1][:2]
+    # one-color lands: a fetch that finds only one deck color is about a basic (batch_007: "Otawara should definitely
+    # be played" over an Arid Mesa that finds only Plains), so it ranks MONO_FETCH_DISCOUNT lower
+    mono = sorted((t for t in useful if t[0] == 1), key=lambda t: -(t[1] - MONO_FETCH_DISCOUNT * bool(facts[t[2]].fetches)))
+    nonbasics = [n for k, v, n in useful if k >= 2][:duals_max] + [n for k, v, n in mono][:2]
     nonbasics = nonbasics[:n_lands]
 
     def lands_for(nb: list[str]) -> tuple[dict[str, int], float]:
@@ -207,14 +229,33 @@ def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext
     # support against the lands actually played (a Field of the Dead left in the sideboard is no Crop Rotation target)
     from cubebot.evaluators import support
 
-    for n in support.unsupported(b.maindeck(), facts, getattr(ctx, "power", None)):
-        if n in chosen:
-            playable = sorted((m for m in spells_pool if castable_in(facts[m], set(deck_colors))), key=lambda m: -values.get(m, 0))
-            alt = [m for m in _bench(playable, chosen, facts, nonbasics, _top_cap(chosen, ctx))
-                   if facts[m].land_share == facts[n].land_share and support.rule_for(facts[m]) is None]
-            if alt:
-                chosen[chosen.index(n)] = alt[0]
-                notes.append(f"support: {support.describe(n, facts)}, swapped for {alt[0]}")
+    for _pass in range(2):  # a cut can leave another card unsupported (Timetwister out, then LED)
+        for n in support.unsupported(Built(deck_colors, chosen, nonbasics, basics, 0.0, 0.0, 0, []).maindeck(),
+                                     facts, getattr(ctx, "power", None)):
+            if n in chosen:
+                playable = sorted((m for m in spells_pool if castable_in(facts[m], set(deck_colors))), key=lambda m: -values.get(m, 0))
+                alt = [m for m in _bench(playable, chosen, facts, nonbasics, _top_cap(chosen, ctx))
+                       if facts[m].land_share == facts[n].land_share and support.rule_for(facts[m]) is None]
+                alt = alt or [m for m in _bench(playable, chosen, facts, nonbasics, _top_cap(chosen, ctx))
+                              if facts[m].land_share == facts[n].land_share]
+                if alt:
+                    chosen[chosen.index(n)] = alt[0]
+                    notes.append(f"support: {support.describe(n, facts)}, swapped for {alt[0]}")
+                elif n_lands < 17 and not facts[n].land_share:
+                    # nothing to swap in: one more land beats a blank (batch_007: "Otawara should definitely be played")
+                    spare = sorted((m for m in lands_pool if m not in nonbasics
+                                    and set(dfx.mana_sources(facts[m], deck_colors)) & set(deck_colors)),
+                                   key=lambda m: -values.get(m, 0.0))
+                    chosen.remove(n)
+                    if spare:
+                        nonbasics.append(spare[0])
+                    else:
+                        c = max(deck_colors or "C", key=lambda c: sum(c in facts[m].pips for m in chosen)) if deck_colors else None
+                        bn = BASIC_FOR.get(c, "Wastes")
+                        basics[bn] = basics.get(bn, 0) + 1
+                    n_lands += 1
+                    notes.append(f"support: {support.describe(n, facts)}, cut for a land ({spare[0] if spare else bn})")
+    b = Built(deck_colors, chosen, nonbasics, basics, 0.0, 0.0, 0, notes)
     rep = dfx.mana_report(b.maindeck(), facts)
     if splash and rep.sources.get(splash, 0.0) < SPLASH_MIN_SOURCES:
         return None
@@ -234,6 +275,14 @@ def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext
                 return rebuilt
     b.shortfall = rep.shortfall
     b.value = float(sum(values.get(n, 0.0) for n in chosen) + 0.3 * sum(values.get(n, 0.0) for n in nonbasics))
+    # cards left in without their support (a thin color pair with no alternatives) count as bench cards, so the
+    # color choice prefers a coherent deck (batch_007: a WU build kept Narset, Upheaval, Kappa and Hearse unsupported)
+    from cubebot.evaluators import cohesion
+
+    left = support.unsupported(b.maindeck(), facts, getattr(ctx, "power", None))
+    left += cohesion.unsupported_cheats(Counter(chosen), facts)
+    b.value -= UNSUPPORTED_COST * len([n for n in left if n in chosen])
+    b.value -= PARTIAL_COST * len([n for n in support.partially_supported(b.maindeck(), facts) if n in chosen])
     b.main_lane = _main_lane(chosen, ctx)
     return b
 
@@ -310,19 +359,33 @@ def _fix_support(chosen: list[str], bench: list[str], values: dict[str, float], 
 
     chosen = list(chosen)
     bench = sorted(bench, key=lambda n: -values.get(n, 0.0))
-    for _ in range(4):
+    for _ in range(8):
         deck = Counter(chosen + list(lands_pool))
         bad = [n for n in support.unsupported(deck, ctx.facts, getattr(ctx, "power", None)) if n in chosen]
         if not bad:
             break
         worst = min(bad, key=lambda n: values.get(n, 0.0))
-        add = next((n for n in bench if n in ctx.facts and support.rule_for(ctx.facts[n]) is None
-                    and n not in cohesion.CHEATS), None)
+        rest = Counter([m for m in chosen if m != worst] + list(lands_pool))
+        add = next((n for n in bench if n in ctx.facts and n not in cohesion.CHEATS
+                    and not support.needs_help(n, rest + Counter([n]), ctx.facts, getattr(ctx, "power", None))), None)
         if add is None:
             break
         chosen[chosen.index(worst)] = add
         bench.remove(add)
         notes.append(f"support: {support.describe(worst, ctx.facts)}, swapped for {add}")
+    return chosen
+    # partial support (a marginal playable): swap for the best bench card worth at least its value minus PARTIAL_COST
+    deck = Counter(chosen + list(lands_pool))
+    for n in support.partially_supported(deck, ctx.facts, getattr(ctx, "power", None)):
+        if n not in chosen:
+            continue
+        rest = Counter([m for m in chosen if m != n] + list(lands_pool))
+        add = next((m for m in bench if m in ctx.facts and m not in cohesion.CHEATS and m not in chosen
+                    and not support.needs_help(m, rest + Counter([m]), ctx.facts, getattr(ctx, "power", None))), None)
+        if add is not None and values.get(add, 0.0) >= values.get(n, 0.0) - PARTIAL_COST:
+            chosen[chosen.index(n)] = add
+            bench.remove(add)
+            notes.append(f"support: {n} only partly supported, swapped for {add}")
     return chosen
 
 
@@ -381,6 +444,144 @@ def _trim_top_end(chosen: list[str], bench: list[str], values: dict[str, float],
         cheap.pop(0)
         notes.append(f"curve: {cls} top end over {cap:g}, swapped {drop} for {add}")
     return chosen
+
+
+# ---------------------------------------------------------------- batch_007 deckbuilding rules (Jonathan's notes)
+
+# Midrange trap: "neither deck loves running questing beast, which is a midrange trap card in a ramp/combo deck
+# like this (same for ulvenwald oddity)". In ramp and combo decks, 4-5 mana creatures that neither make mana nor
+# get cheated in lose this much value, so interaction or a cheaper card takes their slot when it's about as good.
+MIDRANGE_PENALTY = 0.3
+RAMP_COMBO_LANES = ("ramp", "tutor", "card-advantage / recursion")
+_RAMPY = re.compile(r"\bland\b|search your library|add \{", re.I)
+
+
+def ramp_or_combo(chosen: list[str], ctx: CardContext) -> bool:
+    """Main lane ramp, tutor/ritual or storm-style recursion, or a cheat that isn't reanimation (Natural Order, Sneak
+    Attack, Flash, Show and Tell...)."""
+    from cubebot.evaluators import cohesion
+
+    lane = _main_lane(chosen, ctx)
+    if lane and ctx.lane_names[lane - 1].lower().startswith(RAMP_COMBO_LANES):
+        return True
+    return any(cohesion.CHEATS.get(n) not in (None, "grave") for n in chosen)
+
+
+def midrange_traps(chosen: list[str], ctx: CardContext, candidates: list[str]) -> list[str]:
+    """Candidates that are midrange traps for this deck (none unless it is a ramp or combo deck)."""
+    from cubebot.evaluators import cohesion
+
+    if not ramp_or_combo(chosen, ctx):
+        return []
+    kinds = {cohesion.CHEATS[c] for c in chosen if c in cohesion.CHEATS}
+    out = []
+    for n in candidates:
+        f = ctx.facts.get(n)
+        if f is None or f.is_land or "Creature" not in f.types or not 4 <= f.cmc <= 5 or n in cohesion.CHEATS:
+            continue
+        if f.produces or _RAMPY.search(f.text or "") or any(cohesion.is_cheat_target(k, f) for k in kinds):
+            continue
+        out.append(n)
+    return out
+
+
+def _best_targets(chosen: list[str], pool: list[str], values: dict[str, float], ctx: CardContext,
+                  notes: list[str]) -> list[str]:
+    """Play the best target for the deck's cheats: a pool card (any color) that beats the deck's best target for a
+    cheat by cohesion.BEST_TARGET_MARGIN comes in for the weakest card that no cheat needs (batch_007: Atraxa for
+    Natural Order and Flash left in the sideboard behind Worldspine Wurm and Primeval Titan)."""
+    from collections import Counter
+
+    from cubebot.evaluators import cohesion
+
+    chosen = list(chosen)
+    rean_spells, _ = _reanimation_spell_set()
+    for _ in range(2):
+        kinds = {cohesion.CHEATS[c] for c in chosen if c in cohesion.CHEATS}
+        if cohesion.reanimation(Counter(chosen), ctx.facts)["spells"]:
+            kinds.add("grave")
+        swap = None
+        for kind in sorted(kinds):
+            have = [n for n in chosen if cohesion.is_cheat_target(kind, ctx.facts.get(n))]
+            if not have:
+                continue  # _fix_cheats already handled cheats with no target at all
+            cands = sorted((n for n in pool if n not in chosen and cohesion.is_cheat_target(kind, ctx.facts.get(n))),
+                           key=lambda n: -values.get(n, 0.0))
+            if cands and values.get(cands[0], 0.0) > max(values.get(n, 0.0) for n in have) + cohesion.BEST_TARGET_MARGIN:
+                swap = cands[0]
+                break
+        if swap is None:
+            break
+
+        def droppable(n: str) -> bool:
+            if n in cohesion.CHEATS or n in rean_spells or ctx.facts[n].land_share:
+                return False
+            rest = [m for m in chosen if m != n] + [swap]
+            return not cohesion.unsupported_cheats(Counter(rest), ctx.facts) and not (
+                cohesion.reanimation_unsupported(cohesion.reanimation(Counter(rest), ctx.facts)))
+
+        drop = min((n for n in chosen if n in ctx.facts and droppable(n)), key=lambda n: values.get(n, 0.0), default=None)
+        if drop is None:
+            break
+        chosen[chosen.index(drop)] = swap
+        notes.append(f"best target: {swap} for {drop}")
+    return chosen
+
+
+# Curve holes (batch_007: "the curve is bad with nothing at 3 or 4", "B is really missing 3-drops"): a deck with no
+# 3-drop (no 4-drop, outside aggro) takes the best castable card for that slot when it is within HOLE_SLACK of the
+# weakest card it replaces.
+HOLE_SLACK = 0.6
+
+
+def _slot_count(chosen: list[str], facts, slot: int) -> float:
+    return sum(dfx.slot_weights(facts[n]).get(slot, 0.0) for n in chosen
+               if n in facts and not facts[n].is_land and not facts[n].mdfc_land)
+
+
+def _fill_curve_holes(chosen: list[str], bench: list[str], values: dict[str, float], ctx: CardContext,
+                      lands_pool: list[str], notes: list[str]) -> list[str]:
+    from collections import Counter
+
+    from cubebot.evaluators import cohesion, support
+
+    facts = ctx.facts
+    chosen = list(chosen)
+    cls = _deck_class(chosen, ctx)
+    for slot in (3, 4):
+        if slot == 4 and cls == "aggro":
+            continue
+        if _slot_count(chosen, facts, slot) >= 0.5:
+            continue
+        deck = Counter(chosen + list(lands_pool))
+        cands = [n for n in bench if n in facts and not facts[n].is_land and dfx.slot_weights(facts[n]).get(slot, 0.0) >= 0.5
+                 and n not in cohesion.CHEATS and not support.needs_help(n, deck + Counter([n]), facts, getattr(ctx, "power", None))]
+        if not cands:
+            continue
+        add = max(cands, key=lambda n: values.get(n, 0.0))
+
+        def droppable(n: str) -> bool:
+            f = facts[n]
+            if n in cohesion.CHEATS or f.land_share or n in cohesion.cheated(Counter(chosen), facts):
+                return False
+            w = dfx.slot_weights(f)
+            return not any(w.get(s, 0.0) >= 0.5 and _slot_count(chosen, facts, s) < 1.5 for s in (3, 4))
+
+        drop = min((n for n in chosen if n in facts and droppable(n)), key=lambda n: values.get(n, 0.0), default=None)
+        if drop is None or values.get(add, 0.0) < values.get(drop, 0.0) - HOLE_SLACK:
+            continue
+        chosen[chosen.index(drop)] = add
+        notes.append(f"curve: no {slot}-drop, {add} for {drop}")
+    return chosen
+
+
+_TAPPED = re.compile(r"enters (?:the battlefield )?tapped", re.I)
+_UNTAPPED_IF = re.compile(r"tapped unless|unless you|if you don't", re.I)
+
+
+def enters_tapped(f) -> bool:
+    t = f.text or ""
+    return bool(_TAPPED.search(t)) and not _UNTAPPED_IF.search(t)
 
 
 def _bench(ranked: list[str], chosen: list[str], facts, lands_pool=(), top_cap: float | None = None) -> list[str]:
@@ -471,7 +672,7 @@ def _main_lane(cards: list[str], ctx: CardContext) -> int:
 
 
 def _enforce_roles(chosen: list[str], bench: list[str], values: dict[str, float], ctx: CardContext,
-                   notes: list[str]) -> list[str]:
+                   notes: list[str], offcolor: list[str] = ()) -> list[str]:
     facts = ctx.facts
     chosen = list(chosen)
     bench = sorted(bench, key=lambda n: -values.get(n, 0))
@@ -511,7 +712,7 @@ def _enforce_roles(chosen: list[str], bench: list[str], values: dict[str, float]
             chosen[chosen.index(drop)] = add
             bench.remove(add)
             notes.append(f"control: swapped {drop} for finisher {add}")
-    return _fix_cheats(chosen, bench, values, ctx, notes)
+    return _fix_cheats(chosen, bench, values, ctx, notes, offcolor)
 
 
 def _complete_packages(chosen: list[str], bench: list[str], values: dict[str, float], ctx: CardContext,
@@ -561,9 +762,10 @@ def _complete_packages(chosen: list[str], bench: list[str], values: dict[str, fl
 
 
 def _fix_cheats(chosen: list[str], bench: list[str], values: dict[str, float], ctx: CardContext,
-                notes: list[str]) -> list[str]:
+                notes: list[str], offcolor: list[str] = ()) -> list[str]:
     """Any deck: a cheat enabler (Show and Tell, Tinker, Channel, Entomb, Natural Order...) with nothing to
-    cheat in gets the best bench target in place of the weakest other card, or is cut for the best bench card."""
+    cheat in gets the best bench target in place of the weakest other card, or is cut for the best bench card.
+    Targets may come from ``offcolor`` (cards the deck can't cast but its cheats can put into play)."""
     from collections import Counter
 
     from cubebot.evaluators import cohesion
@@ -579,7 +781,9 @@ def _fix_cheats(chosen: list[str], bench: list[str], values: dict[str, float], c
             break
         cheat = bad[0]
         kind = cohesion.CHEATS[cheat]
-        add = next((n for n in bench if cohesion.is_cheat_target(kind, ctx.facts.get(n))), None)
+        targets = sorted([n for n in bench + [m for m in offcolor if m not in chosen]
+                          if cohesion.is_cheat_target(kind, ctx.facts.get(n))], key=lambda n: -values.get(n, 0.0))
+        add = targets[0] if targets else None
         drop = None
         if add is not None:
             drop = min((n for n in chosen if n not in cohesion.CHEATS and not supports_a_cheat(n)),
@@ -595,7 +799,8 @@ def _fix_cheats(chosen: list[str], bench: list[str], values: dict[str, float], c
             drop = cheat
             notes.append(f"{cheat}: no target in the pool, cut for {add}")
         chosen[chosen.index(drop)] = add
-        bench.remove(add)
+        if add in bench:
+            bench.remove(add)
     return chosen
 
 

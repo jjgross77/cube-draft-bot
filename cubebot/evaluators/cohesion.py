@@ -15,6 +15,7 @@ decks ~3 pts of game win rate and concentration (top2_share) helps them; neither
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 
 import numpy as np
@@ -77,7 +78,7 @@ def reanimation(deck: dict[str, int], facts) -> dict:
 
     spells, payoffs = _reanimation_sets()
     n_sp = sum(k for n, k in deck.items() if n in spells and n in facts and "Creature" not in facts[n].types)
-    n_tg = sum(k for n, k in deck.items() if n in facts and "Creature" in facts[n].types
+    n_tg = sum(k for n, k in deck.items() if n in facts and "Creature" in facts[n].types and not shuffles_away(facts[n])
                and (n in payoffs or facts[n].cmc >= 6 or (facts[n].power or 0) >= 6))
     return {"spells": n_sp, "targets": n_tg}
 
@@ -95,7 +96,23 @@ CHEATS = {
     "Elvish Piper": "big_creature", "Quicksilver Amulet": "big_creature", "Lurking Predators": "big_creature",
     "Natural Order": "green_creature", "Tinker": "artifact", "Kuldotha Forgemaster": "artifact",
     "Channel": "colorless", "Entomb": "grave", "Buried Alive": "grave",
+    "Flash": "flash",   # batch_007: Flash with no targets; Atraxa / Archon / Griselbrand, or a Worldspine (dies trigger)
 }
+
+# Eldrazi that shuffle back when they hit a graveyard (Emrakul, the Aeons Torn; Ulamog, the Infinite Gyre):
+# no reanimation or Entomb target, and Flash just loses them (batch_007: "Necromancy does not work with Emrakul").
+_SHUFFLE_RE = re.compile(r"(?:is|would be) put into a graveyard from anywhere,? [^.]*shuffle", re.I)
+_DIES_RE = re.compile(r"\bwhen [^.]* dies\b", re.I)
+
+
+def shuffles_away(f) -> bool:
+    return f is not None and bool(_SHUFFLE_RE.search(f.text or ""))
+
+
+# Best target (batch_007: "both decks very obviously need to be running Atraxa" for Natural Order and Flash): a cheat
+# doesn't care about the target's colors, so the builder looks for targets in the whole pool and plays the best one
+# when it beats the deck's best current target by this much (builder._best_targets).
+BEST_TARGET_MARGIN = 0.3
 
 
 def is_cheat_target(kind: str, f) -> bool:
@@ -104,6 +121,8 @@ def is_cheat_target(kind: str, f) -> bool:
         return kind == "colorless" and x_colorless  # Channel into Walking Ballista / Stonecoil
     big = f.cmc >= 6 or (f.power or 0) >= 6
     creature = "Creature" in f.types
+    if kind == "flash":  # put in from hand and (usually) sacrificed: needs an enters or dies payoff, not a cast trigger
+        return big and creature and (not shuffles_away(f) or bool(_DIES_RE.search(f.text or "")))
     if kind == "big":
         return big and any(t in f.types for t in ("Creature", "Planeswalker", "Artifact", "Enchantment"))
     if kind == "big_creature":
@@ -115,8 +134,17 @@ def is_cheat_target(kind: str, f) -> bool:
     if kind == "colorless":
         return not f.pips and f.cmc >= 6
     if kind == "grave":
-        return creature and big
+        return creature and big and not shuffles_away(f)
     return False
+
+
+def cheated(deck: dict[str, int], facts) -> set[str]:
+    """Cards the deck can put into play without casting them: targets of its cheats (Show and Tell, Natural Order,
+    Flash, Tinker...) and, with a pure reanimation spell, its reanimation targets."""
+    kinds = {CHEATS[n] for n in deck if n in CHEATS}
+    if reanimation(deck, facts)["spells"]:
+        kinds.add("grave")
+    return {n for n in deck if n not in CHEATS and any(is_cheat_target(k, facts.get(n)) for k in kinds)}
 
 
 def unsupported_cheats(deck: dict[str, int], facts) -> list[str]:
