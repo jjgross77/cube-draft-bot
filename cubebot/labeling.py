@@ -64,13 +64,15 @@ _ORACLE_INFO: dict[str, dict] | None = None
 
 
 def card_info_from_oracle(card: dict) -> dict:
-    """{type, cmc, color} for a Scryfall card object, shaped like Cube Cobra's carddict entries."""
+    """{type, cmc, color, cost} for a Scryfall card object, shaped like Cube Cobra's carddict entries (plus the
+    front face's mana cost, which places X spells on the curve)."""
     faces = card.get("card_faces") or [card]
     colors = card.get("colors") if card.get("colors") is not None else faces[0].get("colors") or []
     tl = card.get("type_line") or faces[0].get("type_line", "")
     color = ("Multicolored" if len(colors) > 1 else _COLOR_NAME[colors[0]] if colors
              else "Lands" if "Land" in tl.split(" // ")[0] else "Colorless")
-    return {"type": tl, "cmc": card.get("cmc", 0) or 0, "color": color}
+    cost = faces[0].get("mana_cost") or card.get("mana_cost") or ""
+    return {"type": tl, "cmc": card.get("cmc", 0) or 0, "color": color, "cost": cost}
 
 
 def oracle_info(name: str) -> dict | None:
@@ -111,25 +113,41 @@ def main_type(type_line: str) -> str:
     return "Other"
 
 
-def decklist(maindeck: dict[str, int], info: dict[str, dict], sideboard: dict[str, int] | None = None) -> dict:
+def decklist(maindeck: dict[str, int], info: dict[str, dict], sideboard: dict[str, int] | None = None,
+             facts: dict | None = None) -> dict:
     """Display-ready deck: nonbasic cards sorted by type, cmc, color, name; basics summarized.
 
     ``sideboard`` (the rest of the pool, basics dropped) is shown collapsed under the deck when given."""
-    out = _cards(maindeck, info)
+    out = _cards(maindeck, info, facts)
     if sideboard:
-        sb = _cards({k: v for k, v in sideboard.items() if k not in BASICS and v > 0}, info)
+        sb = _cards({k: v for k, v in sideboard.items() if k not in BASICS and v > 0}, info, facts)
         out["sideboard"] = sb["cards"]
     return out
 
 
-def _cards(maindeck: dict[str, int], info: dict[str, dict]) -> dict:
+def x_slot(name: str, type_line: str, cmc: float, facts: dict | None = None) -> float:
+    """The curve slot an X spell is shown at: its main (highest-weight) slot from ``deckfeatures.x_weights``,
+    using card facts when given, else the oracle mana cost. Other cards keep their mana value."""
+    from cubebot import deckfeatures as dfx
+
+    f = (facts or {}).get(name)
+    if f is None:
+        cost = (oracle_info(name) or {}).get("cost") or ""
+        if "{X}" not in cost:
+            return cmc
+        f = dfx.CardFacts(name, [t for t in type_line.split(" // ")[0].split() if t[:1].isupper() and t != "—"], cmc, cost=cost)
+    w = dfx.x_weights(f)
+    return max(w, key=lambda k: (w[k], -k)) if w else cmc
+
+
+def _cards(maindeck: dict[str, int], info: dict[str, dict], facts: dict | None = None) -> dict:
     cards, basics = [], {}
     for name, n in maindeck.items():
         if name in BASICS:
             basics[name] = n
             continue
         i = info.get(name) or info.get(name.split(" // ")[0]) or oracle_info(name) or {}
-        cmc = i.get("cmc", 0) or 0
+        cmc = x_slot(name, i.get("type", ""), i.get("cmc", 0) or 0, facts)
         cards.append({
             "name": name, "count": n, "type": main_type(i.get("type", "")),
             "cmc": int(cmc) if float(cmc).is_integer() else cmc,

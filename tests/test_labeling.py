@@ -285,10 +285,28 @@ def test_oracle_info_shapes_like_carddict():
 
     c = {"name": "Bonecrusher Giant // Stomp", "cmc": 3, "type_line": "Creature — Giant // Instant — Adventure",
          "card_faces": [{"colors": ["R"], "type_line": "Creature — Giant"}, {"colors": ["R"]}]}
-    assert labeling.card_info_from_oracle(c) == {"type": "Creature — Giant // Instant — Adventure", "cmc": 3, "color": "Red"}
+    assert labeling.card_info_from_oracle(c) == {"type": "Creature — Giant // Instant — Adventure", "cmc": 3, "color": "Red", "cost": ""}
     labeling._ORACLE_INFO = {"New Card": {"type": "Creature — Elf", "cmc": 2, "color": "Green"}}
     try:
         out = labeling.decklist({"New Card": 1, "Forest": 16}, {})
         assert out["cards"][0]["cmc"] == 2 and out["cards"][0]["type"] == "Creature"
     finally:
         labeling._ORACLE_INFO = None
+
+
+def test_x_spells_show_at_main_slot():
+    from cubebot import deckfeatures as dfx
+    from cubebot import labeling as L
+
+    facts = {"Pest Infestation": dfx.CardFacts("Pest Infestation", ["Sorcery"], 1, {"G": 1}, cost="{X}{X}{G}"),
+             "Walking Ballista": dfx.CardFacts("Walking Ballista", ["Artifact", "Creature"], 0, cost="{X}{X}"),
+             "Mawloc": dfx.CardFacts("Mawloc", ["Creature"], 2, {"R": 1, "G": 1}, cost="{X}{R}{G}"),
+             "Lightning Bolt": dfx.CardFacts("Lightning Bolt", ["Instant"], 1, {"R": 1}, cost="{R}")}
+    info = {n: {"type": "/".join(f.types), "cmc": f.cmc, "color": "Green"} for n, f in facts.items()}
+    cards = {c["name"]: c["cmc"] for c in L.decklist({n: 1 for n in facts}, info, facts=facts)["cards"]}
+    assert cards["Pest Infestation"] == 7   # X=3 is its most common cast (X 2-4)
+    assert cards["Walking Ballista"] == 4
+    assert cards["Mawloc"] == 2             # X=0 is a real play
+    assert cards["Lightning Bolt"] == 1
+    # no facts: the oracle cost is used when the oracle file is there; otherwise the mana value stays
+    assert L.x_slot("Lightning Bolt", "Instant", 1) == 1
