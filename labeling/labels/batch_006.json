@@ -1,6 +1,6 @@
 {
  "batch": "batch_006",
- "saved": "2026-12-03T04:00:51+00:00",
+ "saved": "2026-12-03T04:02:39+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -90,6 +90,17 @@
    },
    "timestamp": "2026-12-03T04:00:51.118Z",
    "ms": 289570
+  },
+  {
+   "id": "batch_006-009",
+   "choice": "B",
+   "reason": "OK this looks like the synergy cube which I'm less familiar with for a quick review. That said, I immediately grasp the discard synergy gameplan in B, and A seems like it doesn't have a great way to win and has some cards out of place. I pick B.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T04:02:38.939Z",
+   "ms": 107820
   }
  ]
 }
