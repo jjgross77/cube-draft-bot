@@ -115,15 +115,13 @@ class Judge:
         }
 
     def drops(self, deck: dict[str, int]) -> dict:
-        """Proactive 1/2/3-drops (creatures and planeswalkers, X costs excluded) and cheap other spells.
+        """Proactive 1/2/3-drops (creatures and planeswalkers; X costs by their usual X, dfx.x_weights) and cheap other spells.
         Swords or Portable Hole cost one but are held for later; mana rocks and Moxen aren't plays."""
         p = Counter()
         cheap = 0
         for n, k in deck.items():
             f = self.ctx.facts.get(n)
             if f is None or f.is_land or f.mdfc_land:
-                continue
-            if "{X}" in (getattr(f, "cost", "") or ""):
                 continue
             # multi-slot cards (Bonecrusher Giant, warp creatures, split cards) fill each slot in part
             w = dfx.slot_weights(f)

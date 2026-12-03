@@ -235,10 +235,47 @@ CURVE_MODE_OVERRIDES: dict[str, float] = {
 }
 
 
+# X spells (Jonathan): never cast for X=0; how big X usually is depends on the card. Pest Infestation wants a
+# big X, while Walking Ballista or a scaling creature is fine small. Values: X -> share of casts.
+X_DEFAULT_SCALING = {1: 0.25, 2: 0.3, 3: 0.25, 4: 0.2}   # one X on a permanent: flexible
+X_DEFAULT_SPELL = {1: 0.15, 2: 0.3, 3: 0.3, 4: 0.25}     # one X on an instant/sorcery (Fireball, Mind Spring)
+X_DEFAULT_DOUBLE = {2: 0.3, 3: 0.4, 4: 0.3}              # XX costs (Pest Infestation, Hangarback-style excepted)
+X_OVERRIDES: dict[str, dict[int, float]] = {
+    "Pest Infestation": {2: 0.25, 3: 0.4, 4: 0.35},
+    "Walking Ballista": {1: 0.3, 2: 0.35, 3: 0.2, 4: 0.15},
+    "Hangarback Walker": {1: 0.45, 2: 0.4, 3: 0.15},
+    "Stonecoil Serpent": {1: 0.2, 2: 0.35, 3: 0.3, 4: 0.15},
+    "Hydroid Krasis": {2: 0.15, 3: 0.3, 4: 0.3, 5: 0.25},   # X=1 draws nothing
+    "Mawloc": {0: 0.3, 1: 0.25, 2: 0.25, 3: 0.2},            # X=0 is a real play (Jonathan)
+}
+
+
+def x_weights(f: "CardFacts") -> dict[int, float]:
+    """Curve slots of an X spell: printed mana value plus (number of X) * X for its usual values of X."""
+    cost = getattr(f, "cost", "") or ""
+    nx = cost.count("{X}")
+    if not nx or f.is_land:
+        return {}
+    xs = X_OVERRIDES.get(f.name)
+    if xs is None:
+        perm = any(t in f.types for t in ("Creature", "Artifact", "Planeswalker", "Enchantment"))
+        xs = X_DEFAULT_DOUBLE if nx >= 2 else X_DEFAULT_SCALING if perm else X_DEFAULT_SPELL
+    if not xs:
+        return {}
+    base = cost_cmc(cost)
+    out: dict[int, float] = {}
+    for x, w in xs.items():
+        out[base + nx * x] = out.get(base + nx * x, 0.0) + w
+    return out
+
+
 def slot_weights(f: "CardFacts") -> dict[int, float]:
     """How much of each curve slot a card fills; the weights sum to 1. A card with no other cast mode fills
     its printed mana value; Bonecrusher Giant is mostly a 3-drop and partly a 2-mana play; Fire // Ice is
     half of each 2. Spell // land cards are handled by ``land_share`` and not here."""
+    xw = x_weights(f)
+    if xw:
+        return xw
     alts = [a for a in f.alt_costs]
     if not alts:
         return {int(max(f.cmc, 0)): 1.0}

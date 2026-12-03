@@ -66,6 +66,10 @@ def to_gcards(deck: dict[str, int], facts: dict[str, dfx.CardFacts]) -> list[GCa
                     g = replace(g, cmc=dfx.cost_cmc(f.cost))
                 if alts:
                     g = replace(g, alts=alts)
+                xw = dfx.x_weights(f)
+                if xw:  # X spells: never cast for X=0; each usual X is a mode, the greedy caster takes the biggest
+                    slots = sorted(xw)
+                    g = replace(g, cmc=slots[0], alts=tuple((m, pips, False) for m in slots[1:]))
         out += [g] * n
     return out
 
