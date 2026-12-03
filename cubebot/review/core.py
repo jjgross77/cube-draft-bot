@@ -418,9 +418,12 @@ class Reviewer:
             if gain < MIN_SWAP_GAIN or len(singles) >= top:
                 break
             kind, o, i = cands[j]
-            if i in used:  # one suggestion per incoming card: its best partner
+            # one suggestion per incoming card (its best partner), and one basic land per card cut: "Forest for
+            # Titania", not the same land swap four times with each basic
+            key = ("basic", o) if i in BASICS else i
+            if key in used:
                 continue
-            used.add(i)
+            used.add(key)
             dims = self.dimensions(self.metrics(decks[j]))
             why = [{"dimension": k, "label": dict(DIMENSIONS)[k], "change": round(dims[k]["score"] - base_dims[k]["score"], 1)}
                    for k in dims if abs(dims[k]["score"] - base_dims[k]["score"]) >= 0.3]

@@ -17,6 +17,14 @@ PRINCIPLE = ("A deck needs a coherent gameplan first, then a reliable way to exe
              "variance. Every card should do one of three jobs: defend you, disrupt the opponent, or advance your plan.")
 
 BASICS = set(dfx.BASIC_COLOR)
+# Mana-note thresholds, calibrated on 17Lands decks of 60%+ drafters (400 with 6-7 wins vs 400 with 0-1): being
+# below the Karsten source counts doesn't separate them at all (a color 4+ sources short: 51% of winners, 50% of
+# losers), so the sources note goes by the castability shortfall instead (> 0.10: 20% of winners vs 26% of
+# losers; > 0.20: 2%). Stretched early cards don't separate them either (any: 75% vs 75%), so that note is low
+# severity and needs two or more cards.
+SHORTFALL_NOTE = 0.10
+SHORTFALL_SEVERE = 0.20
+STRETCHED_MIN = 2
 DISRUPTION_LANDS = ("Strip Mine", "Wasteland")
 
 
@@ -27,6 +35,30 @@ def _lesson(key: str, severity: str, title: str, cards: list[str], why: str, fix
 def _spells(deck: dict[str, int], facts) -> list:
     return [facts[n] for n, k in deck.items() for _ in range(k)
             if n not in BASICS and n in facts and not facts[n].is_land]
+
+
+# Pure reanimation spells (fallback when theme_checks isn't available, as in the browser).
+REANIMATION = frozenset({"Reanimate", "Animate Dead", "Necromancy", "Exhume", "Persist", "Unburial Rites",
+                         "Dance of the Dead", "Shallow Grave", "Goryo's Vengeance", "Life // Death", "Late to Dinner",
+                         "Unearth", "Makeshift Mannequin", "Victimize", "Stitch Together"})
+
+
+def _cheated(main: dict[str, int], facts) -> set[str]:
+    """Cards the deck can put into play without casting them: targets of its cheats (Show and Tell, Natural
+    Order, Tinker...) and, with a reanimation spell, its big creatures."""
+    try:
+        from cubebot.evaluators.cohesion import CHEATS, is_cheat_target
+    except Exception:  # noqa: BLE001
+        return set()
+    kinds = {CHEATS[n] for n in main if n in CHEATS}
+    if any(n in REANIMATION for n in main):
+        kinds.add("grave")
+    out = set()
+    for n in main:
+        f = facts.get(n)
+        if f is not None and not f.is_land and any(is_cheat_target(k, f) for k in kinds):
+            out.add(n)
+    return out
 
 
 def lessons(main: dict[str, int], side: dict[str, int], facts, power=None, ctx=None) -> list[dict]:
@@ -61,7 +93,7 @@ def lessons(main: dict[str, int], side: dict[str, int], facts, power=None, ctx=N
         bad = support.unsupported(main, facts, power)
         if bad:
             out.append(_lesson(
-                "needs_support", "high", "Cards missing the cards that make them good", bad,
+                "needs_support", "medium", "Cards missing the cards that make them good", bad,
                 "Some cards only shine with help: " + "; ".join(support.describe(n, facts) for n in bad[:4]) +
                 ". On their own they underperform a plain good card.",
                 "Either add enough support for them or replace them with cards that are strong by themselves."))
@@ -74,7 +106,7 @@ def lessons(main: dict[str, int], side: dict[str, int], facts, power=None, ctx=N
             from cubebot.evaluators import cohesion
 
             pl = cohesion.plans(main, ctx)
-            if pl["top2_share"] < 0.6 and len(pl.get("plans", [])) >= 3:
+            if pl["top2_share"] < 0.6 and pl["plans"] >= 3:
                 out.append(_lesson(
                     "plan", "medium", "Too many plans at once", [],
                     f"Only {pl['top2_share']:.0%} of the deck's synergy cards serve its two main plans. Cards from a "
@@ -95,9 +127,9 @@ def lessons(main: dict[str, int], side: dict[str, int], facts, power=None, ctx=N
 
         if len(colors) >= 3 or mana.splash_colors:
             bad = sorted(set(stretched([n for n in main if n in facts], mana.sources, facts)))
-            if bad:
+            if len(bad) >= STRETCHED_MIN:
                 out.append(_lesson(
-                    "stretched", "medium", "Early cards your mana can't cast on time", bad,
+                    "stretched", "low", "Early cards your mana can't cast on time", bad,
                     "Cheap cards with two colored pips (or a one-drop mana creature) want many sources of that color. "
                     "In a three-color deck they are often stuck in hand on the turn they matter.",
                     "Prefer single-pip cards in your support colors, or add fixing; keep double-pip cheap cards for "
@@ -105,12 +137,20 @@ def lessons(main: dict[str, int], side: dict[str, int], facts, power=None, ctx=N
     except Exception:  # noqa: BLE001
         pass
 
-    # 5. colored sources short of what the spells need
-    short = {c: (mana.sources.get(c, 0.0), need) for c, need in mana.needed.items() if mana.sources.get(c, 0.0) < need - 1}
+    # 5. colored sources short of what the spells need. Cards the deck puts into play some other way
+    # (reanimation targets, Show and Tell / Natural Order targets) don't need their colors: a reanimator deck
+    # with Atraxa isn't short on white.
+    cheated = _cheated(main, facts)
+    need_mana = dfx.mana_report({n: k for n, k in main.items() if n not in cheated}, facts) if cheated else mana
+    short = {c: (mana.sources.get(c, 0.0), need) for c, need in need_mana.needed.items()
+             if mana.sources.get(c, 0.0) < need - 1} if need_mana.shortfall > SHORTFALL_NOTE else {}
     if short:
         detail = ", ".join(f"{c}: {have:.0f} of {need:.0f}" for c, (have, need) in short.items())
-        needy = sorted({f.name for f in spells if any(c in short for c in f.pips)})
-        severe = mana.shortfall > 0.15 or any(have <= need / 2 for have, need in short.values())
+        # the cards that need the short colors most: most pips of a short color first, then cheapest
+        hard = {f.name: (max(f.pips.get(c, 0) for c in short), -f.cmc) for f in spells
+                if f.name not in cheated and any(c in short for c in f.pips)}
+        needy = sorted(hard, key=lambda n: (-hard[n][0], -hard[n][1], n))
+        severe = need_mana.shortfall > SHORTFALL_SEVERE
         out.append(_lesson(
             "sources", "high" if severe else "medium", "Not enough sources of a color", needy[:10],
             f"Your hardest spells want more sources than the deck has ({detail}). Color screw loses more games "
