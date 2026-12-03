@@ -1,6 +1,6 @@
 {
  "batch": "batch_006",
- "saved": "2026-12-03T04:08:50+00:00",
+ "saved": "2026-12-03T04:12:54+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -123,6 +123,17 @@
    },
    "timestamp": "2026-12-03T04:08:50.462Z",
    "ms": 141810
+  },
+  {
+   "id": "batch_006-012",
+   "choice": "A",
+   "reason": "Easy pick of A over B. Except A should clearly be playing atraxa which is probably the best sneak/reanimate target. I think seething song is too narrow as it only really works when you have it + sneak + big creature in your hand at the same time. Phantasmal image seems like a \"win more\" card? \n\nB has some more issues. Elegy acolyte is in the wrong deck (it's a midrange card), unburial rites is a bad reanimator spell, and virtue of persistence is a mediocre removal spell that's almost never hitting the 7-drop in this deck. I like that B got emperor of bones which is a premium card. B has an awful mana base though, clear miss at drafting fixing.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T04:12:54.582Z",
+   "ms": 244119
   }
  ]
 }
