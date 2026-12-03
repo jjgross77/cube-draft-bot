@@ -35,3 +35,26 @@ def test_h2h_stats_counts_bot_picks_and_model_agreement():
     r = labeling.h2h_stats(labels, truth)
     assert r["picked"] == {"ours": 2, "other": 0, "close": 1, "unlabeled": 0}
     assert r["ours_share_of_calls"] == 1.0 and r["agrees_with_predicted_win_rate"] == 0.5
+
+
+
+def test_batches_show_usual_slot_from_facts(tmp_path):
+    """With card facts, a batch shows Force of Will at its usual slot (0), not its mana value (5)."""
+    from cubebot.deckfeatures import AltCost, CardFacts
+
+    facts, info = {}, {}
+    for s in range(8):
+        n = f"ours_card{s}"
+        facts[n] = CardFacts(n, ["Instant"], 5, {"U": 2}, cost="{3}{U}{U}")
+        facts[n].alt_costs = (AltCost("free", "", 0, False, False),)
+        info[n] = {"type": "Instant", "cmc": 5, "color": "Blue"}
+    _write(tmp_path / "arena_ours_needs.jsonl", "ours", range(3), 0.60)
+    _write(tmp_path / "arena_cubecobra.jsonl", "cc", range(3), 0.61)
+    with_facts, _ = labeling.pods_batch(tmp_path, {"arena": 4}, info, "batch_099", seed=1, facts=facts)
+    plain, _ = labeling.pods_batch(tmp_path, {"arena": 4}, info, "batch_099", seed=1)
+
+    def slots(b):
+        return [c["cmc"] for it in b["items"] for side in "ab" for c in it[side]["cards"] if c["name"] in facts]
+
+    assert slots(with_facts) and set(slots(with_facts)) == {0}
+    assert set(slots(plain)) == {5}
