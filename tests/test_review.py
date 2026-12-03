@@ -191,3 +191,30 @@ def test_off_plan_synergy_cards_are_not_suggested(reviewer):
         rv.ctx.lane_profile[n] = np.array([0.9, 0.05, 0.05], dtype=np.float32)
     rv.ctx.lane_profile["Gizmo"] = np.array([0.05, 0.9, 0.05], dtype=np.float32)  # lane 2 is a synergy lane
     assert not any(i == "Gizmo" for _, _, i in rv.swap_candidates(main, {"Gizmo": 1}))
+
+
+def test_lessons_teach_from_builder_rules():
+    from cubebot.review.lessons import lessons
+
+    C = dfx.CardFacts
+    facts = {"Show and Tell": C("Show and Tell", ["Sorcery"], 3, {"U": 1}),
+             "Wasteland": C("Wasteland", ["Land"], 0, text="{T}: Add {C}.\n{T}, Sacrifice Wasteland: Destroy target nonbasic land."),
+             "Island": C("Island", ["Land"], 0, produces="U"),
+             "Stomping Ground": C("Stomping Ground", ["Land"], 0, produces="RG",
+                                  text="({T}: Add {R} or {G}.)\nAs Stomping Ground enters, you may pay 2 life. If you don't, it enters tapped."),
+             **{f"big{i}": C(f"big{i}", ["Creature"], 5, {"U": 1}, power=5) for i in range(10)},
+             **{f"s{i}": C(f"s{i}", ["Creature"], 2, {"U": 1}, power=2) for i in range(12)}}
+    main = {"Show and Tell": 1, "Stomping Ground": 1, "Island": 16, **{f"big{i}": 1 for i in range(10)},
+            **{f"s{i}": 1 for i in range(12)}}
+    got = {x["key"]: x for x in lessons(main, {"Wasteland": 1}, facts)}
+    assert "Show and Tell" in got["cheat_no_targets"]["cards"]
+    assert got["off_color_lands"]["cards"] == ["Stomping Ground"]
+    assert got["disruption_land"]["cards"] == ["Wasteland"]
+    assert "top_heavy" in got
+    assert all(x["why"] and x["try"] and x["title"] for x in got.values())
+
+
+def test_review_has_lessons(reviewer):
+    main = {"Bolt": 2, "Guide": 4, "Ogre": 4, "Filler": 6, "Dragon": 2, "Shock": 5, "Mountain": 17}
+    r = reviewer.review(main, {}, cube="test")
+    assert isinstance(r["lessons"], list) and r["principle"]
