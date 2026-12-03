@@ -1,6 +1,6 @@
 {
  "batch": "batch_006",
- "saved": "2026-12-03T02:34:17+00:00",
+ "saved": "2026-12-03T02:47:09+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -13,6 +13,17 @@
    },
    "timestamp": "2026-12-03T02:34:17.009Z",
    "ms": 1002890
+  },
+  {
+   "id": "batch_006-002",
+   "choice": "A",
+   "reason": "I've got to go with A here, though both decks are flawed. At least A has a strong win condition and more cohesive gameplan. \n\nA feels like it's badly missing an academy or something. It can generate mana with the mana artifacts and tezzeret, so I can see how it can support the ugin/upheaval/retrofitter gameplan, but the mana generation is not quite premium. And candelabra doesn't do much here. A little light on fixing but artifacts help release the pressure. Boomerang basics might be nice with one ring or mana vault. I might just run the talisman here because getting to 4 mana is pretty big. Batroc seems out of place. \n\nB has a really bad curve for one. Mana base feels a bit heavy with two landcyclers and the mana artifacts, plus the landcyclers aren't that valuable with just a tapped tri-land target. There's some nice disruption but not much of a gameplan to close games. Crabomination is nice with one ring but that's not enough of a win condition. Smuggler's copter is light on enablers and graveyard synergy. Figure of destiny is way out of place as this is not aggro.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T02:47:08.862Z",
+   "ms": 771853
   }
  ]
 }
