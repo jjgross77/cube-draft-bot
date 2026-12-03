@@ -195,3 +195,9 @@ def test_build_uses_land_count_and_stays_40():
     b = build(list(spells), {n: 1.0 for n in spells} | {"Mana Crypt": 3.0, "Sol Ring": 3.0}, ctx)
     assert len(b.spells) + len(b.lands) + sum(b.basics.values()) == 40
     assert len(b.lands) + sum(b.basics.values()) == 15 and len(b.spells) == 25
+
+
+def test_surveil_dual_is_not_utility():
+    f = dfx.CardFacts("Hedge Maze", ["Land"], 0, produces="GU",
+                      text="({T}: Add {G} or {U}.)\nHedge Maze enters tapped.\nWhen Hedge Maze enters, surveil 1.")
+    assert not dfx.land_utility(f, "UB")
