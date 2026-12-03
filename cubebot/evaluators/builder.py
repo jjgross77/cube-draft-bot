@@ -189,6 +189,20 @@ def _build_for(base: set[str], spells_pool, lands_pool, values, ctx: CardContext
         bs, sh = lands_for(nonbasics + group)
         if sh <= short + 1e-9:
             nonbasics, basics, added = nonbasics + group, bs, added + len(group)
+    # land destruction lands (Jonathan): Wasteland is real disruption and can take a spell's place, Strip Mine
+    # even more so. One that didn't get a basic's slot comes in as an extra land for the weakest spell when it is
+    # worth about as much (its value plus DISRUPTION_LANDS credit), keeping every basic.
+    for n in sorted((n for _, n in utility if n in DISRUPTION_LANDS and n not in nonbasics),
+                    key=lambda n: -values.get(n, 0.0)):
+        if not chosen or n_lands >= 17 or not utility_land_ok(n, chosen, ctx):
+            break
+        weakest = min(chosen, key=lambda m: values.get(m, 0.0))
+        if values.get(n, 0.0) + DISRUPTION_LANDS[n] < values.get(weakest, 0.0):
+            break
+        chosen = [m for m in chosen if m != weakest] + [m for m in chosen if m == weakest][1:]
+        nonbasics, n_lands = nonbasics + [n], n_lands + 1
+        notes.append(f"{n} in a spell slot (for {weakest})")
+        break
     b = Built(deck_colors, chosen, nonbasics, basics, 0.0, 0.0, 0, notes)
     # support against the lands actually played (a Field of the Dead left in the sideboard is no Crop Rotation target)
     from cubebot.evaluators import support
@@ -391,6 +405,9 @@ def _bench(ranked: list[str], chosen: list[str], facts, lands_pool=(), top_cap: 
         out.append(n)
     return out
 
+
+# Land destruction lands count as part disruption spell (Jonathan): value credit when they replace a spell.
+DISRUPTION_LANDS = {"Strip Mine": 0.5, "Wasteland": 0.3}
 
 # Lands gated on the deck (Jonathan's batch_005 notes, follow-up to #79). Colorless-mana lands are utility only
 # for decks of artifacts and colorless spells; Mishra's Workshop needs a real artifact count.
