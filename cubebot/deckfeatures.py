@@ -227,7 +227,12 @@ def alt_costs(card: dict) -> tuple:
 ALT_SHARE = {"split": 0.5, "adventure": 0.4, "face": 0.4, "warp": 0.4, "dash": 0.3, "evoke": 0.4,
              "blitz": 0.25, "prototype": 0.3, "spectacle": 0.3, "emerge": 0.3, "kicker": 0.3,
              "multikicker": 0.2, "bestow": 0.3}
-CURVE_MODE_OVERRIDES: dict[str, float] = {}  # card name -> share of its alternative mode(s)
+# card name -> share of its alternative mode(s), where the kind default is off (cube play)
+CURVE_MODE_OVERRIDES: dict[str, float] = {
+    "Valki, God of Lies": 0.1,      # Tibalt at 7 is rarely cast
+    "Life // Death": 0.8,           # Death (2) is the usual half
+    "Burst Lightning": 0.15,        # kicked for 4 now and then
+}
 
 
 def slot_weights(f: "CardFacts") -> dict[int, float]:
