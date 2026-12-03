@@ -36,6 +36,14 @@ _EVASION = ("flying", "menace", "trample", "can't be blocked", "shadow", "fear",
 # A spell // land card (e.g. Witch Enchanter // Witch-Blessed Meadow) counts as this much of a land in
 # land counts and mana sources; it is left out of the curve's spell count.
 MDFC_LAND_SHARE = 0.6
+# Landcyclers (Swampcycling, basic landcycling): often cycled for a land early, so part of a land slot
+# (Jonathan, batch_006: Troll of Khazad-dum "usually plays as a land").
+LANDCYCLE_SHARE = 0.4
+_LANDCYCLE = re.compile(r"\b(?:basic )?(?:land|plains|island|swamp|mountain|forest|desert)cycling\b", re.I)
+
+
+def is_landcycler(c) -> bool:
+    return not c.is_land and bool(_LANDCYCLE.search(c.text or ""))
 
 
 @dataclass
@@ -61,8 +69,13 @@ class CardFacts:
 
     @property
     def land_share(self) -> float:
-        """How much of a land slot this card fills: 1 for lands, MDFC_LAND_SHARE for spell // land cards."""
-        return 1.0 if self.is_land else MDFC_LAND_SHARE if self.mdfc_land else 0.0
+        """How much of a land slot this card fills: 1 for lands, MDFC_LAND_SHARE for spell // land cards,
+        LANDCYCLE_SHARE for landcyclers (Troll of Khazad-dum usually plays as a land)."""
+        if self.is_land:
+            return 1.0
+        if self.mdfc_land:
+            return MDFC_LAND_SHARE
+        return LANDCYCLE_SHARE if is_landcycler(self) else 0.0
 
 
 def parse_pips(mana_cost: str) -> dict[str, float]:

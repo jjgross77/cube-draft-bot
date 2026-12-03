@@ -83,7 +83,7 @@ class Judge:
 
     def raw(self, deck: dict[str, int]) -> dict:
         from cubebot.evaluators import goldfish as GF
-        from cubebot.evaluators import cohesion
+        from cubebot.evaluators import cohesion, support
         from cubebot.evaluators.outcome import HIGH_SKILL, deck_features, feature_names
         from cubebot.needs import _main_lane, deck_counts, lane_class
 
@@ -107,6 +107,7 @@ class Judge:
             "lane_focus": f("lane_focus"), **pl,
             "reanimation": self.reanimation(deck),
             "cheats_unsupported": cohesion.unsupported_cheats(deck, self.ctx.facts),
+            "needs_support": support.unsupported(deck, self.ctx.facts, self.ctx.power),
             # context, not scored
             "shortfall": mana.shortfall, "colors": mana.colors, "splash": mana.splash_colors, "lands": lands,
             "easy_casts": -mana.hard, "hard_casts": mana.hard, **self.drops(deck),
@@ -216,6 +217,8 @@ class Judge:
                 "key_cards": self._key_cards(deck, "combo" if r["combo_plan"] else r["cls"])}
 
     def _flags(self, deck, r, chk) -> list[dict]:
+        from cubebot.evaluators import support
+
         tgt = self.needs["targets"].get(r["cls"], {})
         c = r["counts"]
         fl = []
@@ -242,6 +245,8 @@ class Judge:
         re_ = r["reanimation"]
         for cheat in r.get("cheats_unsupported", []):
             fl.append({"id": "cheat_no_targets", "sev": "bad", "text": f"{cheat} with nothing worth putting into play"})
+        for n in r.get("needs_support", []):
+            fl.append({"id": "needs_support", "sev": "bad", "text": support.describe(n, self.ctx.facts)})
         if self.reanimation_unsupported(re_):
             fl.append({"id": "reanimation_no_targets", "sev": "bad",
                        "text": f"{re_['spells']} reanimation spell(s) but {re_['targets']} big target(s)"})
