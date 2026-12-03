@@ -1,6 +1,6 @@
 {
  "batch": "batch_006",
- "saved": "2026-12-03T03:52:23+00:00",
+ "saved": "2026-12-03T03:56:01+00:00",
  "n_items": 15,
  "labels": [
   {
@@ -68,6 +68,17 @@
    },
    "timestamp": "2026-12-03T03:52:23.364Z",
    "ms": 643005
+  },
+  {
+   "id": "batch_006-007",
+   "choice": "A",
+   "reason": "Cool, very different directions! It looks like B is the more consistent deck but A is more powerful and I like A better. \n\nAncestral recall + two moxes is very strong package, and I like the UB tempo/disruption plan. Crabomination doesn't have much support, and echo of eons is hard to get into the graveyard. Spell Pierce would likely be worth running. \n\nB has a nice curve and cohesion but seems just a bit underpowered even with the two moxes + sol ring. Tezerret isn't amazing with so few artifacts, and this deck doesn't want to spend turn 3+ ramping. This deck isn't fast enough to close games and isn't powerful enough to win after playing a reactive disruption strategy.",
+   "ratings": {
+    "a": {},
+    "b": {}
+   },
+   "timestamp": "2026-12-03T03:56:01.548Z",
+   "ms": 218184
   }
  ]
 }
