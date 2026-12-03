@@ -100,14 +100,14 @@ def _evaluators():
         try:
             from cubebot.__main__ import _raw_17l
             from cubebot.evaluators.context import load_or_build
-            from cubebot.evaluators.outcome import OutcomeModel
+            from cubebot.evaluators.outcome import load_scorer
 
             game = _raw_17l("game")
             if not game.exists():
                 raise FileNotFoundError(game)
             ctx = load_or_build(game, log=lambda *a, **k: None)
             try:
-                om = OutcomeModel.load()
+                om = load_scorer()
             except Exception:  # noqa: BLE001
                 om = None
             _eval["v"] = (ctx, om)
